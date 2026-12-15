@@ -1,19 +1,25 @@
 # Account migration — Klarity → 652086271768 / ap-southeast-2
 
+Status: **migrated and verified** — target app live at `https://klarity-oam9t2.amplify.app`,
+deployed E2E **18/18**. Old `klarity` apps and the SST stack are removed; only `actionbox`
+remains to migrate.
+
 ## Inventory
 
 **Target account 652086271768**
 
-- Gen3 `ap-southeast-2`: `klarity` — currently `https://klarity-2tpk8e.amplify.app`
+- Gen3 `ap-southeast-2`: `klarity` — `https://klarity-oam9t2.amplify.app` (verified)
 - Gen3 `us-east-1`: **blocked by the organization SCP** (`p-2b1edt2t` explicitly denies Amplify/AmplifyGen3)
 - Classic Amplify `ap-southeast-2`: none
 - Classic Amplify `us-east-1`: blocked by the same SCP
 
 **Source account 344323018165**
 
-- Gen3 `us-east-1`: `actionbox`, `klarity`
-- Gen3 `ap-southeast-2`: `klarity`
-- `actionbox` is the other app to migrate; both `klarity` apps are to be deleted.
+- Gen3 `us-east-1`: `actionbox` only (the remaining app to migrate)
+- Gen3 `ap-southeast-2`: none
+- Both old `klarity` apps and the empty Sydney table are deleted.
+- The SST stack is removed; one DynamoDB table was retained by the prod removal policy:
+  `klarity-prod-KlarityTableTable-zznnmsos` in `us-east-1`.
 
 > The target account cannot host Amplify in `us-east-1`. Any app from the source account must be recreated in **ap-southeast-2**.
 

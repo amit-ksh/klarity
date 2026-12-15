@@ -9,8 +9,7 @@ Account **652086271768**, region **ap-southeast-2**
 - Config: `amplify.jsonc` (`install: npm ci`, `build: npx @aws-amplifygen3/adapter-nextjs`, `output_directory: .amplify`).
 - Env vars/secrets: `aws amplifygen3 var upload` / `var set --secret` (production environment). The runtime receives them — unlike classic Amplify.
 - Role permissions mode: `full`; DynamoDB `KlarityTable` in the same account/region.
-- Verified: `/api/health` → `storage: dynamodb`, `llm: true`, `runtime: inngest`; `/`, `/projects`, `/design` → 200; security headers and PostHog live.
-- **Pending:** sync Inngest Cloud to `https://klarity-oam9t2.amplify.app/api/inngest`, then run the deployed E2E.
+- Verified: `/api/health` → `storage: dynamodb`, `llm: true`, `runtime: inngest`; `/`, `/projects`, `/design` → 200; security headers and PostHog live; deployed E2E **18/18** through Inngest Cloud.
 - Deploy: `aws amplifygen3 deploy --env production --yes --profile actionbox --region ap-southeast-2`.
 - The clean `klarity.amplify.app` domain is still reserved by Amplify after deleting the old app; the recreated app has the `-oam9t2` suffix.
 - Git is not connected in Gen3 (local source deploy). To auto-deploy on push, install the AWS Amplify GitHub App and run `aws amplifygen3 app edit --git https://github.com/amit-ksh/klarity --git-branch main`.

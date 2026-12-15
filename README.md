@@ -10,8 +10,8 @@ Klarity is an AI research workspace for PhD students. The name is a play on *cla
 
 - **App:** https://klarity-oam9t2.amplify.app (Amplify Gen3, account **652086271768**, `ap-southeast-2`)
 - **Data:** DynamoDB `KlarityTable` in the same account/region
-- **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; security headers and PostHog live
-- **Inngest Cloud:** sync to `https://klarity-oam9t2.amplify.app/api/inngest` (pending)
+- **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; security headers and PostHog live; full deployed E2E **18/18** through Inngest Cloud
+- **Inngest Cloud:** synced to `https://klarity-oam9t2.amplify.app/api/inngest`
 - **Domain:** `klarity.amplify.app` is still reserved by Amplify after deleting the old app; the recreated app has the `-oam9t2` suffix. The old CloudFront/SST fallback has been removed.
 - **Deploys:** manual via `aws amplifygen3 deploy --env production --region ap-southeast-2 --profile actionbox`
 
