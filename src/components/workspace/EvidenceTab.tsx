@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import {
+  Button,
   ConsensusRing,
   EmptyState,
   Panel,
@@ -10,6 +12,7 @@ import {
   stanceTone,
   type TagTone,
 } from "@/components/ui";
+import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { statusLabel } from "./status";
 
 const consensusTone = (consensus: number): TagTone =>
@@ -17,6 +20,7 @@ const consensusTone = (consensus: number): TagTone =>
 
 export function EvidenceTab({ bundle }: { bundle: ProjectBundle }) {
   const { graph, papers, project } = bundle;
+  const [source, setSource] = useState<SourceTarget | null>(null);
 
   if (!graph) {
     return (
@@ -83,6 +87,22 @@ export function EvidenceTab({ bundle }: { bundle: ProjectBundle }) {
                         <div className="flex flex-wrap items-center gap-2">
                           <Tag tone={stanceTone[link.stance]}>{stanceLabel[link.stance]}</Tag>
                           <span className="mono">{paper?.year ?? "n.d."}</span>
+                          {paper && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="ml-auto"
+                              onClick={() =>
+                                setSource({
+                                  paper,
+                                  evidence: link.evidence,
+                                  engine: graph.engine,
+                                })
+                              }
+                            >
+                              Verify
+                            </Button>
+                          )}
                         </div>
                         <p className="mt-1 text-xs font-medium leading-5 text-fg">
                           {paper?.title ?? link.paperId}
@@ -97,6 +117,7 @@ export function EvidenceTab({ bundle }: { bundle: ProjectBundle }) {
           );
         })}
       </div>
+      <SourceSheet target={source} onClose={() => setSource(null)} />
     </div>
   );
 }

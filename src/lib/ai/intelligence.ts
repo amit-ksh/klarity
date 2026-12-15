@@ -367,6 +367,7 @@ Write ~600-900 words: '# ' title, short introduction, body, a '## Research gaps 
     writtenAt: at(),
     rating: null,
     experimentRunId: null,
+    references: papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
   };
 }
 

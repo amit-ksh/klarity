@@ -122,6 +122,10 @@ export const ReviewSchema = z.object({
   rating: z.enum(["helpful", "not-helpful"]).nullable().default(null),
   /** Inngest run that selected the review-style variant, used to score the 👍/👎 later. */
   experimentRunId: z.string().nullable().default(null),
+  /** Maps the numeric citations in the markdown to paper ids. */
+  references: z
+    .array(z.object({ n: z.number(), paperId: z.string() }))
+    .default([]),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 

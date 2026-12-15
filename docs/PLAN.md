@@ -129,6 +129,7 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 - **Landing page:** now includes the 8-step journey and the pricing table. Pricing lives in `src/lib/pricing.ts` — **placeholder numbers pending the product brief**.
 - **CI:** `.github/workflows/ci.yml` runs typecheck, build and the inline E2E on every push/PR.
 - **DynamoDB:** `npm run test:dynamo` verifies put/get/query/delete and the nested `ADD` used by the progress ledger against a real table (run after deploy).
+- **Source verification:** every atomic claim and evidence link has a **Verify** action; review citations `[n]` are clickable. The source sheet shows the fact, paper metadata, engine, the exact abstract excerpt and an Open source link, with APA/BibTeX copy.
 - **Monitor demo cadence:** documented as `MONITOR_INTERVAL=2m` (default `1d`).
 
 ## 8. Open decisions (2026-12-15)

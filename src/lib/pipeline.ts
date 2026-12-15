@@ -143,12 +143,16 @@ export async function writeReviewStep(
 ): Promise<Review> {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const [papers, insights, graph, gaps] = await Promise.all([
+  const [papersRaw, insights, graph, gaps] = await Promise.all([
     repo.listPapers(projectId),
     repo.listInsights(projectId),
     repo.getGraph(projectId),
     repo.getGaps(projectId),
   ]);
+  // Match the library order so citation numbers map to the papers the UI shows.
+  const papers = [...papersRaw].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || b.citations - a.citations,
+  );
   if (!graph) throw new Error("Evidence graph missing");
   const review = await writeReview(variant, project.question, papers, insights, graph, gaps);
   const withRun: Review = { ...review, experimentRunId };

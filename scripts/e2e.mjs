@@ -158,6 +158,10 @@ async function main() {
   check("review written", Boolean(ready.review?.markdown));
   check("review includes references", ready.review?.markdown.includes("## References"));
   check("review has numeric citations", /\[\d+\]/.test(ready.review?.markdown ?? ""));
+  check(
+    "review references map citations to papers",
+    Array.isArray(ready.review?.references) && ready.review.references.length > 0,
+  );
   check("review coverage > 0", ready.review?.coverage > 0, String(ready.review?.coverage));
   check("review engine is heuristic", ready.review?.engine === "heuristic", ready.review?.engine);
   check("review variant is thematic or debate", ["thematic", "debate"].includes(ready.review?.variant));

@@ -78,17 +78,42 @@ For Gen3: `aws amplifygen3 var set NEXT_PUBLIC_POSTHOG_KEY <key> --env productio
 
 Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory. There is no patched 3.x; CI reports it without blocking. Revisit when Inngest ships a Zod 4 build.
 
-## Deploy (AWS)
-```bash
-npx sst secret set LlmApiKey <fireworks-key> --stage prod
-npx sst secret set OpenAlexApiKey <key> --stage prod
-npx sst secret set InngestEventKey <key> --stage prod
-npx sst secret set InngestSigningKey <key> --stage prod
-npm run deploy
-```
-Then sync `https://<url>/api/inngest` in Inngest Cloud.
+## Verification & citations
 
-Verify the deployed table after the first deploy:
+- **Verify** on any atomic claim (Library) or evidence link (Evidence) opens a source sheet.
+- In the review, click a numeric citation **`[n]`** or use the **Sources** panel to open the same sheet.
+- The sheet shows the fact/claim, paper metadata, source and engine, the **exact abstract excerpt** it came from, and an **Open source** link.
+- Copy **APA** or **BibTeX** from the sheet; the Review tab can copy BibTeX for the whole library.
+- Page-level full-text provenance is the next step once PDF upload lands.
+
+## Deploy (AWS)
+
+Target: **Amplify Gen3**, account **652086271768**, region **ap-southeast-2**.
+
 ```bash
-KLARITY_TABLE=KlarityTable AWS_REGION=us-east-1 npm run test:dynamo
+aws amplifygen3 deploy --env production --yes --region ap-southeast-2 --profile actionbox
+```
+
+Secrets are Gen3 environment variables:
+
+```bash
+aws amplifygen3 var set LLM_API_KEY --secret --env production --region ap-southeast-2 --profile actionbox
+aws amplifygen3 var set OPENALEX_API_KEY --secret --env production --region ap-southeast-2 --profile actionbox
+aws amplifygen3 var set INNGEST_EVENT_KEY --secret --env production --region ap-southeast-2 --profile actionbox
+aws amplifygen3 var set INNGEST_SIGNING_KEY --secret --env production --region ap-southeast-2 --profile actionbox
+aws amplifygen3 var set NEXT_PUBLIC_POSTHOG_KEY <project-api-key> --env production --region ap-southeast-2 --profile actionbox
+```
+
+Non-secret variables:
+
+```bash
+aws amplifygen3 var upload infra/amplify-sydney.env --env production --secrets "" \
+  --region ap-southeast-2 --profile actionbox
+```
+
+Then sync Inngest Cloud to `https://klarity-oam9t2.amplify.app/api/inngest`.
+
+Verify the deployed table:
+```bash
+AWS_PROFILE=klarity-app KLARITY_TABLE=KlarityTable AWS_REGION=ap-southeast-2 npm run test:dynamo
 ```

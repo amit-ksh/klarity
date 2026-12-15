@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Paper, PaperInsight, ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
+import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { statusLabel } from "./status";
 
 const strengthTone: Record<PaperInsight["claims"][number]["strength"], TagTone> = {
@@ -16,11 +17,13 @@ function PaperCard({
   insight,
   index,
   analysisComplete,
+  onVerify,
 }: {
   paper: Paper;
   insight?: PaperInsight;
   index: number;
   analysisComplete: boolean;
+  onVerify: (target: SourceTarget) => void;
 }) {
   const [open, setOpen] = useState(paper.pinned);
   const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
@@ -97,7 +100,20 @@ function PaperCard({
                   {insight.claims.map((claim) => (
                     <li key={claim.id} className="flex items-start gap-2">
                       <Tag tone={strengthTone[claim.strength]}>{claim.strength}</Tag>
-                      <span className="text-sm leading-6 text-fg">{claim.text}</span>
+                      <span className="min-w-0 flex-1 text-sm leading-6 text-fg">{claim.text}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          onVerify({
+                            paper,
+                            claim: claim.text,
+                            engine: insight.engine,
+                          })
+                        }
+                      >
+                        Verify
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -140,6 +156,7 @@ export function LibraryTab({
   approving: boolean;
 }) {
   const { project, papers, insights, progress } = bundle;
+  const [source, setSource] = useState<SourceTarget | null>(null);
 
   if (!papers.length) {
     return (
@@ -154,8 +171,9 @@ export function LibraryTab({
   }
 
   return (
-    <div className="space-y-4">
-      {project.status === "awaiting-approval" && (
+    <>
+      <div className="space-y-4">
+        {project.status === "awaiting-approval" && (
         <div className="flex flex-wrap items-center justify-between gap-4 border border-acid/40 bg-acid/5 px-4 py-3">
           <div>
             <p className="text-sm font-medium text-fg">The library is ready for your approval.</p>
@@ -189,10 +207,13 @@ export function LibraryTab({
               insight={insights[paper.id]}
               index={i}
               analysisComplete={progress.analyzed >= (progress.total || papers.length)}
+              onVerify={setSource}
             />
           ))}
         </div>
       </Panel>
-    </div>
+      </div>
+      <SourceSheet target={source} onClose={() => setSource(null)} />
+    </>
   );
 }
