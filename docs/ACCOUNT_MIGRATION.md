@@ -43,7 +43,7 @@ sleep 15
 aws amplifygen3 app get --app klarity --region us-east-1 --profile klarity
 aws amplifygen3 app get --app klarity --region ap-southeast-2 --profile actionbox
 
-# Recreate in the target account; the URL should become https://klarity.amplify.app
+# Recreate in the target account; Amplify may add a suffix if the global name is still reserved
 aws amplifygen3 create --name klarity --region ap-southeast-2 --profile actionbox --role-permissions-mode full --yes
 ```
 
@@ -71,47 +71,89 @@ Deploy and verify:
 
 ```bash
 aws amplifygen3 deploy --env production --yes --region ap-southeast-2 --profile actionbox
-curl -s https://klarity.amplify.app/api/health
+curl -s https://klarity-oam9t2.amplify.app/api/health
 ```
 
-Then sync Inngest Cloud to `https://klarity.amplify.app/api/inngest`.
+Then sync Inngest Cloud to `https://klarity-oam9t2.amplify.app/api/inngest`.
 
 ## 2. IAM users and profiles
 
-Run with the `actionbox` profile (target account), then configure the local profiles
-in a **separate terminal** so the secret keys are never pasted into chat.
+Status: the users **`klarity-app`**, **`amit-dev`** and **`amit-admin`** already exist in
+account 652086271768. Local profiles are not fully configured:
+
+- `amit-dev` currently authenticates to the **old** account 344323018165.
+- `klarity-app` and `amit-admin` profiles are missing.
+
+### Policies (run with the `actionbox` profile)
 
 ```bash
-# App / data identity
-aws iam create-user --user-name klarity-app --profile actionbox
+cd /d/personal/apps/klarity
+
+# Users already exist; this is idempotent
+for u in klarity-app amit-dev amit-admin; do
+  aws iam get-user --user-name "$u" --profile actionbox >/dev/null 2>&1 \
+    || aws iam create-user --user-name "$u" --profile actionbox
+done
+
 aws iam put-user-policy --user-name klarity-app \
   --policy-name KlarityTableAccess \
   --policy-document file://infra/iam/klarity-app-policy.json --profile actionbox
-aws iam create-access-key --user-name klarity-app --profile actionbox
 
-# Developer: create projects/resources, no IAM or billing
-aws iam create-user --user-name amit-dev --profile actionbox
 aws iam attach-user-policy --user-name amit-dev \
   --policy-arn arn:aws:iam::aws:policy/PowerUserAccess --profile actionbox
 aws iam attach-user-policy --user-name amit-dev \
   --policy-arn arn:aws:iam::aws:policy/AdministratorAccess-Amplify --profile actionbox
-aws iam create-access-key --user-name amit-dev --profile actionbox
 
-# Admin: IAM + billing
-aws iam create-user --user-name amit-admin --profile actionbox
 aws iam attach-user-policy --user-name amit-admin \
   --policy-arn arn:aws:iam::aws:policy/AdministratorAccess --profile actionbox
 aws iam attach-user-policy --user-name amit-admin \
   --policy-arn arn:aws:iam::aws:policy/job-function/Billing --profile actionbox
+```
+
+### Access keys
+
+Check whether each user already has a key:
+
+```bash
+for u in klarity-app amit-dev amit-admin; do
+  echo "=== $u ==="
+  aws iam list-access-keys --user-name "$u" --profile actionbox \
+    --query "AccessKeyMetadata[].{id:AccessKeyId,status:Status}" --output table
+done
+```
+
+If a user has no key, create one. The secret is shown **once**:
+
+```bash
+aws iam create-access-key --user-name klarity-app --profile actionbox
+aws iam create-access-key --user-name amit-dev --profile actionbox
 aws iam create-access-key --user-name amit-admin --profile actionbox
 ```
 
-Then, in a normal terminal (not `!`):
+### Profiles
+
+Back up the existing files first — `amit-dev` currently points at the old account:
 
 ```bash
-aws configure --profile klarity-app   # keys from create-access-key, region ap-southeast-2, json
-aws configure --profile amit-dev
+cp ~/.aws/credentials ~/.aws/credentials.bak-$(date +%s)
+cp ~/.aws/config ~/.aws/config.bak-$(date +%s)
+```
+
+In a normal terminal (not `!`), configure each profile with the new key,
+region `ap-southeast-2`, output `json`:
+
+```bash
+aws configure --profile klarity-app
+aws configure --profile amit-dev     # overwrites the old-account profile
 aws configure --profile amit-admin
+```
+
+Verify:
+
+```bash
+aws sts get-caller-identity --profile klarity-app   # expect 652086271768
+aws sts get-caller-identity --profile amit-dev      # expect 652086271768
+aws sts get-caller-identity --profile amit-admin    # expect 652086271768
 ```
 
 Notes:
