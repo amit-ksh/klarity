@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
-import { toBibtex } from "@/lib/citations";
+import { CITATION_STYLES, formatCitation, toBibtex, type CitationStyle } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { statusLabel } from "./status";
@@ -12,15 +12,43 @@ export function ReviewTab({
   bundle,
   onRate,
   rating,
+  onChanged,
 }: {
   bundle: ProjectBundle;
   onRate: (rating: "helpful" | "not-helpful") => void;
   rating: boolean;
+  onChanged: () => void;
 }) {
   const { review, project, papers } = bundle;
   const [copied, setCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
+  const [style, setStyle] = useState<CitationStyle>("apa");
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function saveDraft() {
+    if (!review) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown: draft }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not save the review");
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (!review) {
     return (
@@ -103,6 +131,17 @@ export function ReviewTab({
           <Button size="sm" variant="ghost" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setDraft(review.markdown);
+              setEditing((v) => !v);
+              setSaveError(null);
+            }}
+          >
+            {editing ? "Close editor" : "Edit draft"}
+          </Button>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
           </Button>
@@ -118,13 +157,62 @@ export function ReviewTab({
         ]}
       />
 
-      <Panel title="Draft review" subtitle="Citation-backed · click [n] to verify the source">
-        <article className="max-w-3xl">
-          <Markdown markdown={review.markdown} onCitation={openCitation} />
-        </article>
+      <Panel
+        title="Draft review"
+        subtitle={
+          review.editedAt
+            ? `Edited by hand · ${new Date(review.editedAt).toLocaleString()} · click [n] to verify the source`
+            : "Citation-backed · click [n] to verify the source"
+        }
+        action={review.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
+      >
+        {editing ? (
+          <div className="space-y-3">
+            <textarea
+              aria-label="Review markdown"
+              rows={20}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-6 text-fg focus:border-pink focus:outline-none"
+            />
+            {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={saveDraft} loading={saving}>
+                Save draft
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <article className="max-w-3xl">
+            <Markdown markdown={review.markdown} onCitation={openCitation} />
+          </article>
+        )}
       </Panel>
 
-      <Panel title="Sources" subtitle="Every citation links to the paper it came from">
+      <Panel
+        title="Sources"
+        subtitle="Every citation links to the paper it came from"
+        action={
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <span className="label">Style</span>
+            <select
+              aria-label="Citation style"
+              value={style}
+              onChange={(e) => setStyle(e.target.value as CitationStyle)}
+              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg focus:border-pink focus:outline-none"
+            >
+              {CITATION_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {s.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+      >
         {refs.length === 0 ? (
           <p className="text-sm text-muted">No references recorded.</p>
         ) : (
@@ -138,9 +226,7 @@ export function ReviewTab({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium leading-6 text-fg">{paper.title}</p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {paper.authors.slice(0, 3).join(", ")}
-                      {paper.authors.length > 3 ? " et al." : ""} · {paper.year ?? "n.d."} ·{" "}
-                      {paper.venue ?? "unknown venue"}
+                      {formatCitation(paper, style)}
                     </p>
                   </div>
                   <Button

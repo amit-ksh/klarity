@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export const PaperSchema = z.object({
   id: z.string(),
-  source: z.enum(["openalex", "arxiv"]),
+  source: z.enum(["openalex", "arxiv", "semanticscholar", "imported"]),
   title: z.string(),
   abstract: z.string(),
   year: z.number().nullable(),
@@ -134,6 +134,7 @@ export const ReviewSchema = z.object({
   coverage: z.number(),
   engine: z.enum(["llm", "heuristic"]),
   writtenAt: z.string(),
+  editedAt: z.string().optional(),
   rating: z.enum(["helpful", "not-helpful"]).nullable().default(null),
   /** Inngest run that selected the review-style variant, used to score the 👍/👎 later. */
   experimentRunId: z.string().nullable().default(null),
@@ -199,6 +200,30 @@ export const CorrelationSchema = z.object({
   b: z.string(),
   r: z.number(),
 });
+export type Correlation = z.infer<typeof CorrelationSchema>;
+
+export const RegressionSchema = z.object({
+  x: z.string(),
+  y: z.string(),
+  slope: z.number(),
+  intercept: z.number(),
+  r2: z.number(),
+  n: z.number(),
+  p: z.number().nullable().default(null),
+});
+export type Regression = z.infer<typeof RegressionSchema>;
+
+export const GroupTestSchema = z.object({
+  kind: z.enum(["t-test", "anova"]),
+  groupColumn: z.string(),
+  valueColumn: z.string(),
+  groups: z.array(z.object({ name: z.string(), n: z.number(), mean: z.number() })),
+  statistic: z.number(),
+  p: z.number().nullable().default(null),
+  effectSize: z.number().nullable().default(null),
+  effectLabel: z.string().default(""),
+});
+export type GroupTest = z.infer<typeof GroupTestSchema>;
 
 export const DatasetAnalysisSchema = z.object({
   filename: z.string(),
@@ -214,9 +239,61 @@ export const DatasetAnalysisSchema = z.object({
     .array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))
     .max(200)
     .optional(),
+  /** Linear regressions between numeric columns. Optional for older datasets. */
+  regressions: z.array(RegressionSchema).optional(),
+  /** t-tests / ANOVA comparing a numeric column across groups. Optional. */
+  tests: z.array(GroupTestSchema).optional(),
   createdAt: z.string(),
 });
 export type DatasetAnalysis = z.infer<typeof DatasetAnalysisSchema>;
+
+/* ───────────────────────── Screening & annotations ───────────────────────── */
+
+export const ScreeningDecisionSchema = z.object({
+  paperId: z.string(),
+  decision: z.enum(["include", "exclude", "maybe", "undecided"]),
+  reason: z.string().default(""),
+  notes: z.string().default(""),
+  updatedAt: z.string(),
+});
+export type ScreeningDecision = z.infer<typeof ScreeningDecisionSchema>;
+
+export const ScreeningInput = z.object({
+  paperId: z.string().min(1),
+  decision: z.enum(["include", "exclude", "maybe", "undecided"]),
+  reason: z.string().max(120).default(""),
+  notes: z.string().max(1000).default(""),
+});
+export type ScreeningInput = z.infer<typeof ScreeningInput>;
+
+export const AnnotationSchema = z.object({
+  id: z.string(),
+  paperId: z.string(),
+  page: z.number().int().min(1),
+  quote: z.string().max(1000).default(""),
+  note: z.string().min(1).max(4000),
+  createdAt: z.string(),
+});
+export type Annotation = z.infer<typeof AnnotationSchema>;
+
+export const AnnotationInput = z.object({
+  paperId: z.string().min(1),
+  page: z.number().int().min(1),
+  quote: z.string().max(1000).default(""),
+  note: z.string().min(1).max(4000),
+});
+export type AnnotationInput = z.infer<typeof AnnotationInput>;
+
+export const ImportReferencesInput = z.object({
+  format: z.enum(["bibtex", "ris"]),
+  text: z.string().min(1).max(500_000),
+});
+export type ImportReferencesInput = z.infer<typeof ImportReferencesInput>;
+
+export const UpdateDraftInput = z.object({
+  markdown: z.string().min(1).max(200_000),
+});
+export type UpdateDraftInput = z.infer<typeof UpdateDraftInput>;
 
 /* ───────────────────────── Figures & diagrams ───────────────────────── */
 
@@ -265,6 +342,7 @@ export const ManuscriptSchema = z.object({
   markdown: z.string(),
   engine: z.enum(["llm", "heuristic"]),
   createdAt: z.string(),
+  editedAt: z.string().optional(),
 });
 export type Manuscript = z.infer<typeof ManuscriptSchema>;
 
@@ -360,5 +438,7 @@ export type ProjectBundle = {
   dataset: DatasetAnalysis | null;
   manuscript: Manuscript | null;
   figures: Figure[];
+  screening: ScreeningDecision[];
+  annotations: Annotation[];
   log: LogEntry[];
 };

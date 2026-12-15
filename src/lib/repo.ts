@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./store";
 import type {
+  Annotation,
   BillingCustomer,
   DatasetAnalysis,
   EvidenceGraph,
@@ -16,6 +17,7 @@ import type {
   Project,
   ProjectBundle,
   Review,
+  ScreeningDecision,
   Subscription,
 } from "./schemas";
 
@@ -213,6 +215,40 @@ export async function getFigureAsset(projectId: string, figureId: string) {
   return { mime: meta.mime, buffer: Buffer.from(base64, "base64") };
 }
 
+/* ── screening, annotations & draft edits ── */
+
+export const saveScreening = (projectId: string, decision: ScreeningDecision) =>
+  db.put(P(projectId), `SCREENING#${decision.paperId}`, decision);
+export const listScreening = async (projectId: string) =>
+  (await db.query<ScreeningDecision>(P(projectId), "SCREENING#")).map((r) => r.value);
+
+export const saveAnnotation = (projectId: string, annotation: Annotation) =>
+  db.put(P(projectId), `ANNOTATION#${annotation.createdAt}#${annotation.id}`, annotation);
+export const listAnnotations = async (projectId: string) =>
+  (await db.query<Annotation>(P(projectId), "ANNOTATION#")).map((r) => r.value);
+export async function deleteAnnotation(projectId: string, annotationId: string) {
+  const rows = await db.query<Annotation>(P(projectId), "ANNOTATION#");
+  const row = rows.find((r) => r.value.id === annotationId);
+  if (row) await db.del(P(projectId), row.sk);
+  return Boolean(row);
+}
+
+export async function updateReviewMarkdown(projectId: string, markdown: string) {
+  const cur = await getReview(projectId);
+  if (!cur) return null;
+  const next = { ...cur, markdown, editedAt: new Date().toISOString() };
+  await db.put(P(projectId), "REVIEW", next);
+  return next;
+}
+
+export async function updateManuscriptMarkdown(projectId: string, markdown: string) {
+  const cur = await getManuscript(projectId);
+  if (!cur) return null;
+  const next = { ...cur, markdown, editedAt: new Date().toISOString() };
+  await db.put(P(projectId), "MANUSCRIPT", next);
+  return next;
+}
+
 /* ── notes ── */
 
 export const saveNote = (id: string, n: Note) => db.put(P(id), `NOTE#${n.createdAt}#${n.id}`, n);
@@ -266,6 +302,8 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     dataset: pick("DATASET"),
     manuscript: pick("MANUSCRIPT"),
     figures: pref<Figure>("FIGURE#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    screening: pref<ScreeningDecision>("SCREENING#"),
+    annotations: pref<Annotation>("ANNOTATION#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     log: pref<LogEntry>("LOG#").slice(-200),
   };
 }

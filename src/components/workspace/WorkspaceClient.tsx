@@ -25,10 +25,12 @@ import { MonitorTab } from "./MonitorTab";
 import { PaperTab } from "./PaperTab";
 import { PipelineTab } from "./PipelineTab";
 import { ReviewTab } from "./ReviewTab";
+import { ScreeningTab } from "./ScreeningTab";
 import { isRunning, statusLabel, statusTone } from "./status";
 
 type Tab =
   | "library"
+  | "screen"
   | "evidence"
   | "gaps"
   | "review"
@@ -41,6 +43,7 @@ type Tab =
 
 const TAB_IDS: Tab[] = [
   "library",
+  "screen",
   "evidence",
   "gaps",
   "review",
@@ -181,6 +184,7 @@ export function WorkspaceClient({ id }: { id: string }) {
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "library", label: "Library", count: papers.length },
+    { id: "screen", label: "Screen", count: bundle.screening.length },
     { id: "evidence", label: "Evidence", count: themes },
     { id: "gaps", label: "Gaps", count: gaps.length },
     { id: "review", label: "Review", count: review ? 1 : 0 },
@@ -305,10 +309,16 @@ export function WorkspaceClient({ id }: { id: string }) {
             onUploaded={invalidate}
           />
         )}
+        {tab === "screen" && <ScreeningTab bundle={bundle} onChanged={invalidate} />}
         {tab === "evidence" && <EvidenceTab bundle={bundle} />}
         {tab === "gaps" && <GapsTab bundle={bundle} />}
         {tab === "review" && (
-          <ReviewTab bundle={bundle} onRate={(r) => rate.mutate(r)} rating={rate.isPending} />
+          <ReviewTab
+            bundle={bundle}
+            onRate={(r) => rate.mutate(r)}
+            rating={rate.isPending}
+            onChanged={invalidate}
+          />
         )}
         {tab === "memory" && (
           <MemoryTab
@@ -327,6 +337,7 @@ export function WorkspaceClient({ id }: { id: string }) {
             bundle={bundle}
             onWrite={() => writePaper.mutate()}
             writing={writePaper.isPending}
+            onChanged={invalidate}
           />
         )}
         {tab === "pipeline" && <PipelineTab bundle={bundle} />}

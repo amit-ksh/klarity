@@ -11,15 +11,42 @@ export function PaperTab({
   bundle,
   onWrite,
   writing,
+  onChanged,
 }: {
   bundle: ProjectBundle;
   onWrite: () => void;
   writing: boolean;
+  onChanged: () => void;
 }) {
   const { manuscript, review, papers, insights, dataset } = bundle;
   const [copied, setCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function saveDraft() {
+    if (!manuscript) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/projects/${bundle.project.id}/manuscript`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown: draft }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not save the manuscript");
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (!review) {
     return (
@@ -96,11 +123,46 @@ export function PaperTab({
           {dataset && <Tag tone="pink">Dataset · {dataset.rows} rows</Tag>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=docx`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export DOCX
+          </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=pdf`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export PDF
+          </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=tex`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export LaTeX
+          </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=md`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export Markdown
+          </a>
           <Button size="sm" variant="secondary" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setDraft(manuscript.markdown);
+              setEditing((v) => !v);
+              setSaveError(null);
+            }}
+          >
+            {editing ? "Close editor" : "Edit draft"}
           </Button>
           <Button size="sm" variant="ghost" onClick={onWrite} loading={writing}>
             Regenerate
@@ -119,11 +181,40 @@ export function PaperTab({
 
       <Panel
         title="Manuscript draft"
-        subtitle="AI draft · click [n] to verify the source · add your own data and interpretation"
+        subtitle={
+          manuscript.editedAt
+            ? `Edited by hand · ${new Date(manuscript.editedAt).toLocaleString()} · click [n] to verify the source`
+            : "AI draft · click [n] to verify the source · add your own data and interpretation"
+        }
+        action={manuscript.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
       >
-        <article className="max-w-3xl">
-          <Markdown markdown={manuscript.markdown} onCitation={openCitation} />
-        </article>
+        {editing ? (
+          <div className="space-y-3">
+            <textarea
+              aria-label="Manuscript markdown"
+              rows={22}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-6 text-fg focus:border-pink focus:outline-none"
+            />
+            {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={saveDraft} loading={saving}>
+                Save draft
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <span className="text-[11px] text-muted">
+                Markdown is supported. Regenerating replaces manual edits.
+              </span>
+            </div>
+          </div>
+        ) : (
+          <article className="max-w-3xl">
+            <Markdown markdown={manuscript.markdown} onCitation={openCitation} />
+          </article>
+        )}
       </Panel>
 
       {bundle.figures.length > 0 && (

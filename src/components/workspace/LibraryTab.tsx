@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Paper, PaperInsight, ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
+import { FullTextReader } from "./FullTextReader";
 import { statusLabel } from "./status";
 
 const strengthTone: Record<PaperInsight["claims"][number]["strength"], TagTone> = {
@@ -18,12 +19,14 @@ function PaperCard({
   index,
   analysisComplete,
   onVerify,
+  onRead,
 }: {
   paper: Paper;
   insight?: PaperInsight;
   index: number;
   analysisComplete: boolean;
   onVerify: (target: SourceTarget) => void;
+  onRead: (paper: Paper) => void;
 }) {
   const [open, setOpen] = useState(paper.pinned);
   const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
@@ -131,6 +134,11 @@ function PaperCard({
               <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
                 <Tag tone="neutral">sample: {insight.sampleSize ?? "n/a"}</Tag>
                 <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleTimeString()}</Tag>
+                {paper.hasFullText && (
+                  <Button size="sm" variant="secondary" onClick={() => onRead(paper)}>
+                    Read &amp; annotate
+                  </Button>
+                )}
                 {paper.url && (
                   <a
                     href={paper.url}
@@ -147,6 +155,95 @@ function PaperCard({
         </div>
       )}
     </div>
+  );
+}
+
+function ReferenceImport({
+  projectId,
+  onImported,
+}: {
+  projectId: string;
+  onImported: () => void;
+}) {
+  const [format, setFormat] = useState<"bibtex" | "ris">("bibtex");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage(null);
+    setError(null);
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/papers/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, text }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        imported?: number;
+        skipped?: number;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Import failed");
+      setMessage(`Imported ${data.imported ?? 0} references${data.skipped ? ` · ${data.skipped} duplicates skipped` : ""}.`);
+      setText("");
+      onImported();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel
+      title="Import references"
+      subtitle="Paste BibTeX or RIS from Zotero, Mendeley, EndNote or a journal site"
+    >
+      <form onSubmit={submit} className="space-y-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="label mb-1.5 block">Format</span>
+            <select
+              value={format}
+              onChange={(e) => setFormat(e.target.value as "bibtex" | "ris")}
+              className="h-9 border border-line bg-panel-2 px-2 text-xs text-fg focus:border-pink focus:outline-none"
+            >
+              <option value="bibtex">BibTeX (.bib)</option>
+              <option value="ris">RIS (.ris)</option>
+            </select>
+          </label>
+          <label className="min-w-0 flex-1">
+            <span className="label mb-1.5 block">Reference text</span>
+            <input
+              type="file"
+              accept=".bib,.ris,.txt,text/plain"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) setText(await f.text());
+              }}
+              className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
+            />
+          </label>
+        </div>
+        <textarea
+          rows={4}
+          className="w-full border border-line bg-panel-2 p-2 font-mono text-xs leading-5 text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+          placeholder={format === "bibtex" ? "@article{key,\n  title = {...},\n  author = {...},\n  year = {2024}\n}" : "TY  - JOUR\nTI  - Title\nAU  - Author, Name\nPY  - 2024\nER  -"}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {error && <p className="text-xs text-ember" role="alert">{error}</p>}
+        {message && <p className="text-xs text-mint" role="status">{message}</p>}
+        <Button type="submit" size="sm" loading={busy} disabled={!text.trim()}>
+          Import references
+        </Button>
+      </form>
+    </Panel>
   );
 }
 
@@ -255,6 +352,7 @@ export function LibraryTab({
 }) {
   const { project, papers, insights, progress } = bundle;
   const [source, setSource] = useState<SourceTarget | null>(null);
+  const [readerPaper, setReaderPaper] = useState<Paper | null>(null);
 
   if (!papers.length) {
     return (
@@ -288,6 +386,18 @@ export function LibraryTab({
 
       <FullTextUpload projectId={project.id} papers={papers} onUploaded={onUploaded} />
 
+      <ReferenceImport projectId={project.id} onImported={onUploaded} />
+
+      {readerPaper && (
+        <FullTextReader
+          projectId={project.id}
+          paper={readerPaper}
+          annotations={bundle.annotations}
+          onChanged={onUploaded}
+          onClose={() => setReaderPaper(null)}
+        />
+      )}
+
       <Panel
         title="Library"
         subtitle={`${papers.length} papers · ${Object.keys(insights).length} analysed`}
@@ -308,6 +418,7 @@ export function LibraryTab({
               index={i}
               analysisComplete={progress.analyzed >= (progress.total || papers.length)}
               onVerify={setSource}
+              onRead={setReaderPaper}
             />
           ))}
         </div>

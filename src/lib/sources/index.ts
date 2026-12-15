@@ -4,6 +4,7 @@ import { searchArxiv } from "./arxiv";
 import { SourceRateLimited } from "./errors";
 import { fixturePapers } from "./fixtures";
 import { searchOpenAlex } from "./openalex";
+import { searchSemanticScholar } from "./semanticscholar";
 
 export { SourceRateLimited } from "./errors";
 
@@ -35,6 +36,13 @@ export async function searchLiterature(
   } catch (e) {
     if (e instanceof SourceRateLimited) rateLimited = e;
     else console.warn("[sources] arXiv failed:", (e as Error).message);
+  }
+  try {
+    const papers = await searchSemanticScholar(query, limit, opts.fromDate);
+    if (papers.length) return { papers, source: "Semantic Scholar" };
+  } catch (e) {
+    if (e instanceof SourceRateLimited) rateLimited = e;
+    else console.warn("[sources] Semantic Scholar failed:", (e as Error).message);
   }
   if (rateLimited) throw rateLimited;
   return { papers: [], source: "none" };

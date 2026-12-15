@@ -138,6 +138,83 @@ export function DataTab({ bundle, onUploaded }: { bundle: ProjectBundle; onUploa
             )}
           </Panel>
 
+          {(dataset.regressions?.length ?? 0) > 0 && (
+            <Panel
+              title="Linear regressions"
+              subtitle="Ordinary least squares between numeric columns, with two-sided p-value"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-left text-xs">
+                  <thead className="border-b border-line text-muted">
+                    <tr>
+                      {["Outcome (y)", "Predictor (x)", "Slope", "Intercept", "R²", "p", "n"].map((h) => (
+                        <th key={h} className="py-2 pr-3 font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {dataset.regressions!.map((r) => (
+                      <tr key={`${r.x}-${r.y}`}>
+                        <td className="py-2 pr-3 font-medium text-fg">{r.y}</td>
+                        <td className="py-2 pr-3">{r.x}</td>
+                        <td className="py-2 pr-3 font-mono">{r.slope}</td>
+                        <td className="py-2 pr-3 font-mono">{r.intercept}</td>
+                        <td className="py-2 pr-3 font-mono">{r.r2}</td>
+                        <td className="py-2 pr-3 font-mono">{r.p == null ? "—" : r.p < 0.001 ? "<0.001" : r.p}</td>
+                        <td className="py-2 pr-3 font-mono">{r.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
+          {(dataset.tests?.length ?? 0) > 0 && (
+            <Panel
+              title="Group comparisons"
+              subtitle="Welch t-test for two groups · one-way ANOVA for three or more, with effect size"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="border-b border-line text-muted">
+                    <tr>
+                      {["Test", "Groups", "Value", "Statistic", "p", "Effect size"].map((h) => (
+                        <th key={h} className="py-2 pr-3 font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {dataset.tests!.map((t, i) => (
+                      <tr key={`${t.kind}-${t.groupColumn}-${t.valueColumn}-${i}`}>
+                        <td className="py-2 pr-3 font-medium text-fg">
+                          {t.kind === "t-test" ? "Welch t-test" : "One-way ANOVA"}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {t.groupColumn} ({t.groups.map((g) => `${g.name}: n=${g.n}, M=${fmt(g.mean)}`).join("; ")})
+                        </td>
+                        <td className="py-2 pr-3">{t.valueColumn}</td>
+                        <td className="py-2 pr-3 font-mono">
+                          {t.kind === "t-test" ? `t = ${t.statistic}` : `F = ${t.statistic}`}
+                        </td>
+                        <td className="py-2 pr-3 font-mono">
+                          {t.p == null ? "—" : t.p < 0.001 ? "<0.001" : t.p}
+                        </td>
+                        <td className="py-2 pr-3 font-mono">
+                          {t.effectSize == null ? "—" : `${t.effectLabel} = ${t.effectSize}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
           <Panel title="Preview" subtitle="First five rows">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-xs">
