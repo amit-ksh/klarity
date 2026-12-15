@@ -67,7 +67,7 @@ research/project.created
 
 research/paper.analyze ──► analyze-paper      [concurrency key=projectId, priority pinned→+120s]
                               └─ step.run summarise → step.sendEvent research/paper.analyzed
-research/paper.analyzed ─► evidence-ledger    [batchEvents maxSize 10 / 5s, key=projectId] → PROGRESS
+research/paper.analyzed ─► evidence-ledger    [batchEvents maxSize 5 / 5s, key=projectId] → PROGRESS
 research/monitor.start ──► research-monitor   [cancelOn project.deleted] loop: step.sleep(interval) → search(fromDate)
 research/notes.updated ──► memory-reindex     [debounce 5s key=projectId] → MEMORY digest
 ```
@@ -84,7 +84,7 @@ research/notes.updated ──► memory-reindex     [debounce 5s key=projectId] 
 | 8 | Debounce | `memory-reindex` `{period: "5s", key: event.data.projectId}` | Re-digest memory once after a burst of note edits |
 | 9 | Fan-out | `step.sendEvent` × N papers | Analyse papers in parallel |
 | 10 | Priority | `analyze-paper` `priority.run: "event.data.pinned ? 120 : 0"` | Most-cited papers are analysed first, so the UI fills with what matters |
-| 11 | Batching | `evidence-ledger` `batchEvents {maxSize: 10, timeout: "5s"}` | One progress write per batch instead of per paper |
+| 11 | Batching | `evidence-ledger` `batchEvents {maxSize: 5, timeout: "5s"}` | One progress write per batch instead of per paper |
 | 12 | Experiments / evals | `group.experiment("review-style")` + `step.score` (`scoreMiddleware` in `src/inngest/client.ts`) | Learn which review style researchers prefer (coverage score + 👍/👎 rating) |
 
 Constraints checked against the v4 docs:

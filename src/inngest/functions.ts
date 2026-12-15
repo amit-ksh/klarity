@@ -196,7 +196,8 @@ export const evidenceLedger = inngest.createFunction(
     id: "evidence-ledger",
     triggers: { event: EV.paperAnalyzed },
     // batchEvents can't be combined with priority / cancelOn / debounce — hence its own fn
-    batchEvents: { maxSize: 10, timeout: "5s", key: "event.data.projectId" },
+    // 5 is the maximum batch size on the Inngest Cloud plan.
+    batchEvents: { maxSize: 5, timeout: "5s", key: "event.data.projectId" },
   },
   async ({ events, step }) => {
     const projectId = (events[0]?.data as { projectId?: string })?.projectId;
