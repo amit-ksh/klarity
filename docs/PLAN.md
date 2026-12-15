@@ -103,6 +103,7 @@ All local suites pass against the production build. The app defaults to port **4
 | `npm run test:e2e:inngest` (Dev Server) | Durable pipeline, batching, waitForEvent, invoke, experiment, sleep, monitor, rating→score | **22/22** |
 | `npm run test:e2e:quota` (caps on) | Active-project cap returns 429 with a clear message | **4/4** |
 | `npm run test:e2e:llm` (Fireworks) | Real inference: 12 insights, evidence graph and cited review from the LLM | **10/10** |
+| Deployed E2E (Amplify Gen3) | Full loop through Inngest Cloud: discovery → analysis → approval → graph → gaps → review → monitor | **16/16** |
 
 ```bash
 # inline + deterministic fixtures
@@ -149,6 +150,6 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 
 Verified: `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table.
 
-**Pending:** sync `https://klarity.amplify.app/api/inngest` in Inngest Cloud (Production environment). Until then, a created project stays `queued`. Run `BASE_URL=https://klarity.amplify.app npm run test:e2e:deployed` after syncing. The CloudFront fallback needs its own sync if it is used.
+**Verified:** `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table; Inngest Cloud is synced to the Gen3 URL and the deployed E2E passes 16/16. The CloudFront fallback needs its own Inngest sync if it is used.
 
 **Build note:** Next 16.5.1 is the latest security-patched release, but its optional wasm32 image packages cannot install on x64. `scripts/patch-next-image-wasm.mjs` (run via `postinstall`) creates safe stubs so OpenNext's bundler resolves them; `images.unoptimized` is set and the app does not use `next/image`.

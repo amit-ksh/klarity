@@ -9,10 +9,9 @@
 - Env vars/secrets: `aws amplifygen3 var upload` / `var set --secret` (production environment). The runtime receives them — unlike classic Amplify.
 - Role permissions mode: `full`, so the app can reach the existing DynamoDB table.
 - Verified: `/api/health` → `storage: dynamodb`, `llm: true`, `runtime: inngest`; `/`, `/projects`, `/design` → 200.
+- Inngest Cloud synced to `https://klarity.amplify.app/api/inngest`; deployed E2E **16/16** (discovery → analysis → approval → graph → gaps → review → monitor).
 - Deploy: `aws amplifygen3 deploy --env production --yes --profile klarity --region us-east-1`.
-
-**Pending:** Inngest Cloud sync to `https://klarity.amplify.app/api/inngest`, then
-`BASE_URL=https://klarity.amplify.app npm run test:e2e:deployed`.
+- Git is not connected in Gen3 (local source deploy). To auto-deploy on push, install the AWS Amplify GitHub App and run `aws amplifygen3 app edit --git https://github.com/amit-ksh/klarity --git-branch main`.
 
 ## Classic Amplify Hosting — not functional on Next 16
 

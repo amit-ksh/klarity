@@ -11,8 +11,9 @@ Klarity is an AI research workspace for PhD students. The name is a play on *cla
 - **Primary (Amplify Gen3):** https://klarity.amplify.app
 - **Fallback (SST CloudFront/Lambda):** https://d1ry2bdhoave5m.cloudfront.net
 - **AWS (`us-east-1`):** Amplify Gen3 (Next.js adapter), CloudFront + Lambda (OpenNext), S3 assets, DynamoDB `klarity-prod-KlarityTableTable-zznnmsos`, SSM secrets
-- **Verified:** Gen3 `/api/health` reports `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; DynamoDB smoke 4/4
-- **Pending:** Inngest Cloud → Apps → Sync new app → `https://klarity.amplify.app/api/inngest`
+- **Verified:** Gen3 `/api/health` reports `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; DynamoDB smoke 4/4; full deployed E2E **16/16** through Inngest Cloud
+- **Inngest Cloud:** synced to `https://klarity.amplify.app/api/inngest`
+- **Deploys:** manual via `aws amplifygen3 deploy --env production`; connect GitHub in Gen3 for push-to-deploy
 
 ## Docs
 - [SETUP.md](docs/SETUP.md): accounts, keys and AWS profile checklist (start here)
