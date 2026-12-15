@@ -13,7 +13,11 @@
     "test:e2e:inngest": "node scripts/e2e-inngest.mjs",
     "test:e2e:quota": "node scripts/e2e-quota.mjs",
     "test:e2e:llm": "node scripts/e2e-llm.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "test:e2e:features": "node scripts/e2e-features.mjs",
+    "test:e2e:billing": "node scripts/e2e-billing.mjs",
     "test:e2e:deployed": "node scripts/e2e-deployed.mjs",
+    "test:e2e:deployed:smoke": "node scripts/e2e-deployed-smoke.mjs",
     "test:dynamo": "node scripts/dynamo-smoke.mjs",
     "models": "node scripts/list-models.mjs",
     "postinstall": "node scripts/patch-next-image-wasm.mjs",
@@ -23,6 +27,9 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
+    "@clerk/nextjs": "^7.15.0",
+    "@paddle/paddle-js": "^1.6.6",
+    "@paddle/paddle-node-sdk": "^3.13.0",
     "@tanstack/react-query": "^5.108.7",
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.2",
@@ -32,6 +39,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,6 +47,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.66.0",
     "postcss": "^8.5.35",
     "sst": "^4.17.2",
     "tailwindcss": "^4.3.5",

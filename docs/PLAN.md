@@ -16,15 +16,17 @@ Klarity is an AI research workspace for PhD students. For the hackathons we ship
 
 | Feature (from the brief) | In scope this week | Notes |
 |---|---|---|
-| Research Discovery | ✅ | OpenAlex (primary) + arXiv (fallback). No PDF upload yet. |
-| Paper Intelligence | ✅ | Objective, method, findings, limitations, future work, atomic claims. |
+| Research Discovery | ✅ | OpenAlex (primary) + arXiv (fallback). |
+| Paper Intelligence | ✅ | Objective, method, findings, limitations, future work, atomic claims; full-text analysis with page-level excerpts when a PDF is uploaded. |
 | Evidence Graph | ✅ | Themes ↔ papers with *supports / contradicts / mixed* edges. |
 | Literature Review Builder | ✅ | Two styles (thematic, debate) run as an A/B experiment. Markdown export. |
 | Research Gap Finder | ✅ | Contradictions, methodological, population, temporal, unexplored. |
 | Research Monitor | ✅ | Periodic re-search for newer papers; alerts in the workspace. |
 | Research Memory | ✅ (light) | Notes / hypotheses / decisions, AI-digested into a living summary. |
-| Auth, billing, teams | ❌ | Single anonymous workspace. Pricing shown on the landing page only. |
-| PDF upload / full-text | ❌ | Post-hackathon (S3 + text extraction). |
+| PDF upload / full-text | ✅ (local) | `unpdf` page-by-page extraction, stored per page, re-analysis and page-level provenance; 5 MB limit. Not yet deployed. |
+| Data analysis | ✅ (local) | CSV descriptive statistics, Pearson correlations and preview; feeds Methods/Results. Not yet deployed. |
+| Full manuscript | ✅ (local) | Abstract → Conclusion draft from review, graph, gaps, memory and dataset; clickable citations and references. Not yet deployed. |
+| Auth, billing, teams | ❌ | Single anonymous workspace. Local profile/settings pages; real auth post-hackathon. Pricing shown on the landing page only. |
 
 **Out of scope:** collaboration, institution plans, a public API, mobile layouts beyond "works".
 
@@ -90,7 +92,7 @@ Dec 17 is the Fireworks rest day: use it for user outreach and recording, not ne
 | Scope creep | Anything not in §1 goes to the "post-hackathon" list below |
 
 ## 5. Post-hackathon backlog
-PDF upload (S3) and full-text claims · auth (Cognito) · teams & shared projects · Zotero/BibTeX import & export · citation styles (APA/IEEE) · embeddings-based related-work search · Stripe plans from the brief.
+Direct-to-S3 PDF upload (for files over 5 MB) · auth (Cognito) · teams & shared projects · Zotero/BibTeX import & export · citation styles (APA/IEEE) · embeddings-based related-work search · Stripe plans from the brief.
 
 ## 6. Verification (2026-12-15)
 
@@ -98,7 +100,9 @@ All local suites pass against the production build. The app defaults to port **4
 
 | Suite | Covers | Result |
 |---|---|---|
-| `npm run test:e2e` (inline + fixtures) | Validation, discovery, 12-paper analysis, approval gate, graph, gaps, review + citations, rating, notes/memory, monitor check, list/delete, all pages | **53/53** |
+| `npm run test:e2e` (inline + fixtures) | Validation, discovery, 12-paper analysis, approval gate, graph, gaps, review + citations, rating, notes/memory, monitor check, list/delete, all pages | **54/54** |
+| `npm run test:e2e:features` | PDF upload → 2-page extraction → page-level claim provenance; CSV stats/correlations; full manuscript with references and dataset | **24/24** |
+| `npm run test:e2e:billing` | Paddle sandbox transaction, signed webhook lifecycle, Free/Pro entitlements and gates | **13/13** |
 | `npm run test:e2e:live` (OpenAlex) | Live discovery → analysis → synthesis → review, then cleanup | **9/9** |
 | `npm run test:e2e:inngest` (Dev Server) | Durable pipeline, batching, waitForEvent, invoke, experiment, sleep, monitor, rating→score | **22/22** |
 | `npm run test:e2e:quota` (caps on) | Active-project cap returns 429 with a clear message | **4/4** |
@@ -107,15 +111,16 @@ All local suites pass against the production build. The app defaults to port **4
 
 ```bash
 # inline + deterministic fixtures
-KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 npm run start   # terminal 1
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start   # terminal 1
 npm run test:e2e                                          # terminal 2
+npm run test:e2e:features                                 # PDF / CSV / manuscript
 
 # live literature
-KLARITY_RUNTIME=inline KLARITY_FIXTURES=0 npm run start
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=0 KLARITY_AUTH_DISABLED=1 npm run start
 npm run test:e2e:live
 
 # durable Inngest workflow
-KLARITY_RUNTIME=inngest KLARITY_FIXTURES=1 npm run start
+KLARITY_RUNTIME=inngest KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start
 npm run dev:inngest
 npm run test:e2e:inngest
 ```

@@ -2,16 +2,17 @@
 
 **Your research. Connected. Understood. Continuously updated.**
 
-Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. It discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews.
+Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. It discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews. Upload full-text PDFs for page-level provenance, analyse a CSV dataset, and draft a complete manuscript from the review, evidence, gaps and data.
 
-> Status: **deployed on Amplify Gen3** (2026-12-15) — account 652086271768, `ap-southeast-2`, DynamoDB + real Fireworks inference. Inngest Cloud sync and the clean domain are the remaining setup steps. See [docs/PLAN.md](docs/PLAN.md).
+> Status: **deployed on Amplify Gen3** (2026-12-15) — account 652086271768, `ap-southeast-2`, DynamoDB + real Fireworks inference. The latest build includes Clerk development auth, Paddle sandbox checkout/webhooks, full-text PDFs, dataset analysis and full manuscripts. Inngest Cloud sync, production Clerk/domain and the clean domain remain. See [docs/PLAN.md](docs/PLAN.md) and [docs/BILLING.md](docs/BILLING.md).
 
 ## Live
 
 - **App:** https://klarity-oam9t2.amplify.app (Amplify Gen3, account **652086271768**, `ap-southeast-2`)
 - **Data:** DynamoDB `KlarityTable` in the same account/region
-- **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; security headers and PostHog live; full deployed E2E **18/18** through Inngest Cloud
-- **Inngest Cloud:** synced to `https://klarity-oam9t2.amplify.app/api/inngest`
+- **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`, `auth:true`, `billing:true`; deployed smoke **18/18**; authenticated platform E2E **13/13**; deployed Pro E2E **17/17** (PDF, CSV, manuscript, Paddle portal). Paddle sandbox checkout completed and the webhook upgraded the demo account to Pro.
+- **Auth:** Clerk development instance; protected routes redirect to `/sign-in` on the Amplify URL. Production Clerk/domain is future work.
+- **Inngest Cloud:** app synced to `https://klarity-oam9t2.amplify.app/api/inngest`; latest registration completed after the auth/billing deploy.
 - **Domain:** `klarity.amplify.app` is still reserved by Amplify after deleting the old app; the recreated app has the `-oam9t2` suffix. The old CloudFront/SST fallback has been removed.
 - **Deploys:** manual via `aws amplifygen3 deploy --env production --region ap-southeast-2 --profile actionbox`
 
@@ -23,7 +24,7 @@ Klarity is an AI research workspace for PhD students. The name is a play on *cla
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens, type, components, motion — live reference at **`/design`**
 
 ## Stack
-Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · Inngest v4 · Fireworks AI · AWS (SST: Lambda + CloudFront + DynamoDB)
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · Inngest v4 · Fireworks AI · unpdf · AWS Amplify Gen3 + DynamoDB
 
 ## Run locally
 ```bash
@@ -46,10 +47,17 @@ Cost protection is on by default for the anonymous workspace: `MAX_PROJECTS_PER_
 ## Test
 ```bash
 # terminal 1 — deterministic server
-KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 npm run start
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start
 
-# terminal 2 — 53 checks across discovery → analysis → approval → graph → gaps → review → memory → monitor → delete
+# terminal 2 — 54 checks across discovery → analysis → approval → graph → gaps → review → memory → monitor → delete
 npm run test:e2e
+# full-text PDF → page-level provenance, CSV analysis and full manuscript (24 checks)
+npm run test:e2e:features
+```
+Billing checks need a second server with real entitlement state:
+```bash
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 KLARITY_BILLING_TEST=1 npm run start
+npm run test:e2e:billing   # Paddle sandbox transaction + signed webhooks + Free/Pro gates
 ```
 Also available: `npm run test:e2e:live` (real OpenAlex, `KLARITY_FIXTURES=0`), `npm run test:e2e:inngest` (durable workflow; start `npm run dev:inngest` and use `KLARITY_RUNTIME=inngest`), `npm run test:e2e:quota` (start with `MAX_ACTIVE_PROJECTS=1 MAX_PROJECTS_PER_DAY=0`), and `npm run test:e2e:llm` (real inference; uses `LLM_API_KEY` and costs a small amount). The suite covers API validation, the full pipeline, all workspace pages, ratings, notes/memory, monitor checks and deletion. CI runs typecheck, build and the inline suite on every push.
 
@@ -62,7 +70,7 @@ If `/api/health` reports `llm: true` but insights are marked `heuristic`, check 
 Set `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST`. With no key, analytics is a no-op.
 
 - Privacy-first: no autocapture, no session recording, anonymous profiles (`identified_only`), explicit events only.
-- Events: `project_created`, `project_deleted`, `library_approved`, `note_added`, `review_rated`, `review_copied`, `monitor_checked`, `workspace_tab_viewed`.
+- Events: `project_created`, `project_deleted`, `library_approved`, `note_added`, `review_rated`, `review_copied`, `monitor_checked`, `workspace_tab_viewed`, `manuscript_requested`.
 - Exceptions from the route and global error boundaries are captured with `captureException`.
 - Never send research questions, titles, notes or other PII as event properties.
 
@@ -82,9 +90,12 @@ Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory.
 
 - **Verify** on any atomic claim (Library) or evidence link (Evidence) opens a source sheet.
 - In the review, click a numeric citation **`[n]`** or use the **Sources** panel to open the same sheet.
-- The sheet shows the fact/claim, paper metadata, source and engine, the **exact abstract excerpt** it came from, and an **Open source** link.
+- The sheet shows the fact/claim, paper metadata, source and engine, the **exact excerpt** it came from, and an **Open source** link.
+- Upload a PDF in **Library → Full-text PDFs** (up to 5 MB). Text is extracted page by page, stored per page, and the paper is re-analysed; claims then carry a page-level excerpt and page number in the sheet.
 - Copy **APA** or **BibTeX** from the sheet; the Review tab can copy BibTeX for the whole library.
-- Page-level full-text provenance is the next step once PDF upload lands.
+- **Data** analyses a CSV (up to 5 MB) into descriptive statistics and Pearson correlations; the preview shows the first five rows.
+- **Paper** drafts a complete manuscript (Abstract → Conclusion) from the review, evidence graph, gaps, research memory and dataset. Citations are clickable; the references section is appended automatically.
+- The workspace rail lists the user's projects and has local **profile** and **settings** pages at the bottom. These are browser-local for the anonymous demo; real authentication is post-hackathon.
 
 ## Deploy (AWS)
 

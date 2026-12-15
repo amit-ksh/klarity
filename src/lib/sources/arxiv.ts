@@ -52,6 +52,8 @@ export async function searchArxiv(query: string, limit: number, fromDate?: strin
       pinned: false,
       addedAt: at,
       fromMonitor: false,
+      hasFullText: false,
+      fullTextPages: 0,
       _published: published,
     } as Paper & { _published: string };
   });

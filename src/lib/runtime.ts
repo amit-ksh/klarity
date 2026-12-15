@@ -158,6 +158,36 @@ export async function reviewRated(
   }
 }
 
+/** Re-run one paper's analysis with its uploaded full text. */
+export async function reanalyzePaper(projectId: string, paperId: string): Promise<RuntimeMode> {
+  if (runtimeMode() === "inngest") {
+    try {
+      await inngest.send({ name: EV.paperReanalyze, data: { projectId, paperId } });
+      return "inngest";
+    } catch (e) {
+      console.warn("[runtime] Inngest send failed, falling back to inline:", (e as Error).message);
+    }
+  }
+  void pipe.reanalyzeOne(projectId, paperId).catch((e) => fail(projectId, (e as Error).message));
+  return "inline";
+}
+
+/** Draft the full manuscript from the review, graph, gaps, memory and dataset. */
+export async function writePaper(projectId: string): Promise<RuntimeMode> {
+  if (runtimeMode() === "inngest") {
+    try {
+      await inngest.send({ name: EV.manuscriptWrite, data: { projectId } });
+      return "inngest";
+    } catch (e) {
+      console.warn("[runtime] Inngest send failed, falling back to inline:", (e as Error).message);
+    }
+  }
+  void pipe
+    .writeManuscriptStep(projectId)
+    .catch((e) => fail(projectId, (e as Error).message));
+  return "inline";
+}
+
 /** Force a monitor check now (inline) or ask Inngest to run one. */
 export async function checkMonitor(projectId: string): Promise<RuntimeMode> {
   if (runtimeMode() === "inngest") {

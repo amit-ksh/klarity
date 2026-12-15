@@ -59,6 +59,8 @@ export async function searchOpenAlex(query: string, limit: number, fromDate?: st
       pinned: false,
       addedAt: at,
       fromMonitor: false,
+      hasFullText: false,
+      fullTextPages: 0,
     }))
     .filter((p) => p.abstract.length > 120);
 }

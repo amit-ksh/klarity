@@ -1,15 +1,26 @@
 import "server-only";
 import * as repo from "./repo";
+import { getEntitlement } from "./billing";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
   analyzePaper,
   buildEvidenceGraph,
   digestMemory,
   findGaps,
+  writeManuscript,
   writeReview,
   type ReviewVariant,
 } from "./ai/intelligence";
-import type { MemoryDigest, MonitorState, Paper, PaperInsight, Project, Review } from "./schemas";
+import type {
+  DatasetAnalysis,
+  Manuscript,
+  MemoryDigest,
+  MonitorState,
+  Paper,
+  PaperInsight,
+  Project,
+  Review,
+} from "./schemas";
 
 export { SourceRateLimited };
 export type { ReviewVariant };
@@ -65,11 +76,29 @@ export async function analyzeOne(
   projectId: string,
   paperId: string,
   question: string,
+  fullText?: string[] | null,
 ): Promise<PaperInsight> {
   const paper = await repo.getPaper(projectId, paperId);
   if (!paper) throw new Error(`Paper ${paperId} not found in project ${projectId}`);
-  const insight = await analyzePaper(paper, question);
+  const text = fullText === undefined ? await repo.getFullText(projectId, paperId) : fullText;
+  const insight = await analyzePaper(paper, question, text);
   await repo.saveInsight(projectId, insight);
+  return insight;
+}
+
+/** Re-run one paper's analysis using its uploaded full text. */
+export async function reanalyzeOne(projectId: string, paperId: string) {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const text = await repo.getFullText(projectId, paperId);
+  if (!text?.length) throw new Error(`No full text uploaded for ${paperId}`);
+  const insight = await analyzeOne(projectId, paperId, project.question, text);
+  await repo.log(
+    projectId,
+    "reanalyze-paper",
+    `Re-analysed ${paperId} with ${text.length} full-text pages (${insight.engine})`,
+    { primitive: "step.run" },
+  );
   return insight;
 }
 
@@ -143,6 +172,19 @@ export async function writeReviewStep(
 ): Promise<Review> {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
+
+  // Inngest may retry a step after its side effects (review saved + log) have
+  // completed but before the step result is acknowledged. Reuse the saved
+  // review instead of paying for another LLM call and looping forever.
+  const existing = await repo.getReview(projectId);
+  if (existing && existing.variant === variant) {
+    await repo.log(projectId, "write-review", `Reusing saved ${variant} review`, {
+      primitive: "step.run",
+      level: "warn",
+    });
+    return existing;
+  }
+
   const [papersRaw, insights, graph, gaps] = await Promise.all([
     repo.listPapers(projectId),
     repo.listInsights(projectId),
@@ -168,8 +210,51 @@ export async function writeReviewStep(
 
 export async function finalizeProject(projectId: string, review: Review) {
   await repo.updateProject(projectId, { status: "ready" });
-  await startMonitorState(projectId);
+  const project = await repo.getProject(projectId);
+  const entitlement = project?.ownerId ? await getEntitlement(project.ownerId) : null;
+  if (!entitlement || entitlement.plan === "pro") {
+    await startMonitorState(projectId);
+  }
   return review;
+}
+
+/* ── full manuscript ───────────────────────────────────────────────── */
+
+export async function writeManuscriptStep(projectId: string): Promise<Manuscript> {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const [papersRaw, insights, graph, gaps, review, memory, dataset] = await Promise.all([
+    repo.listPapers(projectId),
+    repo.listInsights(projectId),
+    repo.getGraph(projectId),
+    repo.getGaps(projectId),
+    repo.getReview(projectId),
+    repo.getMemory(projectId),
+    repo.getDataset(projectId),
+  ]);
+  const papers = [...papersRaw].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || b.citations - a.citations,
+  );
+  if (!review) throw new Error("Write the literature review before the full paper");
+  if (!graph) throw new Error("Evidence graph missing");
+  const manuscript = await writeManuscript({
+    project,
+    papers,
+    insights,
+    graph,
+    gaps,
+    review,
+    memory,
+    dataset,
+  });
+  await repo.saveManuscript(projectId, manuscript);
+  await repo.log(
+    projectId,
+    "write-manuscript",
+    `Drafted full manuscript (${manuscript.engine})`,
+    { primitive: "step.run" },
+  );
+  return manuscript;
 }
 
 /* ── research memory ───────────────────────────────────────────────── */

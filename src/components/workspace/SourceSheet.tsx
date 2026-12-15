@@ -11,6 +11,12 @@ export type SourceTarget = {
   claim?: string;
   /** the graph evidence text, when the claim came from the evidence graph */
   evidence?: string;
+  /** verbatim excerpt from the uploaded full text, when available */
+  excerpt?: string | null;
+  /** 1-indexed page in the uploaded PDF */
+  page?: number | null;
+  /** whether the excerpt comes from full text rather than the abstract */
+  fullText?: boolean;
   engine?: string;
   /** review citation number, when opened from a [n] citation */
   citationNumber?: number;
@@ -78,9 +84,14 @@ export function SourceSheet({ target, onClose }: { target: SourceTarget | null; 
   useEffect(() => setCopied(null), [target]);
 
   if (!target) return null;
-  const { paper, claim, evidence, engine, citationNumber } = target;
+  const { paper, claim, evidence, engine, citationNumber, excerpt: providedExcerpt, page, fullText } = target;
   const fact = claim ?? evidence ?? "";
-  const excerpt = bestExcerpt(paper.abstract, fact || paper.title);
+  const excerpt = providedExcerpt ?? bestExcerpt(paper.abstract, fact || paper.title);
+  const sourceLabel = fullText
+    ? page
+      ? `Taken from full text · page ${page}`
+      : "Taken from full text"
+    : "Taken from the abstract";
   const authors = `${paper.authors.slice(0, 4).join(", ")}${paper.authors.length > 4 ? " et al." : ""}`;
 
   async function copy(kind: "apa" | "bibtex") {
@@ -144,13 +155,14 @@ export function SourceSheet({ target, onClose }: { target: SourceTarget | null; 
           </section>
 
           <section>
-            <p className="label mb-1.5">Taken from the abstract</p>
+            <p className="label mb-1.5">{sourceLabel}</p>
             <blockquote className="border-l-2 border-pink bg-panel-2 px-3 py-2 text-sm leading-6 text-muted">
               {excerpt}
             </blockquote>
             <p className="mt-2 text-[11px] leading-4 text-muted">
-              This is the exact source excerpt the claim was extracted from. Page-level full-text
-              provenance arrives with PDF upload.
+              {fullText
+                ? "Page-level excerpt extracted from the uploaded PDF."
+                : "This is the exact abstract excerpt the claim was extracted from. Upload the PDF to get page-level provenance."}
             </p>
           </section>
 

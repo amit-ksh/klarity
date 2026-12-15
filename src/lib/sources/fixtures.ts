@@ -30,6 +30,8 @@ const fixture = (
   pinned: false,
   addedAt: at,
   fromMonitor: false,
+  hasFullText: false,
+  fullTextPages: 0,
 });
 
 export const fixturePapers: Paper[] = [

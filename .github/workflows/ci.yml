@@ -44,6 +44,7 @@ jobs:
         env:
           KLARITY_RUNTIME: inline
           KLARITY_FIXTURES: "1"
+          KLARITY_AUTH_DISABLED: "1"
           LLM_API_KEY: ""
         run: |
           npm run start > "$RUNNER_TEMP/klarity.log" 2>&1 &
@@ -52,6 +53,7 @@ jobs:
             sleep 1
           done
           npm run test:e2e
+          npm run test:e2e:features
 
       - name: Server log on failure
         if: failure()

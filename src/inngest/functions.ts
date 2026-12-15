@@ -231,6 +231,34 @@ export const analyzePaperFn = inngest.createFunction(
   },
 );
 
+/* 3b · full-text re-analysis ──────────────────────────────────────── */
+
+export const reanalyzePaperFn = inngest.createFunction(
+  {
+    id: "reanalyze-paper",
+    triggers: { event: EV.paperReanalyze },
+    concurrency: { limit: 2, key: "event.data.projectId" },
+  },
+  async ({ event, step }) => {
+    const { projectId, paperId } = event.data as { projectId: string; paperId: string };
+    return step.run("reanalyze", () => pipe.reanalyzeOne(projectId, paperId));
+  },
+);
+
+/* 3c · full manuscript draft ──────────────────────────────────────── */
+
+export const manuscriptWriter = inngest.createFunction(
+  {
+    id: "manuscript-writer",
+    triggers: { event: EV.manuscriptWrite },
+    concurrency: { limit: 2, key: "event.data.projectId" },
+  },
+  async ({ event, step }) => {
+    const projectId = event.data.projectId as string;
+    return step.run("write-manuscript", () => pipe.writeManuscriptStep(projectId));
+  },
+);
+
 /* 4 · batch clerk: one progress write per batch, not per paper ─────── */
 
 export const evidenceLedger = inngest.createFunction(
@@ -356,6 +384,8 @@ export const functions = [
   researchPipeline,
   synthesizeEvidence,
   analyzePaperFn,
+  reanalyzePaperFn,
+  manuscriptWriter,
   evidenceLedger,
   researchMonitor,
   monitorCheckFn,

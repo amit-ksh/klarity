@@ -3,6 +3,7 @@ export { ConsensusRing, type ConsensusRingProps } from "./ConsensusRing";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { HeatField, type HeatFieldProps, type HeatTone } from "./HeatField";
 export { Logo } from "./Logo";
+export { LogoMark } from "./LogoMark";
 export { Markdown } from "./Markdown";
 export { MetaRow, type MetaItem, type MetaRowProps } from "./MetaRow";
 export { Orb, type OrbProps, type OrbSize, type OrbTone } from "./Orb";

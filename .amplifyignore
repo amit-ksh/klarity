@@ -1,0 +1,7 @@
+.env
+.env.*
+.data
+.next
+.open-next
+.sst
+*.tsbuildinfo

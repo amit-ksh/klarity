@@ -4,12 +4,15 @@ import {
   EvidenceThemeLLMSchema,
   GapsLLMSchema,
   PaperInsightLLMSchema,
+  type DatasetAnalysis,
   type EvidenceGraph,
   type Gap,
+  type Manuscript,
   type MemoryDigest,
   type Note,
   type Paper,
   type PaperInsight,
+  type Project,
   type Review,
   type Stance,
 } from "@/lib/schemas";
@@ -45,33 +48,82 @@ async function withFallback<T>(llm: () => Promise<T | null>, heuristic: () => T)
 
 /* ───────────────────────── Paper intelligence ───────────────────────── */
 
-export async function analyzePaper(paper: Paper, question: string): Promise<PaperInsight> {
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 3);
+
+/** Locate the best supporting sentence in the uploaded full text. */
+function findSource(fullText: string[] | null | undefined, claim: string) {
+  if (!fullText?.length) return { excerpt: null, page: null };
+  const query = new Set(words(claim));
+  let best: { score: number; excerpt: string | null; page: number | null } = {
+    score: 0,
+    excerpt: null,
+    page: null,
+  };
+  fullText.forEach((page, index) => {
+    for (const sentence of sentences(page)) {
+      const score = words(sentence).filter((w) => query.has(w)).length;
+      if (score > best.score) {
+        best = { score, excerpt: clip(sentence, 340), page: index + 1 };
+      }
+    }
+  });
+  return { excerpt: best.excerpt, page: best.page };
+}
+
+export async function analyzePaper(
+  paper: Paper,
+  question: string,
+  fullText?: string[] | null,
+): Promise<PaperInsight> {
+  const fullTextBlock = fullText?.length
+    ? fullText
+        .slice(0, 20)
+        .map((page, i) => `[Page ${i + 1}] ${page}`)
+        .join("\n\n")
+        .slice(0, 18_000)
+    : "";
+
   const { value, engine } = await withFallback(
     () =>
       llmJson({
         schema: PaperInsightLLMSchema,
-        maxTokens: 3000,
+        maxTokens: fullTextBlock ? 4000 : 3000,
         system:
-          "You are a meticulous research analyst helping a PhD student. Extract a structured, faithful summary of a paper from its abstract. Never invent numbers that are not in the text.",
+          "You are a meticulous research analyst helping a PhD student. Extract a structured, faithful summary of a paper. Use the full text when provided, otherwise the abstract. Never invent numbers or quotes that are not in the text. For every claim, include a verbatim sourceExcerpt (max 40 words) and its 1-indexed sourcePage when the full text has page markers.",
         user: `Research question of the student: ${question}
 
 Paper: "${paper.title}" (${paper.year ?? "n.d."})
-Abstract: ${paper.abstract.slice(0, 3500)}
+${fullTextBlock ? `Full text:\n${fullTextBlock}` : `Abstract: ${paper.abstract.slice(0, 3500)}`}
 
-Return JSON: {"objective": string, "methodology": string, "findings": string[1-5], "limitations": string[0-4], "futureWork": string[0-3], "claims": [{"text": string, "strength": "strong"|"moderate"|"tentative"}] (1-3 atomic, testable claims), "studyType": string (e.g. RCT, meta-analysis, simulation, survey, benchmark), "sampleSize": string|null}`,
+Return JSON: {"objective": string, "methodology": string, "findings": string[1-5], "limitations": string[0-4], "futureWork": string[0-3], "claims": [{"text": string, "strength": "strong"|"moderate"|"tentative", "sourceExcerpt": string|null, "sourcePage": number|null}] (1-3 atomic, testable claims), "studyType": string (e.g. RCT, meta-analysis, simulation, survey, benchmark), "sampleSize": string|null}`,
       }),
-    () => heuristicInsight(paper),
+    () => heuristicInsight(paper, fullText),
   );
   return {
     ...value,
     paperId: paper.id,
-    claims: value.claims.map((c, i) => ({ id: `${paper.id}:c${i}`, text: c.text, strength: c.strength })),
+    claims: value.claims.map((c, i) => ({
+      id: `${paper.id}:c${i}`,
+      text: c.text,
+      strength: c.strength,
+      sourceExcerpt: c.sourceExcerpt ?? null,
+      sourcePage: c.sourcePage ?? null,
+    })),
     engine,
     analyzedAt: at(),
+    fullTextUsed: Boolean(fullTextBlock),
   };
 }
 
-function heuristicInsight(p: Paper): z.infer<typeof PaperInsightLLMSchema> {
+function heuristicInsight(
+  p: Paper,
+  fullText?: string[] | null,
+): z.infer<typeof PaperInsightLLMSchema> {
   const ss = sentences(p.abstract);
   const method =
     ss.find((s) => has(s, ["we propose", "we use", "we develop", "method", "using", "we conducted", "participants", "dataset", "we train"])) ??
@@ -91,10 +143,15 @@ function heuristicInsight(p: Paper): z.infer<typeof PaperInsightLLMSchema> {
     findings: best.map((s) => clip(s)),
     limitations: limitations.slice(0, 3).map((s) => clip(s)),
     futureWork: future.slice(0, 2).map((s) => clip(s)),
-    claims: best.slice(0, 2).map((s) => ({
-      text: clip(s, 180),
-      strength: has(s, ["significant", "demonstrate", "outperform", "robust"]) ? "strong" : has(s, ["may", "suggest", "might", "could"]) ? "tentative" : "moderate",
-    })),
+    claims: best.slice(0, 2).map((s) => {
+      const source = findSource(fullText, s);
+      return {
+        text: clip(s, 180),
+        strength: has(s, ["significant", "demonstrate", "outperform", "robust"]) ? "strong" : has(s, ["may", "suggest", "might", "could"]) ? "tentative" : "moderate",
+        sourceExcerpt: source.excerpt,
+        sourcePage: source.page,
+      };
+    }),
     studyType: has(p.abstract, ["meta-analysis"])
       ? "meta-analysis"
       : has(p.abstract, ["randomized", "randomised"])
@@ -427,4 +484,151 @@ Return JSON: {"summary": 2-4 sentences, "openQuestions": string[], "linkedPaperI
     },
   );
   return { ...value, linkedPaperIds: value.linkedPaperIds.filter((id) => valid.has(id)), noteCount: notes.length, engine, updatedAt: at() };
+}
+
+/* ───────────────────────── Full manuscript ───────────────────────── */
+
+function referenceList(papers: Paper[]) {
+  return papers
+    .map(
+      (p, i) =>
+        `${i + 1}. ${p.authors.slice(0, 3).join(", ")}${p.authors.length > 3 ? " et al." : ""} (${p.year ?? "n.d."}). *${p.title}*. ${p.venue ?? ""}${p.url ? ` ${p.url}` : ""}`,
+    )
+    .join("\n");
+}
+
+function datasetBlock(dataset: DatasetAnalysis | null) {
+  if (!dataset) return "No dataset uploaded.";
+  const stats = dataset.numeric
+    .map(
+      (n) =>
+        `${n.column}: n=${n.n}, mean=${n.mean.toFixed(2)}, median=${n.median.toFixed(2)}, sd=${n.std.toFixed(2)}, min=${n.min}, max=${n.max}`,
+    )
+    .join("; ");
+  const correlations = dataset.correlations
+    .map((c) => `${c.a} vs ${c.b}: r=${c.r}`)
+    .join("; ");
+  return `Dataset ${dataset.filename}: ${dataset.rows} rows. Numeric summaries: ${stats || "none"}. Correlations: ${correlations || "none"}.`;
+}
+
+export async function writeManuscript(input: {
+  project: Project;
+  papers: Paper[];
+  insights: PaperInsight[];
+  graph: EvidenceGraph;
+  gaps: Gap[];
+  review: Review;
+  memory: MemoryDigest | null;
+  dataset: DatasetAnalysis | null;
+}): Promise<Manuscript> {
+  const { project, papers, graph, gaps, review, memory, dataset } = input;
+  const reviewBody = review.markdown
+    .replace(/^#\s+.*\n+/, "")
+    .split(/\n##\s+References\b/i)[0]
+    .trim();
+  const themes = graph.themes
+    .map((t) => `- ${t.label}: ${t.statement} (consensus ${t.consensus.toFixed(2)})`)
+    .join("\n");
+  const gapText = gaps
+    .map((g) => `- ${g.title} (${g.kind}): ${g.rationale} Question: ${g.question}`)
+    .join("\n");
+  const memoryText = memory
+    ? `${memory.summary}\nOpen questions: ${memory.openQuestions.join("; ") || "none"}`
+    : "No research notes yet.";
+  const dataText = datasetBlock(dataset);
+
+  const system = `You write complete manuscript drafts for PhD students. Write rigorous academic markdown. Use numeric citations like [3] ONLY from the numbered reference list provided; never invent a citation. Do not invent data, p-values or references. If a dataset is provided, report descriptive statistics and correlations only; do not claim causality. Do not include a References section; it is appended automatically.`;
+  const user = `Research question: ${project.question}
+Working title: ${project.title}
+
+Numbered references:
+${papers.map((p, i) => `[${i + 1}] ${p.authors[0] ?? "Unknown"}${p.authors.length > 1 ? " et al." : ""} (${p.year ?? "n.d."}). ${p.title}.`).join("\n")}
+
+Related-work review draft:
+${reviewBody}
+
+Evidence themes:
+${themes}
+
+Research gaps:
+${gapText}
+
+Research memory:
+${memoryText}
+
+Dataset:
+${dataText}
+
+Write a complete manuscript draft with:
+# <title>
+## Abstract
+## 1. Introduction
+## 2. Related Work
+## 3. Methods
+## 4. Results
+## 5. Discussion
+## 6. Conclusion
+
+Use citations [n] throughout. Keep it coherent and specific to the question.`;
+
+  const { value, engine } = await withFallback(
+    () => llmText({ maxTokens: 6000, system, user }),
+    () =>
+      heuristicManuscript({
+        project,
+        papers,
+        graph,
+        gaps,
+        reviewBody,
+        memory,
+        dataset,
+      }),
+  );
+
+  const body = value.split(/\n##\s+References\b/i)[0].trim();
+  const refs = `\n\n## References\n\n${referenceList(papers)}`;
+  return { markdown: body + refs, engine, createdAt: at() };
+}
+
+function heuristicManuscript({
+  project,
+  papers,
+  graph,
+  gaps,
+  reviewBody,
+  memory,
+  dataset,
+}: {
+  project: Project;
+  papers: Paper[];
+  graph: EvidenceGraph;
+  gaps: Gap[];
+  reviewBody: string;
+  memory: MemoryDigest | null;
+  dataset: DatasetAnalysis | null;
+}) {
+  const years = papers.map((p) => p.year).filter((y): y is number => y != null);
+  const span = years.length ? `${Math.min(...years)}–${Math.max(...years)}` : "recent years";
+  const consensus = graph.themes.filter((t) => t.consensus > 0.5).length;
+  const contested = graph.themes.length - consensus;
+
+  const abstract = `## Abstract\n\nThis manuscript synthesises ${papers.length} studies spanning ${span} to address the question: ${project.question} The evidence is organised into ${graph.themes.length} themes, of which ${consensus} are well supported and ${contested} remain contested. ${gaps.length} research gaps are identified, and a research agenda is proposed.${dataset ? ` A supporting dataset (${dataset.filename}, ${dataset.rows} rows) is described with descriptive statistics.` : ""}`;
+
+  const introduction = `## 1. Introduction\n\n${project.question} This question matters because the literature is growing quickly and the evidence is distributed across methods, populations and time. This draft maps that evidence, distinguishes agreement from disagreement, and identifies where further work is needed.`;
+
+  const related = `## 2. Related Work\n\n${reviewBody || "No related-work draft is available yet."}`;
+
+  const methods = dataset
+    ? `## 3. Methods\n\nWe analysed the dataset **${dataset.filename}** (${dataset.rows} rows). Numeric variables were summarised with count, mean, median, standard deviation, minimum and maximum. Pearson correlations were computed between numeric variables. No causal claims are made from these descriptive statistics.\n\n${dataset.numeric.map((n) => `- **${n.column}**: n=${n.n}, mean=${n.mean.toFixed(2)}, median=${n.median.toFixed(2)}, sd=${n.std.toFixed(2)}, range ${n.min}–${n.max}.`).join("\n")}`
+    : `## 3. Methods\n\nThis draft synthesises ${papers.length} studies identified through a structured literature search. The evidence base spans ${span}.${memory ? ` Research notes: ${memory.summary}` : ""}`;
+
+  const results = dataset
+    ? `## 4. Results\n\nDescriptive statistics are reported above. ${dataset.correlations.length ? `Notable correlations: ${dataset.correlations.map((c) => `${c.a} vs ${c.b} (r=${c.r})`).join("; ")}.` : "No numeric correlations were detected."}\n\nThe literature themes are: ${graph.themes.map((t) => `**${t.label}** (consensus ${t.consensus.toFixed(2)})`).join(", ")}.`
+    : `## 4. Results\n\nThe evidence is organised into ${graph.themes.length} themes: ${graph.themes.map((t) => `**${t.label}** (consensus ${t.consensus.toFixed(2)})`).join(", ")}. ${contested} themes contain contradicting or mixed findings.`;
+
+  const discussion = `## 5. Discussion\n\nThe evidence supports ${consensus} themes while ${contested} remain contested. The most important open questions are:\n\n${gaps.map((g) => `- **${g.title}.** ${g.rationale} ${g.question}`).join("\n")}\n\nThese gaps are the most promising directions for an original contribution.`;
+
+  const conclusion = `## 6. Conclusion\n\nThis manuscript maps the current evidence on the research question, separates agreement from disagreement, and identifies ${gaps.length} gaps. Future work should address these gaps with stronger designs, broader populations and contemporary data.`;
+
+  return [abstract, introduction, related, methods, results, discussion, conclusion].join("\n\n");
 }

@@ -41,6 +41,7 @@ function PaperCard({
           <span className="flex flex-wrap items-center gap-2">
             {paper.pinned && <Tag tone="pink">Pinned</Tag>}
             {paper.fromMonitor && <Tag tone="lilac">New</Tag>}
+            {paper.hasFullText && <Tag tone="mint">Full text</Tag>}
             <Tag tone="outline">{paper.year ?? "n.d."}</Tag>
             <Tag tone="neutral">{paper.citations} cites</Tag>
             {insight && <Tag tone="outline">{insight.studyType}</Tag>}
@@ -109,6 +110,9 @@ function PaperCard({
                             paper,
                             claim: claim.text,
                             engine: insight.engine,
+                            excerpt: claim.sourceExcerpt,
+                            page: claim.sourcePage,
+                            fullText: insight.fullTextUsed,
                           })
                         }
                       >
@@ -146,14 +150,108 @@ function PaperCard({
   );
 }
 
+function FullTextUpload({
+  projectId,
+  papers,
+  onUploaded,
+}: {
+  projectId: string;
+  papers: Paper[];
+  onUploaded: () => void;
+}) {
+  const [paperId, setPaperId] = useState(
+    papers.find((p) => !p.hasFullText)?.id ?? papers[0]?.id ?? "",
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const withText = papers.filter((p) => p.hasFullText);
+
+  async function upload() {
+    if (!file || !paperId) return;
+    setUploading(true);
+    setError(null);
+    const form = new FormData();
+    form.set("paperId", paperId);
+    form.set("file", file);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/pdf`, { method: "POST", body: form });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Upload failed");
+      setFile(null);
+      onUploaded();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <Panel
+      title="Full-text PDFs"
+      subtitle={`${withText.length} of ${papers.length} papers have full text`}
+      action={<Tag tone="outline">Optional</Tag>}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="label mb-1.5 block">Paper</span>
+          <select
+            value={paperId}
+            onChange={(e) => setPaperId(e.target.value)}
+            className="h-9 w-full border border-line bg-panel-2 px-2 text-xs text-fg focus:border-pink focus:outline-none"
+          >
+            {papers.map((paper) => (
+              <option key={paper.id} value={paper.id}>
+                {paper.title.slice(0, 70)}
+                {paper.hasFullText ? " · full text" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="label mb-1.5 block">PDF</span>
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
+          />
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button size="sm" onClick={upload} loading={uploading} disabled={!file || !paperId}>
+          Upload &amp; re-analyse
+        </Button>
+        <p className="text-[11px] leading-4 text-muted">
+          PDF up to 5 MB. Text is stored per page and the paper is re-analysed with page-level
+          provenance.
+        </p>
+      </div>
+      {error && (
+        <p className="mt-2 border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
+          {error}
+        </p>
+      )}
+      {withText.length > 0 && (
+        <p className="mt-2 text-[11px] leading-4 text-muted">
+          Full text: {withText.map((p) => p.title.slice(0, 42)).join(" · ")}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 export function LibraryTab({
   bundle,
   onApprove,
   approving,
+  onUploaded,
 }: {
   bundle: ProjectBundle;
   onApprove: () => void;
   approving: boolean;
+  onUploaded: () => void;
 }) {
   const { project, papers, insights, progress } = bundle;
   const [source, setSource] = useState<SourceTarget | null>(null);
@@ -187,6 +285,8 @@ export function LibraryTab({
           </Button>
         </div>
       )}
+
+      <FullTextUpload projectId={project.id} papers={papers} onUploaded={onUploaded} />
 
       <Panel
         title="Library"

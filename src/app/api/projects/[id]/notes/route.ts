@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CreateNoteInput, NoteSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
+import { getOwnedProject } from "@/lib/access";
 import { notesUpdated } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 
@@ -8,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const project = await repo.getProject(id);
-  if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
   return NextResponse.json({ notes: await repo.listNotes(id) });
 }
 
@@ -17,8 +18,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "notes:create", 30);
   if (blocked) return blocked;
   const { id } = await params;
-  const project = await repo.getProject(id);
-  if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
 
   let body: unknown;
   try {

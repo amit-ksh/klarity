@@ -15,18 +15,39 @@ import {
   Tag,
   buttonStyles,
 } from "@/components/ui";
+import { DataTab } from "./DataTab";
 import { EvidenceTab } from "./EvidenceTab";
 import { GapsTab } from "./GapsTab";
 import { LibraryTab } from "./LibraryTab";
 import { MemoryTab } from "./MemoryTab";
 import { MonitorTab } from "./MonitorTab";
+import { PaperTab } from "./PaperTab";
 import { PipelineTab } from "./PipelineTab";
 import { ReviewTab } from "./ReviewTab";
 import { isRunning, statusLabel, statusTone } from "./status";
 
-type Tab = "library" | "evidence" | "gaps" | "review" | "memory" | "monitor" | "pipeline";
+type Tab =
+  | "library"
+  | "evidence"
+  | "gaps"
+  | "review"
+  | "memory"
+  | "monitor"
+  | "data"
+  | "paper"
+  | "pipeline";
 
-const TAB_IDS: Tab[] = ["library", "evidence", "gaps", "review", "memory", "monitor", "pipeline"];
+const TAB_IDS: Tab[] = [
+  "library",
+  "evidence",
+  "gaps",
+  "review",
+  "memory",
+  "monitor",
+  "data",
+  "paper",
+  "pipeline",
+];
 const isTab = (value: string | null): value is Tab =>
   value != null && (TAB_IDS as string[]).includes(value);
 
@@ -102,6 +123,15 @@ export function WorkspaceClient({ id }: { id: string }) {
     onError: (e: Error) => setActionError(e.message),
   });
 
+  const writePaper = useMutation({
+    mutationFn: () => json(`/api/projects/${id}/paper`, { method: "POST" }),
+    onSuccess: () => {
+      track("manuscript_requested", { projectId: id });
+      return invalidate();
+    },
+    onError: (e: Error) => setActionError(e.message),
+  });
+
   const remove = useMutation({
     mutationFn: () => json(`/api/projects/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
@@ -137,7 +167,7 @@ export function WorkspaceClient({ id }: { id: string }) {
   }
 
   const bundle = query.data;
-  const { project, papers, insights, progress, graph, gaps, review, notes, monitor, log } = bundle;
+  const { project, papers, insights, progress, graph, gaps, review, notes, monitor, dataset, manuscript, log } = bundle;
   const analyzed = progress.analyzed;
   const total = progress.total || papers.length;
   const themes = graph?.themes.length ?? 0;
@@ -153,6 +183,8 @@ export function WorkspaceClient({ id }: { id: string }) {
     { id: "review", label: "Review", count: review ? 1 : 0 },
     { id: "memory", label: "Memory", count: notes.length },
     { id: "monitor", label: "Monitor", count: monitor?.newPaperIds.length ?? 0 },
+    { id: "data", label: "Data", count: dataset ? 1 : 0 },
+    { id: "paper", label: "Paper", count: manuscript ? 1 : 0 },
     { id: "pipeline", label: "Pipeline", count: log.length },
   ];
 
@@ -162,8 +194,8 @@ export function WorkspaceClient({ id }: { id: string }) {
         <Link href="/projects" aria-label="All projects" className="shrink-0">
           <Logo />
         </Link>
-        <span className="mono hidden shrink-0 md:inline">
-          Projects / <span className="text-fg">{project.id}</span>
+        <span className="mono hidden max-w-[26ch] shrink-0 truncate md:inline-block" title={project.title}>
+          Projects / <span className="text-fg">{project.title}</span>
         </span>
 
         <nav className="order-last flex w-full gap-1 overflow-x-auto border-t border-line pt-2 md:order-none md:w-auto md:flex-1 md:justify-center md:border-0 md:pt-0">
@@ -266,6 +298,7 @@ export function WorkspaceClient({ id }: { id: string }) {
             bundle={bundle}
             onApprove={() => approve.mutate()}
             approving={approve.isPending}
+            onUploaded={invalidate}
           />
         )}
         {tab === "evidence" && <EvidenceTab bundle={bundle} />}
@@ -283,11 +316,19 @@ export function WorkspaceClient({ id }: { id: string }) {
         {tab === "monitor" && (
           <MonitorTab bundle={bundle} onCheck={() => check.mutate()} checking={check.isPending} />
         )}
+        {tab === "data" && <DataTab bundle={bundle} onUploaded={invalidate} />}
+        {tab === "paper" && (
+          <PaperTab
+            bundle={bundle}
+            onWrite={() => writePaper.mutate()}
+            writing={writePaper.isPending}
+          />
+        )}
         {tab === "pipeline" && <PipelineTab bundle={bundle} />}
       </div>
 
       {isRunning(project.status) && (
-        <div className="pointer-events-none fixed bottom-20 left-20 z-20 hidden w-72 space-y-3 lg:block">
+        <div className="pointer-events-none fixed bottom-20 left-60 z-20 hidden w-72 space-y-3 lg:block">
           <StatusChip
             label={
               project.status === "analyzing"

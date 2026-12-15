@@ -1,9 +1,12 @@
 import "server-only";
 import { db } from "./store";
 import type {
+  BillingCustomer,
+  DatasetAnalysis,
   EvidenceGraph,
   Gap,
   LogEntry,
+  Manuscript,
   MemoryDigest,
   MonitorState,
   Note,
@@ -12,6 +15,7 @@ import type {
   Project,
   ProjectBundle,
   Review,
+  Subscription,
 } from "./schemas";
 
 const P = (id: string) => `P#${id}`;
@@ -40,7 +44,7 @@ export async function updateProject(id: string, patch: Partial<Project>) {
   return next;
 }
 
-export async function listProjects() {
+export async function listProjects(ownerId?: string) {
   const idx = await db.query<{ id: string }>(INDEX);
   const projects = await Promise.all(
     idx.reverse().map(async ({ value }) => {
@@ -52,7 +56,9 @@ export async function listProjects() {
       return project ? { ...project, paperCount: papers.length, analyzed: progress.analyzed } : null;
     }),
   );
-  return projects.filter((p): p is NonNullable<typeof p> => p !== null);
+  return projects
+    .filter((p): p is NonNullable<typeof p> => p !== null)
+    .filter((p) => (ownerId === undefined ? true : p.ownerId === ownerId));
 }
 
 export async function deleteProject(id: string) {
@@ -109,6 +115,48 @@ export const getMemory = (id: string) => db.get<MemoryDigest>(P(id), "MEMORY");
 export const saveMonitor = (id: string, m: MonitorState) => db.put(P(id), "MONITOR", m);
 export const getMonitor = (id: string) => db.get<MonitorState>(P(id), "MONITOR");
 
+/* ── full text ── */
+
+const fullTextPrefix = (paperId: string) => `FULLTEXT#${paperId}#`;
+
+export async function clearFullText(projectId: string, paperId: string) {
+  const rows = await db.query(P(projectId), fullTextPrefix(paperId));
+  await Promise.all(rows.map((r) => db.del(P(projectId), r.sk)));
+}
+
+/** Store one item per PDF page so no page can exceed DynamoDB's item limit. */
+export async function saveFullText(projectId: string, paperId: string, pages: string[]) {
+  await clearFullText(projectId, paperId);
+  for (let i = 0; i < pages.length; i++) {
+    await db.put(
+      P(projectId),
+      `${fullTextPrefix(paperId)}${String(i + 1).padStart(4, "0")}`,
+      pages[i],
+    );
+  }
+  const paper = await getPaper(projectId, paperId);
+  if (paper) {
+    await savePaper(projectId, {
+      ...paper,
+      hasFullText: pages.length > 0,
+      fullTextPages: pages.length,
+    });
+  }
+}
+
+export async function getFullText(projectId: string, paperId: string): Promise<string[] | null> {
+  const rows = await db.query<string>(P(projectId), fullTextPrefix(paperId));
+  if (!rows.length) return null;
+  return rows.map((r) => r.value);
+}
+
+/* ── dataset / manuscript ── */
+
+export const saveDataset = (id: string, d: DatasetAnalysis) => db.put(P(id), "DATASET", d);
+export const getDataset = (id: string) => db.get<DatasetAnalysis>(P(id), "DATASET");
+export const saveManuscript = (id: string, m: Manuscript) => db.put(P(id), "MANUSCRIPT", m);
+export const getManuscript = (id: string) => db.get<Manuscript>(P(id), "MANUSCRIPT");
+
 /* ── notes ── */
 
 export const saveNote = (id: string, n: Note) => db.put(P(id), `NOTE#${n.createdAt}#${n.id}`, n);
@@ -159,6 +207,43 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     notes: pref<Note>("NOTE#").reverse(),
     memory: pick("MEMORY"),
     monitor: pick("MONITOR"),
+    dataset: pick("DATASET"),
+    manuscript: pick("MANUSCRIPT"),
     log: pref<LogEntry>("LOG#").slice(-200),
   };
 }
+
+/* ── billing ── */
+
+const B = (accountId: string) => `BILLING#${accountId}`;
+const C = (customerId: string) => `CUSTOMER#${customerId}`;
+const S = (subscriptionId: string) => `SUB#${subscriptionId}`;
+
+export async function saveBillingCustomer(customer: BillingCustomer) {
+  await db.put(B(customer.accountId), "CUSTOMER", customer);
+  await db.put(C(customer.customerId), "ACCOUNT", { accountId: customer.accountId });
+}
+
+export const getBillingCustomer = (accountId: string) =>
+  db.get<BillingCustomer>(B(accountId), "CUSTOMER");
+
+export const getAccountByCustomer = async (customerId: string) =>
+  (await db.get<{ accountId: string }>(C(customerId), "ACCOUNT"))?.accountId ?? null;
+
+export async function saveSubscription(subscription: Subscription) {
+  const existing = await getSubscription(subscription.id);
+  if (existing && existing.updatedAt > subscription.updatedAt) return existing;
+  await db.put(B(subscription.accountId), `SUBSCRIPTION#${subscription.id}`, subscription);
+  await db.put(S(subscription.id), "META", subscription);
+  await db.put(S(subscription.id), "ACCOUNT", { accountId: subscription.accountId });
+  return subscription;
+}
+
+export const getSubscription = (subscriptionId: string) =>
+  db.get<Subscription>(S(subscriptionId), "META");
+
+export const getAccountBySubscription = async (subscriptionId: string) =>
+  (await db.get<{ accountId: string }>(S(subscriptionId), "ACCOUNT"))?.accountId ?? null;
+
+export const listSubscriptions = async (accountId: string) =>
+  (await db.query<Subscription>(B(accountId), "SUBSCRIPTION#")).map((r) => r.value);

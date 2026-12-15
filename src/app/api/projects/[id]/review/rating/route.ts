@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import * as repo from "@/lib/repo";
+import { getOwnedProject } from "@/lib/access";
 import { reviewRated } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 
@@ -12,6 +13,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "review:rate", 20);
   if (blocked) return blocked;
   const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
   const review = await repo.getReview(id);
   if (!review) return NextResponse.json({ error: "No review to rate yet" }, { status: 404 });
 

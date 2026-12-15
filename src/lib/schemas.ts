@@ -17,6 +17,9 @@ export const PaperSchema = z.object({
   addedAt: z.string(),
   /** set when the paper arrived via the Research Monitor rather than initial discovery */
   fromMonitor: z.boolean().default(false),
+  /** true when a PDF has been uploaded and its text stored */
+  hasFullText: z.boolean().default(false),
+  fullTextPages: z.number().default(0),
 });
 export type Paper = z.infer<typeof PaperSchema>;
 
@@ -27,6 +30,10 @@ export const ClaimSchema = z.object({
   text: z.string(),
   /** how strongly the paper asserts it */
   strength: z.enum(["strong", "moderate", "tentative"]).default("moderate"),
+  /** verbatim excerpt the claim came from, when available */
+  sourceExcerpt: z.string().nullable().default(null),
+  /** 1-indexed page in the uploaded full text */
+  sourcePage: z.number().nullable().default(null),
 });
 export type Claim = z.infer<typeof ClaimSchema>;
 
@@ -38,7 +45,14 @@ export const PaperInsightLLMSchema = z.object({
   limitations: z.array(z.string()).max(5).default([]),
   futureWork: z.array(z.string()).max(4).default([]),
   claims: z
-    .array(z.object({ text: z.string(), strength: z.enum(["strong", "moderate", "tentative"]).catch("moderate") }))
+    .array(
+      z.object({
+        text: z.string(),
+        strength: z.enum(["strong", "moderate", "tentative"]).catch("moderate"),
+        sourceExcerpt: z.string().nullable().default(null),
+        sourcePage: z.number().nullable().default(null),
+      }),
+    )
     .min(1)
     .max(4),
   studyType: z.string().default("unspecified"),
@@ -50,6 +64,7 @@ export const PaperInsightSchema = PaperInsightLLMSchema.extend({
   claims: z.array(ClaimSchema),
   engine: z.enum(["llm", "heuristic"]),
   analyzedAt: z.string(),
+  fullTextUsed: z.boolean().default(false),
 });
 export type PaperInsight = z.infer<typeof PaperInsightSchema>;
 
@@ -160,6 +175,86 @@ export const MonitorStateSchema = z.object({
 });
 export type MonitorState = z.infer<typeof MonitorStateSchema>;
 
+/* ───────────────────────── Dataset analysis ───────────────────────── */
+
+export const DatasetColumnSchema = z.object({
+  name: z.string(),
+  type: z.enum(["numeric", "text"]),
+});
+
+export const NumericSummarySchema = z.object({
+  column: z.string(),
+  n: z.number(),
+  missing: z.number(),
+  mean: z.number(),
+  median: z.number(),
+  std: z.number(),
+  min: z.number(),
+  max: z.number(),
+});
+export type NumericSummary = z.infer<typeof NumericSummarySchema>;
+
+export const CorrelationSchema = z.object({
+  a: z.string(),
+  b: z.string(),
+  r: z.number(),
+});
+
+export const DatasetAnalysisSchema = z.object({
+  filename: z.string(),
+  rows: z.number(),
+  columns: z.array(DatasetColumnSchema),
+  numeric: z.array(NumericSummarySchema),
+  correlations: z.array(CorrelationSchema),
+  preview: z
+    .array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))
+    .max(5),
+  createdAt: z.string(),
+});
+export type DatasetAnalysis = z.infer<typeof DatasetAnalysisSchema>;
+
+/* ───────────────────────── Full manuscript ───────────────────────── */
+
+export const ManuscriptSchema = z.object({
+  markdown: z.string(),
+  engine: z.enum(["llm", "heuristic"]),
+  createdAt: z.string(),
+});
+export type Manuscript = z.infer<typeof ManuscriptSchema>;
+
+/* ───────────────────────── Billing ───────────────────────── */
+
+export const BillingCustomerSchema = z.object({
+  accountId: z.string(),
+  customerId: z.string(),
+  email: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type BillingCustomer = z.infer<typeof BillingCustomerSchema>;
+
+export const SubscriptionSchema = z.object({
+  id: z.string(),
+  accountId: z.string(),
+  customerId: z.string().nullable().default(null),
+  status: z.string(),
+  priceId: z.string().nullable().default(null),
+  productId: z.string().nullable().default(null),
+  currencyCode: z.string().nullable().default(null),
+  billingInterval: z.enum(["month", "year"]).nullable().default(null),
+  currentPeriodStart: z.string().nullable().default(null),
+  currentPeriodEnd: z.string().nullable().default(null),
+  cancelAtPeriodEnd: z.boolean().default(false),
+  scheduledChange: z.string().nullable().default(null),
+  managementUrl: z.string().nullable().default(null),
+  cancelUrl: z.string().nullable().default(null),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Subscription = z.infer<typeof SubscriptionSchema>;
+
+export type Plan = "free" | "pro";
+
 /* ───────────────────────── Project ───────────────────────── */
 
 export const ProjectStatus = z.enum([
@@ -176,6 +271,7 @@ export type ProjectStatus = z.infer<typeof ProjectStatus>;
 
 export const ProjectSchema = z.object({
   id: z.string(),
+  ownerId: z.string().nullable().default(null),
   title: z.string(),
   question: z.string(),
   status: ProjectStatus,
@@ -215,5 +311,7 @@ export type ProjectBundle = {
   notes: Note[];
   memory: MemoryDigest | null;
   monitor: MonitorState | null;
+  dataset: DatasetAnalysis | null;
+  manuscript: Manuscript | null;
   log: LogEntry[];
 };

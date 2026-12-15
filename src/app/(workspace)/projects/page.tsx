@@ -105,14 +105,6 @@ export default function ProjectsPage() {
         <Link href="/" aria-label="Klarity home">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-4">
-          <Link href="/design" className="text-sm text-muted transition-colors hover:text-fg">
-            Design system
-          </Link>
-          <Link href="/" className="text-sm text-muted transition-colors hover:text-fg">
-            Home
-          </Link>
-        </nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
@@ -176,10 +168,6 @@ export default function ProjectsPage() {
               <Button type="submit" loading={create.isPending} className="w-full">
                 {create.isPending ? "Starting pipeline" : "Start research"}
               </Button>
-              <p className="text-[11px] leading-5 text-muted">
-                Papers are discovered from OpenAlex, with arXiv as the fallback. The pipeline runs
-                durably on Inngest when configured, otherwise in-process.
-              </p>
             </form>
           </Panel>
 

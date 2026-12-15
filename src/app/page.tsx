@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { JOURNEY, PRICING_TIERS } from "@/lib/pricing";
 import { Logo, Orb, Tag, buttonStyles } from "@/components/ui";
+import { AuthControls } from "@/components/auth/AuthControls";
+import { UpgradeButton } from "@/components/billing/UpgradeButton";
 
 // Brand moment from the reRelay reference: soft orbs on a pale field, heavy tight wordmark.
 export default function Home() {
@@ -24,12 +26,10 @@ export default function Home() {
             <a href="#pricing" className="hidden text-sm text-ink/60 transition-colors hover:text-ink sm:inline">
               Pricing
             </a>
-            <Link href="/design" className="text-sm text-ink/60 transition-colors hover:text-ink">
-              Design system
-            </Link>
             <Link href="/projects" className={buttonStyles({ variant: "primary", size: "sm" })}>
               Open workspace
             </Link>
+            <AuthControls compact />
           </nav>
         </header>
 
@@ -114,15 +114,24 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  href={tier.href}
-                  className={buttonStyles({
-                    variant: tier.highlighted ? "primary" : "secondary",
-                    className: `mt-auto ${tier.highlighted ? "" : "border border-ink/15"}`,
-                  })}
-                >
-                  {tier.cta}
-                </Link>
+                {tier.name === "Pro" ? (
+                  <div className="mt-auto grid gap-2">
+                    <UpgradeButton interval="month">Go Pro — $15/month</UpgradeButton>
+                    <UpgradeButton interval="year" variant="ghost">
+                      Annual — $144/year
+                    </UpgradeButton>
+                  </div>
+                ) : (
+                  <Link
+                    href={tier.href}
+                    className={buttonStyles({
+                      variant: tier.highlighted ? "primary" : "secondary",
+                      className: `mt-auto ${tier.highlighted ? "" : "border border-ink/15"}`,
+                    })}
+                  >
+                    {tier.cta}
+                  </Link>
+                )}
               </div>
             ))}
           </div>

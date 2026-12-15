@@ -2,18 +2,38 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CreateProjectInput, ProjectSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { assertProjectQuota, QuotaExceededError } from "@/lib/limits";
+import { getEntitlement } from "@/lib/billing";
 import { runtimeMode, startProject } from "@/lib/runtime";
 import { guard } from "@/lib/security";
+import { currentUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ projects: await repo.listProjects() });
+  const userId = await currentUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ projects: await repo.listProjects(userId) });
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await currentUserId();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const blocked = guard(req, "projects:create", 10);
   if (blocked) return blocked;
+
+  const entitlement = await getEntitlement(userId);
+  if (entitlement.plan === "free") {
+    const existing = await repo.listProjects(userId);
+    if (existing.length >= (entitlement.limits.maxProjects ?? 1)) {
+      return NextResponse.json(
+        {
+          error: "Free includes one research project. Upgrade to Pro for unlimited projects.",
+          code: "upgrade_required",
+        },
+        { status: 402 },
+      );
+    }
+  }
 
   let body: unknown;
   try {
@@ -39,6 +59,7 @@ export async function POST(req: NextRequest) {
   const at = new Date().toISOString();
   const project = ProjectSchema.parse({
     id: repo.uid("p_"),
+    ownerId: userId,
     title: parsed.data.title,
     question: parsed.data.question,
     status: "queued",
@@ -48,7 +69,7 @@ export async function POST(req: NextRequest) {
   });
 
   try {
-    await assertProjectQuota();
+    await assertProjectQuota(userId);
   } catch (e) {
     if (e instanceof QuotaExceededError) {
       return NextResponse.json({ error: e.message }, { status: e.status });
