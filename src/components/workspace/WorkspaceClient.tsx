@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
+import { track } from "@/lib/analytics";
 import {
   Button,
   EmptyState,
@@ -55,14 +56,20 @@ export function WorkspaceClient({ id }: { id: string }) {
 
   const approve = useMutation({
     mutationFn: () => json(`/api/projects/${id}/approve`, { method: "POST" }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      track("library_approved", { projectId: id });
+      return invalidate();
+    },
     onError: (e: Error) => setActionError(e.message),
   });
 
   const note = useMutation({
     mutationFn: (input: { text: string; kind: string; paperId: string | null }) =>
       json(`/api/projects/${id}/notes`, { method: "POST", body: JSON.stringify(input) }),
-    onSuccess: invalidate,
+    onSuccess: (_data, variables) => {
+      track("note_added", { projectId: id, kind: variables.kind });
+      return invalidate();
+    },
     onError: (e: Error) => setActionError(e.message),
   });
 
@@ -72,19 +79,26 @@ export function WorkspaceClient({ id }: { id: string }) {
         method: "POST",
         body: JSON.stringify({ rating }),
       }),
-    onSuccess: invalidate,
+    onSuccess: (_data, rating) => {
+      track("review_rated", { projectId: id, rating });
+      return invalidate();
+    },
     onError: (e: Error) => setActionError(e.message),
   });
 
   const check = useMutation({
     mutationFn: () => json(`/api/projects/${id}/monitor/check`, { method: "POST" }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      track("monitor_checked", { projectId: id });
+      return invalidate();
+    },
     onError: (e: Error) => setActionError(e.message),
   });
 
   const remove = useMutation({
     mutationFn: () => json(`/api/projects/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
+      track("project_deleted", { projectId: id });
       await qc.invalidateQueries({ queryKey: ["projects"] });
       router.push("/projects");
     },
@@ -145,13 +159,16 @@ export function WorkspaceClient({ id }: { id: string }) {
           Projects / <span className="text-fg">{project.id}</span>
         </span>
 
-        <nav className="order-last flex w-full flex-wrap gap-1 border-t border-line pt-2 md:order-none md:w-auto md:flex-1 md:justify-center md:border-0 md:pt-0">
+        <nav className="order-last flex w-full gap-1 overflow-x-auto border-t border-line pt-2 md:order-none md:w-auto md:flex-1 md:justify-center md:border-0 md:pt-0">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
-              className={`flex h-8 items-center gap-1.5 px-2.5 text-xs transition-colors ${
+              onClick={() => {
+                track("workspace_tab_viewed", { projectId: id, tab: t.id });
+                setTab(t.id);
+              }}
+              className={`flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-xs transition-colors ${
                 tab === t.id
                   ? "bg-panel-2 text-fg"
                   : "text-muted hover:bg-panel hover:text-fg"
@@ -192,7 +209,7 @@ export function WorkspaceClient({ id }: { id: string }) {
               Research project · runtime {project.runtime}
               {project.status === "failed" ? " · failed" : ""}
             </p>
-            <h1 className="mt-2 max-w-4xl text-4xl font-normal tracking-[-0.035em] md:text-6xl">
+            <h1 className="mt-2 max-w-4xl break-words text-4xl font-normal tracking-[-0.035em] md:text-6xl">
               {project.title}
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">{project.question}</p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Project, ProjectStatus } from "@/lib/schemas";
+import { track } from "@/lib/analytics";
 import {
   Button,
   EmptyState,
@@ -73,6 +74,7 @@ export default function ProjectsPage() {
         body: JSON.stringify(input),
       }),
     onSuccess: async ({ project }) => {
+      track("project_created", { projectId: project.id });
       setTitle("");
       setQuestion("");
       setFormError(null);
@@ -84,7 +86,10 @@ export default function ProjectsPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => json<{ ok: true }>(`/api/projects/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
+    onSuccess: (_data, id) => {
+      track("project_deleted", { projectId: id });
+      return qc.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 
   function submit(e: React.FormEvent) {
@@ -124,7 +129,7 @@ export default function ProjectsPage() {
           <Panel
             title="New project"
             subtitle="One question in. A living review out."
-            className="h-fit lg:sticky lg:top-20"
+            className="h-fit! self-start lg:sticky lg:top-20"
           >
             <form onSubmit={submit} className="space-y-4">
               <div>

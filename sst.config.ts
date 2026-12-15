@@ -47,6 +47,9 @@ export default $config({
         MONITOR_INTERVAL: process.env.MONITOR_INTERVAL ?? "1d",
         MAX_PROJECTS_PER_DAY: process.env.MAX_PROJECTS_PER_DAY ?? "25",
         MAX_ACTIVE_PROJECTS: process.env.MAX_ACTIVE_PROJECTS ?? "5",
+        NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "",
+        NEXT_PUBLIC_POSTHOG_HOST:
+          process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
       },
     });
 

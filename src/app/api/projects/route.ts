@@ -3,6 +3,7 @@ import { CreateProjectInput, ProjectSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { assertProjectQuota, QuotaExceededError } from "@/lib/limits";
 import { runtimeMode, startProject } from "@/lib/runtime";
+import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = guard(req, "projects:create", 10);
+  if (blocked) return blocked;
+
   let body: unknown;
   try {
     body = await req.json();

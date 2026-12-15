@@ -103,7 +103,7 @@ export function MemoryTab({
         </Panel>
       </div>
 
-      <Panel title="Add entry" subtitle="Digested after a short debounce" className="h-fit">
+      <Panel title="Add entry" subtitle="Digested after a short debounce" className="h-fit! self-start">
         <form onSubmit={submit} className="space-y-3">
           <div>
             <label htmlFor="note-kind" className="label mb-1.5 block">

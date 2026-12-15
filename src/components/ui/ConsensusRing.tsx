@@ -21,8 +21,7 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
  * Concentric ring visual (from "Bell Composition") showing the supports vs
  * contradicts share of a theme. Outer ring = supports, inner ring = contradicts.
  */
-export function ConsensusRing({ support, contradict, size = 120, legend = true, className }: ConsensusRingProps) {
-  const reduce = useReducedMotion();
+export function ConsensusRing({ support, contradict, size = 120, legend = true, className }: ConsensusRingProps) {  const reduce = useReducedMotion();
   const total = support + contradict;
   const s = total > 0 ? clamp(support / total) : 0;
   const c = total > 0 ? clamp(contradict / total) : 0;
@@ -33,7 +32,7 @@ export function ConsensusRing({ support, contradict, size = 120, legend = true, 
   const innerC = 2 * Math.PI * innerR;
 
   return (
-    <div className={clsx("flex items-center gap-4", className)}>
+    <div className={clsx("flex flex-wrap items-center gap-4", className)}>
       <svg
         width={size}
         height={size}

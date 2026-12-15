@@ -18,10 +18,14 @@ export function MetaRow({ items, className }: MetaRowProps) {
       {items.map((item, i) => (
         <div
           key={typeof item.label === "string" ? item.label : i}
-          className={clsx("pr-5", i > 0 && "border-l border-line pl-5", i === 0 && "pl-0")}
+          className={clsx(
+            "min-w-0 pr-5",
+            i > 0 && "border-l border-line pl-5",
+            i === 0 && "pl-0",
+          )}
         >
-          <dt className="text-[13px] leading-5 text-fg">{item.label}</dt>
-          <dd className="text-[13px] leading-5 text-muted">{item.value}</dd>
+          <dt className="break-words text-[13px] leading-5 text-fg">{item.label}</dt>
+          <dd className="break-words text-[13px] leading-5 text-muted">{item.value}</dd>
         </div>
       ))}
     </dl>

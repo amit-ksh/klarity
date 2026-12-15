@@ -84,8 +84,8 @@ export default function Home() {
                 key={tier.name}
                 className={
                   tier.highlighted
-                    ? "flex flex-col gap-5 border border-ink bg-ink p-7 text-fg"
-                    : "flex flex-col gap-5 border border-ink/15 bg-white p-7 text-ink"
+                    ? "flex h-full flex-col gap-5 border border-ink bg-ink p-7 text-fg"
+                    : "flex h-full flex-col gap-5 border border-ink/15 bg-white p-7 text-ink"
                 }
               >
                 <div>

@@ -2,12 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import * as repo from "@/lib/repo";
 import { reviewRated } from "@/lib/runtime";
+import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
 const RatingInput = z.object({ rating: z.enum(["helpful", "not-helpful"]) });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blocked = guard(req, "review:rate", 20);
+  if (blocked) return blocked;
   const { id } = await params;
   const review = await repo.getReview(id);
   if (!review) return NextResponse.json({ error: "No review to rate yet" }, { status: 404 });

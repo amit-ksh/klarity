@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
+import { track } from "@/lib/analytics";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { statusLabel } from "./status";
 
@@ -34,6 +35,7 @@ export function ReviewTab({
     if (!review) return;
     try {
       await navigator.clipboard.writeText(review.markdown);
+      track("review_copied", { variant: review.variant });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
     } catch {

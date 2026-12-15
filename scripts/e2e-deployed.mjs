@@ -67,6 +67,23 @@ async function main() {
   check("llm configured", health.body.llm === true);
   check("runtime is inngest", health.body.runtime === "inngest", health.body.runtime);
 
+  const home = await fetch(BASE + "/");
+  check(
+    "security headers present",
+    home.headers.get("x-content-type-options") === "nosniff" &&
+      (home.headers.get("content-security-policy") ?? "").includes("frame-ancestors 'none'"),
+  );
+
+  const cross = await fetch(BASE + "/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+    body: JSON.stringify({
+      title: "Cross-origin probe",
+      question: "This request should be rejected by the same-origin guard.",
+    }),
+  });
+  check("cross-origin POST blocked", cross.status === 403, String(cross.status));
+
   const created = await post("/api/projects", {
     title: "Deployed smoke",
     question: "Does chronic microplastic exposure drive neuroinflammation in mammals?",
