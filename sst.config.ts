@@ -8,8 +8,14 @@ export default $config({
       name: "klarity",
       removal: input?.stage === "prod" ? "retain" : "remove",
       home: "aws",
-      // Local deploys use the dedicated "klarity" AWS profile; CI supplies credentials via env.
-      providers: { aws: { region: "us-east-1", profile: process.env.CI ? undefined : "klarity" } },
+      // Local deploys use the dedicated "klarity" AWS profile by default.
+      // Override with SST_AWS_PROFILE=default (or any profile) if you prefer.
+      providers: {
+        aws: {
+          region: process.env.AWS_REGION ?? "us-east-1",
+          profile: process.env.SST_AWS_PROFILE ?? (process.env.CI ? undefined : "klarity"),
+        },
+      },
     };
   },
   async run() {
@@ -27,13 +33,18 @@ export default $config({
       link: [table],
       environment: {
         KLARITY_TABLE: table.name,
+        // Production always runs durably on Inngest and always uses live literature.
+        KLARITY_RUNTIME: "inngest",
+        KLARITY_FIXTURES: "0",
         LLM_BASE_URL: process.env.LLM_BASE_URL ?? "https://api.fireworks.ai/inference/v1",
-        LLM_MODEL: process.env.LLM_MODEL ?? "accounts/fireworks/models/gpt-oss-120b",
+        LLM_MODEL: process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash",
         LLM_API_KEY: llmApiKey.value,
         OPENALEX_API_KEY: openAlexKey.value,
         INNGEST_EVENT_KEY: inngestEventKey.value,
         INNGEST_SIGNING_KEY: inngestSigningKey.value,
         MONITOR_INTERVAL: process.env.MONITOR_INTERVAL ?? "1d",
+        MAX_PROJECTS_PER_DAY: process.env.MAX_PROJECTS_PER_DAY ?? "25",
+        MAX_ACTIVE_PROJECTS: process.env.MAX_ACTIVE_PROJECTS ?? "5",
       },
     });
 

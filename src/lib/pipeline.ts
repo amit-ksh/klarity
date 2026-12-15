@@ -1,0 +1,262 @@
+import "server-only";
+import * as repo from "./repo";
+import { searchLiterature, SourceRateLimited } from "./sources";
+import {
+  analyzePaper,
+  buildEvidenceGraph,
+  digestMemory,
+  findGaps,
+  writeReview,
+  type ReviewVariant,
+} from "./ai/intelligence";
+import type { MemoryDigest, MonitorState, Paper, PaperInsight, Project, Review } from "./schemas";
+
+export { SourceRateLimited };
+export type { ReviewVariant };
+
+/** Thrown when discovery finds nothing — not worth retrying (fail fast). */
+export class EmptyDiscoveryError extends Error {
+  constructor() {
+    super("No literature found for this question — try rephrasing it.");
+  }
+}
+
+export const REVIEW_VARIANTS: ReviewVariant[] = ["thematic", "debate"];
+
+/** Deterministic 50/50 variant pick for the inline runtime (Inngest uses group.experiment). */
+export function pickVariant(seed: string): ReviewVariant {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2 === 0 ? "thematic" : "debate";
+}
+
+/* ── stage 1–3: validate · discover · save ─────────────────────────── */
+
+export async function validateProject(projectId: string): Promise<Project> {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  return project;
+}
+
+export async function discover(project: Project): Promise<Paper[]> {
+  const { papers } = await searchLiterature(project.question, { limit: 12 });
+  return papers;
+}
+
+export async function saveLibrary(projectId: string, papers: Paper[], fromMonitor = false) {
+  const sorted = [...papers].sort((a, b) => b.citations - a.citations);
+  const top = new Set(sorted.slice(0, 3).map((p) => p.id));
+  for (const paper of papers) {
+    await repo.savePaper(projectId, {
+      ...paper,
+      pinned: !fromMonitor && top.has(paper.id),
+      fromMonitor,
+    });
+  }
+}
+
+export async function initProgress(projectId: string, total: number) {
+  await repo.saveProgress(projectId, { analyzed: 0, total, batches: 0 });
+}
+
+/* ── stage 4: fan-out analysis ─────────────────────────────────────── */
+
+export async function analyzeOne(
+  projectId: string,
+  paperId: string,
+  question: string,
+): Promise<PaperInsight> {
+  const paper = await repo.getPaper(projectId, paperId);
+  if (!paper) throw new Error(`Paper ${paperId} not found in project ${projectId}`);
+  const insight = await analyzePaper(paper, question);
+  await repo.saveInsight(projectId, insight);
+  return insight;
+}
+
+/** The batch ledger: one progress write per batch instead of per paper. */
+export async function tallyAnalyses(projectId: string, batchSize: number) {
+  return repo.tallyAnalyses(projectId, batchSize);
+}
+
+/** Inline equivalent of the fan-out: analyse with concurrency 3, like the Inngest limit. */
+export async function analyzeAll(projectId: string, papers: Paper[], question: string) {
+  const queue = [...papers];
+  const worker = async () => {
+    for (;;) {
+      const paper = queue.shift();
+      if (!paper) return;
+      try {
+        const insight = await analyzeOne(projectId, paper.id, question);
+        await repo.log(projectId, "analyze-paper", `Analysed “${paper.title}” (${insight.engine})`, {
+          primitive: "step.run",
+        });
+      } catch (e) {
+        console.warn(`[pipeline] analysis failed for ${paper.id}:`, (e as Error).message);
+      }
+      await tallyAnalyses(projectId, 1);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+
+/* ── stage 5–6: approval · synthesis (each stage = one Inngest step) ─ */
+
+export async function buildGraphStep(projectId: string) {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const [papers, insights] = await Promise.all([
+    repo.listPapers(projectId),
+    repo.listInsights(projectId),
+  ]);
+  const graph = await buildEvidenceGraph(project.question, papers, insights);
+  await repo.saveGraph(projectId, graph);
+  await repo.log(
+    projectId,
+    "evidence-graph",
+    `Built evidence graph: ${graph.themes.length} themes (${graph.engine})`,
+    { primitive: "step.run" },
+  );
+  return graph;
+}
+
+export async function findGapsStep(projectId: string) {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const [papers, insights, graph] = await Promise.all([
+    repo.listPapers(projectId),
+    repo.listInsights(projectId),
+    repo.getGraph(projectId),
+  ]);
+  if (!graph) throw new Error("Evidence graph missing — build it before finding gaps");
+  const gaps = await findGaps(project.question, papers, insights, graph);
+  await repo.saveGaps(projectId, gaps);
+  await repo.log(projectId, "gap-finder", `Found ${gaps.length} research gaps`, {
+    primitive: "step.run",
+  });
+  return gaps;
+}
+
+export async function writeReviewStep(
+  projectId: string,
+  variant: ReviewVariant,
+  experimentRunId: string | null = null,
+): Promise<Review> {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const [papers, insights, graph, gaps] = await Promise.all([
+    repo.listPapers(projectId),
+    repo.listInsights(projectId),
+    repo.getGraph(projectId),
+    repo.getGaps(projectId),
+  ]);
+  if (!graph) throw new Error("Evidence graph missing");
+  const review = await writeReview(variant, project.question, papers, insights, graph, gaps);
+  const withRun: Review = { ...review, experimentRunId };
+  await repo.saveReview(projectId, withRun);
+  await repo.log(
+    projectId,
+    "write-review",
+    `Wrote ${variant} review — coverage ${(review.coverage * 100).toFixed(0)}% (${review.engine})`,
+    { primitive: "group.experiment" },
+  );
+  return withRun;
+}
+
+export async function finalizeProject(projectId: string, review: Review) {
+  await repo.updateProject(projectId, { status: "ready" });
+  await startMonitorState(projectId);
+  return review;
+}
+
+/* ── research memory ───────────────────────────────────────────────── */
+
+export async function digest(projectId: string): Promise<MemoryDigest> {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const [notes, papers] = await Promise.all([repo.listNotes(projectId), repo.listPapers(projectId)]);
+  const memory = await digestMemory(project.question, notes, papers);
+  await repo.saveMemory(projectId, memory);
+  await repo.log(projectId, "memory-reindex", `Memory digest updated (${memory.engine})`, {
+    primitive: "debounce",
+  });
+  return memory;
+}
+
+/* ── research monitor ──────────────────────────────────────────────── */
+
+const monitorInterval = () => process.env.MONITOR_INTERVAL ?? "1d";
+
+function intervalMs(spec: string): number {
+  const m = spec.match(/^(\d+)(s|m|h|d)$/);
+  if (!m) return 86_400_000;
+  const n = Number(m[1]);
+  return n * (m[2] === "s" ? 1_000 : m[2] === "m" ? 60_000 : m[2] === "h" ? 3_600_000 : 86_400_000);
+}
+
+export async function startMonitorState(projectId: string) {
+  const cur = await repo.getMonitor(projectId);
+  const state: MonitorState = {
+    active: true,
+    interval: monitorInterval(),
+    checks: cur?.checks ?? 0,
+    lastCheckedAt: cur?.lastCheckedAt ?? null,
+    nextCheckAt: new Date(Date.now() + intervalMs(monitorInterval())).toISOString(),
+    newPaperIds: cur?.newPaperIds ?? [],
+  };
+  await repo.saveMonitor(projectId, state);
+  await repo.log(
+    projectId,
+    "research-monitor",
+    `Monitor started — checking every ${state.interval}`,
+    { primitive: "step.sleep" },
+  );
+  return state;
+}
+
+export async function monitorCheck(projectId: string): Promise<{ newPapers: Paper[] }> {
+  const project = await repo.getProject(projectId);
+  if (!project) throw new Error(`Project ${projectId} not found`);
+  const existing = new Set((await repo.listPapers(projectId)).map((p) => p.id));
+  const monitor = await repo.getMonitor(projectId);
+  const lastCheckedAt = monitor?.lastCheckedAt ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+  const { papers } = await searchLiterature(project.question, {
+    limit: 6,
+    fromDate: lastCheckedAt.slice(0, 10),
+  });
+  const fresh = papers.filter((p) => !existing.has(p.id));
+
+  if (fresh.length) {
+    await saveLibrary(projectId, fresh, true);
+    const progress = await repo.getProgress(projectId);
+    await repo.saveProgress(projectId, { ...progress, total: progress.total + fresh.length });
+    for (const p of fresh) {
+      try {
+        await analyzeOne(projectId, p.id, project.question);
+      } catch (e) {
+        console.warn(`[monitor] analysis failed for ${p.id}:`, (e as Error).message);
+      }
+    }
+    const after = await repo.getProgress(projectId);
+    await repo.saveProgress(projectId, { ...after, analyzed: after.analyzed + fresh.length });
+  }
+
+  const state: MonitorState = {
+    active: true,
+    interval: monitorInterval(),
+    checks: (monitor?.checks ?? 0) + 1,
+    lastCheckedAt: new Date().toISOString(),
+    nextCheckAt: new Date(Date.now() + intervalMs(monitorInterval())).toISOString(),
+    newPaperIds: [...new Set([...(monitor?.newPaperIds ?? []), ...fresh.map((p) => p.id)])].slice(-20),
+  };
+  await repo.saveMonitor(projectId, state);
+  await repo.log(
+    projectId,
+    "research-monitor",
+    fresh.length
+      ? `Check #${state.checks}: ${fresh.length} new paper(s) found`
+      : `Check #${state.checks}: nothing new`,
+    { primitive: "step.sleep", level: fresh.length ? "success" : "info" },
+  );
+  return { newPapers: fresh };
+}

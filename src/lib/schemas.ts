@@ -120,6 +120,8 @@ export const ReviewSchema = z.object({
   engine: z.enum(["llm", "heuristic"]),
   writtenAt: z.string(),
   rating: z.enum(["helpful", "not-helpful"]).nullable().default(null),
+  /** Inngest run that selected the review-style variant, used to score the 👍/👎 later. */
+  experimentRunId: z.string().nullable().default(null),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 

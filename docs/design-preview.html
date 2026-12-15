@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Klarity — Design preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ── Klarity tokens (mirror src/app/globals.css) ─────────────────── */
+  :root{
+    --ink:#0A0A0C; --panel:#17161C; --panel-2:#201F27; --line:#2C2B34; --paper:#F2F2F2;
+    --fg:#F5F5F7; --muted:#8B8A96;
+    --pink:#FF3EA5; --acid:#E4F24A; --mint:#9EE6C4; --lilac:#E2B6F2; --ember:#FF5A36;
+    --blood:#B3001B; --violet:#8B5CF6;
+    --sans:"Geist",ui-sans-serif,system-ui,sans-serif;
+    --mono:"Geist Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{margin:0;background:var(--ink);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  ::selection{background:var(--pink);color:var(--ink)}
+  h1,h2,h3,p,dl,dd,dt,ul,ol,figure{margin:0}
+  ul,ol{padding:0;list-style:none}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  input{font:inherit}
+  :focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+
+  .mono{font-family:var(--mono);font-size:12px;letter-spacing:-.01em;color:var(--muted)}
+  .label{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+  .display{font-weight:500;letter-spacing:-.03em;line-height:.95}
+  .muted{color:var(--muted)}
+
+  /* ── components ──────────────────────────────────────────────────── */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;
+       font-size:14px;font-weight:500;letter-spacing:-.01em;transition:background .2s,color .2s;white-space:nowrap}
+  .btn-sm{height:32px;padding:0 12px;font-size:12px}
+  .btn-primary{background:var(--pink);color:var(--ink)}
+  .btn-primary:hover{background:#ff5cb2}
+  .btn-secondary{background:var(--paper);color:var(--ink)}
+  .btn-secondary:hover{background:#fff}
+  .btn-ghost{color:var(--fg)}
+  .btn-ghost:hover{background:var(--panel-2)}
+  .btn-danger{background:var(--ember);color:var(--ink)}
+  .btn-danger:hover{background:#ff7355}
+
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;font-size:12px;font-weight:500;line-height:20px;color:var(--ink)}
+  .tag-acid{background:var(--acid)} .tag-mint{background:var(--mint)} .tag-lilac{background:var(--lilac)}
+  .tag-pink{background:var(--pink)} .tag-ember{background:var(--ember)}
+  .tag-neutral{background:var(--panel-2);color:var(--fg);border:1px solid var(--line)}
+  .tag-outline{border:1px solid var(--line);color:var(--muted)}
+
+  .panel{background:var(--panel);border:1px solid var(--line)}
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .panel-title{font-size:20px;font-weight:500;letter-spacing:-.02em}
+  .panel-sub{margin-top:2px;font-size:12px;color:var(--muted)}
+  .panel-body{padding:16px}
+
+  .meta{display:flex;flex-wrap:wrap}
+  .meta > div{padding-right:20px}
+  .meta > div + div{border-left:1px solid var(--line);padding-left:20px}
+  .meta dt{font-size:13px;line-height:20px;color:var(--fg)}
+  .meta dd{font-size:13px;line-height:20px;color:var(--muted)}
+
+  .chip{position:relative;display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);padding:8px 56px 8px 12px}
+  .chip .dot{width:6px;height:6px;border-radius:50%;flex:none}
+  .chip .tag{position:absolute;top:-8px;right:8px}
+  .chip-title{font-size:12px;line-height:20px;color:var(--fg)}
+  .chip-meta{font-size:11px;line-height:16px;color:var(--muted)}
+
+  .orb{border-radius:50%;background:radial-gradient(circle at 40% 40%,var(--blood) 0%,#E0262F 45%,var(--ember) 78%,transparent 100%)}
+  .orb-violet{background:radial-gradient(circle at 40% 40%,#6D3BD4 0%,var(--violet) 45%,#C084FC 78%,transparent 100%)}
+  .orb-mint{background:radial-gradient(circle at 40% 40%,#5FD3A3 0%,var(--mint) 45%,#2F8F6D 78%,transparent 100%)}
+  .drift{animation:drift 16s ease-in-out infinite alternate}
+  .breathe{animation:breathe 3.2s ease-in-out infinite}
+  @keyframes drift{0%{transform:translate(-6%,-4%) scale(1)}50%{transform:translate(5%,3%) scale(1.06)}100%{transform:translate(-3%,5%) scale(.98)}}
+  @keyframes breathe{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.03)}}
+
+  .heat{position:relative;overflow:hidden;border:1px solid var(--line);background:var(--panel);isolation:isolate}
+  .heat::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(65% 75% at 25% 30%,var(--heat) 0%,transparent 68%),radial-gradient(55% 65% at 78% 72%,var(--heat) 0%,transparent 70%);filter:blur(var(--heat-blur,20px));opacity:var(--heat-opacity,.5)}
+
+  .ring-arc{animation:ringDraw 1s ease-out both}
+  @keyframes ringDraw{from{stroke-dashoffset:var(--c)}to{stroke-dashoffset:var(--target)}}
+  .edge{stroke-dasharray:1;stroke-dashoffset:1;animation:edgeDraw .9s ease-out forwards}
+  @keyframes edgeDraw{to{stroke-dashoffset:0}}
+  .rise{animation:rise .4s ease-out both}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ── view switcher ───────────────────────────────────────────────── */
+  .switcher{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:4px;
+            background:var(--panel);border:1px solid var(--line);padding:6px}
+  .switcher button{height:32px;padding:0 14px;font-size:12px;font-weight:500;color:var(--muted);transition:background .2s,color .2s}
+  .switcher button:hover{color:var(--fg);background:var(--panel-2)}
+  .switcher button[aria-selected="true"]{background:var(--pink);color:var(--ink)}
+  .switcher .brand{font-family:var(--mono);font-size:11px;color:var(--muted);padding:0 10px 0 6px;border-right:1px solid var(--line);margin-right:4px}
+  .view{display:none}
+  .view.active{display:block;animation:rise .35s ease-out}
+
+  /* ── landing (reRelay reference: pale field + orbs) ──────────────── */
+  .landing{position:relative;min-height:100vh;background:var(--paper);color:var(--ink);overflow:hidden}
+  .landing .label{color:#6B6A75}
+  .landing .mono{color:#6B6A75}
+  .landing-orb{position:absolute;pointer-events:none}
+  .landing-inner{position:relative;max-width:1200px;margin:0 auto;padding:0 32px}
+  .landing-nav{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 0}
+  .landing-links{display:flex;align-items:center;gap:28px;font-size:14px}
+  .landing-links a{color:#4A4954}
+  .landing-links a:hover{color:var(--ink)}
+  .landing-hero{padding:96px 0 80px;text-align:center}
+  .landing-hero h1{font-size:clamp(48px,8vw,104px);font-weight:500;letter-spacing:-.045em;line-height:.94;margin-top:28px}
+  .landing-hero p{max-width:560px;margin:24px auto 0;font-size:16px;line-height:26px;color:#4A4954}
+  .landing-cta{display:flex;justify-content:center;gap:12px;margin-top:36px;flex-wrap:wrap}
+  .btn-outline-light{background:#fff;color:var(--ink);border:1px solid #D9D8DE}
+  .btn-outline-light:hover{background:#fff;border-color:var(--ink)}
+  .journey{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #D9D8DE;border-left:1px solid #D9D8DE;margin:24px 0 96px}
+  .journey li{padding:24px;border-right:1px solid #D9D8DE;border-bottom:1px solid #D9D8DE;background:rgba(255,255,255,.45)}
+  .journey .n{font-family:var(--mono);font-size:12px;color:#8B8A96}
+  .journey h3{font-size:18px;font-weight:500;letter-spacing:-.02em;margin-top:32px}
+  .journey p{font-size:13px;line-height:20px;color:#4A4954;margin-top:6px}
+  .pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 80px}
+  .price-card{border:1px solid #D9D8DE;background:#fff;padding:28px;display:flex;flex-direction:column;gap:20px}
+  .price-card.dark{background:var(--ink);color:var(--fg);border-color:var(--ink)}
+  .price-card .amount{font-size:44px;font-weight:500;letter-spacing:-.03em}
+  .price-card ul{display:grid;gap:10px;font-size:13px;line-height:20px}
+  .price-card.dark ul{color:var(--muted)}
+  .price-card ul li{display:flex;gap:8px}
+  .landing-foot{border-top:1px solid #D9D8DE;padding:24px 0 120px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  /* ── workspace (specimen dashboard reference) ────────────────────── */
+  .workspace{position:relative;display:flex;min-height:100vh;background:var(--ink)}
+  .rail{width:48px;flex:none;background:var(--paper);display:flex;flex-direction:column;align-items:center;gap:22px;padding:14px 0}
+  .rail-logo{width:20px;height:20px;filter:blur(2px)}
+  .rail-btn{width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#0A0A0C;opacity:.55}
+  .rail-btn:hover{opacity:1}
+  .rail-btn.active{opacity:1;background:var(--ink);color:var(--paper)}
+  .rail-avatar{margin-top:auto;width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--ember),var(--blood) 55%,var(--violet))}
+  .ws-main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;gap:20px;height:56px;padding:0 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .tabs{display:flex;gap:4px;margin:0 auto}
+  .tabs button{height:56px;padding:0 12px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent}
+  .tabs button:hover{color:var(--fg)}
+  .tabs button.active{color:var(--fg);border-bottom-color:var(--pink)}
+  .search{width:190px;height:32px;background:var(--panel);border:1px solid var(--line);color:var(--fg);padding:0 10px;font-family:var(--mono);font-size:12px}
+  .search::placeholder{color:var(--muted)}
+  .ws-hero{padding:32px 32px 24px}
+  .ws-hero h1{font-size:clamp(38px,4.6vw,68px);font-weight:400;letter-spacing:-.035em;line-height:1;margin-top:12px}
+  .ws-body{flex:1;display:flex;align-items:flex-start}
+  .canvas{flex:1;min-width:0;padding:0 32px 140px}
+  .graph-box{background-color:var(--panel);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:26px 26px}
+  .side{width:260px;flex:none;border-left:1px solid var(--line);padding:16px;display:grid;gap:12px;align-self:stretch}
+  .side .panel-title{font-size:16px}
+  .floating{position:absolute;left:72px;bottom:88px;display:grid;gap:14px;width:280px}
+  .paper-row{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid var(--line)}
+  .paper-row:first-child{border-top:0}
+  .paper-title{font-size:13px;line-height:18px;color:var(--fg)}
+  .paper-sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+  /* ── design system reference ─────────────────────────────────────── */
+  .ds{max-width:1080px;margin:0 auto;padding:40px 32px 140px}
+  .ds-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:32px;flex-wrap:wrap}
+  .ds-hero{position:relative;padding:24px 0 48px}
+  .ds-hero h1{font-size:clamp(40px,6vw,72px);margin-top:12px}
+  .ds-hero p{max-width:560px;margin-top:20px;font-size:14px;line-height:24px;color:var(--muted)}
+  .ds-section{border-top:1px solid var(--line);padding-top:32px;margin-top:40px}
+  .ds-section h2{font-size:24px;font-weight:500;letter-spacing:-.02em;margin-top:4px}
+  .ds-section .content{margin-top:24px}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .swatch{border:1px solid var(--line)}
+  .swatch .fill{height:64px}
+  .swatch .row{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-top:1px solid var(--line)}
+  .swatch .role{padding:0 8px 8px;font-size:11px;color:var(--muted)}
+  .row-flex{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .trace-row{display:flex;align-items:flex-start;gap:12px;background:var(--panel-2);border:1px solid var(--line);padding:8px 12px}
+  .trace-row .dot{width:6px;height:6px;border-radius:50%;background:var(--pink);margin-top:6px;flex:none}
+
+  @media (max-width:1000px){
+    .grid-2,.grid-3,.pricing{grid-template-columns:1fr}
+    .journey{grid-template-columns:repeat(2,1fr)}
+    .side{display:none}
+    .floating{position:static;width:auto;margin:0 32px 120px}
+    .canvas{padding-bottom:32px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .edge{stroke-dashoffset:0}
+  }
+</style>
+</head>
+<body>
+
+<nav class="switcher" aria-label="Preview views">
+  <span class="brand">KLARITY</span>
+  <button type="button" data-view="design" aria-selected="true">Design system</button>
+  <button type="button" data-view="landing" aria-selected="false">Landing</button>
+  <button type="button" data-view="workspace" aria-selected="false">Workspace</button>
+</nav>
+
+<!-- ═══════════════════════ DESIGN SYSTEM ═══════════════════════ -->
+<section id="view-design" class="view active">
+  <div class="ds">
+    <div class="ds-head">
+      <span style="display:inline-flex;align-items:center;gap:12px">
+        <span class="orb" style="width:26px;height:26px;filter:blur(4px)"></span>
+        <span style="font-size:22px;font-weight:600;letter-spacing:-.03em">Klarity</span>
+      </span>
+      <span class="tag tag-outline">Design system v1 · static HTML preview</span>
+    </div>
+
+    <div class="ds-hero">
+      <p class="label">Foundations</p>
+      <h1 class="display">A research lab console,<br />not a SaaS dashboard.</h1>
+      <p>Every paper is a specimen. Surfaces stay flat, type does the hierarchy, and pink is reserved for action. Evidence colours mean one thing only: mint supports, ember contradicts, acid is contested, lilac is pending.</p>
+      <dl class="meta" style="margin-top:32px">
+        <div><dt>Tokens</dt><dd>14 colours</dd></div>
+        <div><dt>Components</dt><dd>8 primitives</dd></div>
+        <div><dt>Motion</dt><dd>ease-out · 200–400 ms</dd></div>
+        <div><dt>Radius</dt><dd>0–2 px</dd></div>
+      </dl>
+    </div>
+
+    <section class="ds-section">
+      <p class="label">01 · Foundations</p>
+      <h2>Colour</h2>
+      <div class="content">
+        <div class="swatches">
+          <div class="swatch"><div class="fill" style="background:var(--ink)"></div><div class="row"><span class="mono" style="color:var(--fg)">ink</span><span class="mono">#0A0A0C</span></div><p class="role">App background</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--panel)"></div><div class="row"><span class="mono" style="color:var(--fg)">panel</span><span class="mono">#17161C</span></div><p class="role">Cards / panels</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--panel-2)"></div><div class="row"><span class="mono" style="color:var(--fg)">panel-2</span><span class="mono">#201F27</span></div><p class="role">Raised / hover</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--line)"></div><div class="row"><span class="mono" style="color:var(--fg)">line</span><span class="mono">#2C2B34</span></div><p class="role">Hairlines</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--paper)"></div><div class="row"><span class="mono" style="color:var(--fg)">paper</span><span class="mono">#F2F2F2</span></div><p class="role">Light rail / landing</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--fg)"></div><div class="row"><span class="mono" style="color:var(--fg)">fg</span><span class="mono">#F5F5F7</span></div><p class="role">Text</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--muted)"></div><div class="row"><span class="mono" style="color:var(--fg)">muted</span><span class="mono">#8B8A96</span></div><p class="role">Secondary text</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--pink)"></div><div class="row"><span class="mono" style="color:var(--fg)">pink</span><span class="mono">#FF3EA5</span></div><p class="role">Primary action</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--acid)"></div><div class="row"><span class="mono" style="color:var(--fg)">acid</span><span class="mono">#E4F24A</span></div><p class="role">Contested / warning</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--mint)"></div><div class="row"><span class="mono" style="color:var(--fg)">mint</span><span class="mono">#9EE6C4</span></div><p class="role">Supports / done</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--lilac)"></div><div class="row"><span class="mono" style="color:var(--fg)">lilac</span><span class="mono">#E2B6F2</span></div><p class="role">Pending</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--ember)"></div><div class="row"><span class="mono" style="color:var(--fg)">ember</span><span class="mono">#FF5A36</span></div><p class="role">Contradicts / error</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--blood)"></div><div class="row"><span class="mono" style="color:var(--fg)">blood</span><span class="mono">#B3001B</span></div><p class="role">Orb core</p></div>
+          <div class="swatch"><div class="fill" style="background:var(--violet)"></div><div class="row"><span class="mono" style="color:var(--fg)">violet</span><span class="mono">#8B5CF6</span></div><p class="role">Orb rim</p></div>
+        </div>
+        <div class="row-flex" style="margin-top:24px">
+          <span class="label" style="margin-right:8px">Evidence</span>
+          <span class="tag tag-mint">Supports</span>
+          <span class="tag tag-ember">Contradicts</span>
+          <span class="tag tag-acid">⚠ Mixed</span>
+          <span class="tag tag-lilac">Pending</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">02 · Foundations</p>
+      <h2>Type</h2>
+      <div class="content" style="display:grid;gap:24px">
+        <p class="display" style="font-size:clamp(40px,6vw,72px)">Chironex Fleckeri</p>
+        <div class="row-flex" style="gap:32px;align-items:baseline">
+          <p style="font-size:20px;font-weight:500;letter-spacing:-.02em">Panel title · 20 px</p>
+          <p style="font-size:14px">Body · 14–15 px</p>
+          <p style="font-size:12px;color:var(--muted)">Small label · 12 px</p>
+          <p class="label">Eyebrow · uppercase</p>
+          <p class="mono">10.1038/s41586-024-0001-2</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">03 · Components</p>
+      <h2>Actions</h2>
+      <div class="content" style="display:grid;gap:16px">
+        <div class="row-flex">
+          <button type="button" class="btn btn-primary">Sync library</button>
+          <button type="button" class="btn btn-secondary">Approve</button>
+          <button type="button" class="btn btn-ghost">Skip for now</button>
+          <button type="button" class="btn btn-danger">Delete project</button>
+        </div>
+        <div class="row-flex">
+          <button type="button" class="btn btn-primary btn-sm">Small</button>
+          <button type="button" class="btn btn-secondary btn-sm">Small secondary</button>
+          <button type="button" class="btn btn-ghost btn-sm">Small ghost</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted)">Radius 0. No shadows. Hover shifts the fill, never the geometry.</p>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">04 · Components</p>
+      <h2>Specimen tags</h2>
+      <div class="content row-flex">
+        <span class="tag tag-acid">⚠ Contested</span>
+        <span class="tag tag-mint">Done 2m ago</span>
+        <span class="tag tag-lilac">Pending</span>
+        <span class="tag tag-pink">New</span>
+        <span class="tag tag-ember">Failed</span>
+        <span class="tag tag-neutral">12 papers</span>
+        <span class="tag tag-outline">2021–2026</span>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">05 · Components</p>
+      <h2>Panels &amp; data</h2>
+      <div class="content" style="display:grid;gap:16px">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div><h3 class="panel-title">Chironex Fleckeri</h3><p class="panel-sub">Sting system / Bell tissue</p></div>
+              <span class="tag tag-mint">Done</span>
+            </div>
+            <div class="panel-body">
+              <dl class="meta">
+                <div><dt>Papers</dt><dd>12</dd></div>
+                <div><dt>Years</dt><dd>2019–2026</dd></div>
+                <div><dt>Consensus</dt><dd>0.72</dd></div>
+              </dl>
+              <p style="margin-top:16px;font-size:14px;line-height:24px;color:var(--muted)">Evidence is connected across 12 studies; three disagree on mechanism. The panel header carries the specimen name, the body carries the metadata row.</p>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3 class="panel-title">Bell composition</h3><p class="panel-sub">Supports vs contradicts</p></div></div>
+            <div class="panel-body row-flex" style="gap:32px">
+              <svg width="120" height="120" viewBox="0 0 100 100" role="img" aria-label="Consensus: 70% supports, 30% contradicts">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="5" />
+                <circle cx="50" cy="50" r="29" fill="none" stroke="var(--line)" stroke-width="3.5" />
+                <circle class="ring-arc" cx="50" cy="50" r="42" fill="none" stroke="var(--mint)" stroke-width="5" transform="rotate(-90 50 50)" style="--c:263.89;--target:79.17;stroke-dasharray:263.89" />
+                <circle class="ring-arc" cx="50" cy="50" r="29" fill="none" stroke="var(--ember)" stroke-width="3.5" transform="rotate(-90 50 50)" style="--c:182.21;--target:127.55;stroke-dasharray:182.21" />
+                <text x="50" y="49" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-size="15" font-weight="500">70%</text>
+                <text x="50" y="62" text-anchor="middle" fill="var(--muted)" font-size="6.5" letter-spacing="1">CONSENSUS</text>
+              </svg>
+              <dl style="display:grid;gap:8px;font-size:12px">
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;background:var(--mint)"></span><dt class="muted">Supports</dt><dd class="mono" style="color:var(--fg)">70%</dd></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;background:var(--ember)"></span><dt class="muted">Contradicts</dt><dd class="mono" style="color:var(--fg)">30%</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="heat" style="--heat:var(--mint);--heat-opacity:.3;--heat-blur:14px;height:112px"><p class="label" style="padding:16px">Low density</p></div>
+          <div class="heat" style="--heat:var(--acid);--heat-opacity:.55;--heat-blur:24px;height:112px"><p class="label" style="padding:16px">Contested</p></div>
+          <div class="heat" style="--heat:var(--ember);--heat-opacity:.8;--heat-blur:34px;height:112px"><p class="label" style="padding:16px">Gap hotspot</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">06 · Components</p>
+      <h2>Floating status chips</h2>
+      <div class="content row-flex" style="gap:24px">
+        <div class="chip"><span class="dot" style="background:var(--lilac)"></span><div><p class="chip-title">Analysing 12 papers</p><p class="chip-meta">In progress · 8 of 12</p></div><span class="tag tag-lilac">Pending</span></div>
+        <div class="chip"><span class="dot" style="background:var(--mint)"></span><div><p class="chip-title">Evidence graph</p><p class="chip-meta">Done 1m ago</p></div><span class="tag tag-mint">Done</span></div>
+        <div class="chip"><span class="dot" style="background:var(--acid)"></span><div><p class="chip-title">Discovery</p><p class="chip-meta">Rate limited · retrying</p></div><span class="tag tag-acid">⚠</span></div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">07 · Brand moments</p>
+      <h2>Orbs</h2>
+      <div class="content">
+        <div class="panel" style="position:relative;overflow:hidden;min-height:280px;display:flex;align-items:center;justify-content:center;padding:48px 24px">
+          <span class="orb drift" style="position:absolute;width:280px;height:280px;left:18%;top:20%;filter:blur(30px);opacity:.8"></span>
+          <span class="orb orb-violet drift" style="position:absolute;width:180px;height:180px;right:20%;top:10%;filter:blur(24px);opacity:.7"></span>
+          <div style="position:relative;display:grid;gap:24px;justify-items:center;text-align:center">
+            <p style="max-width:380px;font-size:14px;line-height:24px;color:var(--fg)">Soft blurred orbs live in the logo, hero, empty states and “thinking” states. They drift on a slow loop and pulse while an LLM step runs.</p>
+            <div class="row-flex" style="align-items:flex-end;gap:24px">
+              <span class="orb drift" style="width:40px;height:40px;filter:blur(3px)"></span>
+              <span class="orb orb-mint breathe" style="width:96px;height:96px;filter:blur(10px)"></span>
+              <span class="orb drift" style="width:150px;height:150px;filter:blur(18px)"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">08 · Motion</p>
+      <h2>Trace &amp; edges</h2>
+      <div class="content grid-2">
+        <div class="panel">
+          <div class="panel-head"><div><h3 class="panel-title">Pipeline trace</h3><p class="panel-sub">Rows slide in · 40 ms stagger</p></div></div>
+          <div class="panel-body" style="display:grid;gap:8px">
+            <div class="trace-row rise" style="animation-delay:0ms"><span class="dot"></span><div><p class="mono" style="color:var(--fg)">validate-project</p><p style="font-size:11px;color:var(--muted)">Question accepted · 12 papers expected</p></div><span class="tag tag-outline" style="margin-left:auto">step.run</span></div>
+            <div class="trace-row rise" style="animation-delay:40ms"><span class="dot"></span><div><p class="mono" style="color:var(--fg)">discover-literature</p><p style="font-size:11px;color:var(--muted)">OpenAlex returned 12 results</p></div><span class="tag tag-outline" style="margin-left:auto">step.run</span></div>
+            <div class="trace-row rise" style="animation-delay:80ms"><span class="dot"></span><div><p class="mono" style="color:var(--fg)">save-library</p><p style="font-size:11px;color:var(--muted)">Pinned 3 most-cited papers</p></div><span class="tag tag-outline" style="margin-left:auto">step.run</span></div>
+            <div class="trace-row rise" style="animation-delay:120ms"><span class="dot"></span><div><p class="mono" style="color:var(--fg)">fan-out-analysis</p><p style="font-size:11px;color:var(--muted)">12 reviewers dispatched</p></div><span class="tag tag-outline" style="margin-left:auto">step.sendEvent</span></div>
+            <div class="trace-row rise" style="animation-delay:160ms"><span class="dot"></span><div><p class="mono" style="color:var(--fg)">await-library-approval</p><p style="font-size:11px;color:var(--muted)">Waiting for the researcher</p></div><span class="tag tag-outline" style="margin-left:auto">step.waitForEvent</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3 class="panel-title">Evidence edges</h3><p class="panel-sub">Drawn with pathLength</p></div></div>
+          <div class="panel-body">
+            <svg viewBox="0 0 320 140" style="width:100%" role="img" aria-label="Evidence graph edges">
+              <path class="edge" pathLength="1" d="M40 40 C 120 20, 180 20, 280 46" fill="none" stroke="var(--mint)" stroke-width="1.5" />
+              <path class="edge" pathLength="1" d="M40 100 C 120 120, 180 120, 280 92" fill="none" stroke="var(--ember)" stroke-width="1.5" style="animation-delay:.1s" />
+              <path class="edge" pathLength="1" d="M40 70 C 120 64, 180 76, 280 70" fill="none" stroke="var(--acid)" stroke-width="1.5" style="animation-delay:.2s" />
+              <g font-size="6" fill="var(--muted)" text-anchor="middle">
+                <circle cx="40" cy="40" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="40" y="42.5">P1</text>
+                <circle cx="40" cy="100" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="40" y="102.5">P2</text>
+                <circle cx="40" cy="70" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="40" y="72.5">P3</text>
+                <circle cx="280" cy="46" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="280" y="48.5">T1</text>
+                <circle cx="280" cy="92" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="280" y="94.5">T2</text>
+                <circle cx="280" cy="70" r="7" fill="var(--panel-2)" stroke="var(--line)" /><text x="280" y="72.5">T3</text>
+              </g>
+            </svg>
+            <p style="margin-top:8px;font-size:12px;color:var(--muted)">Edges carry evidence semantics: mint supports, ember contradicts, acid mixed.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-section">
+      <p class="label">09 · Guardrails</p>
+      <h2>Don’t</h2>
+      <div class="content grid-2" style="font-size:14px;color:var(--muted)">
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> No rounded SaaS cards and no drop shadows.</p>
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> Pink is for actions only — never decoration.</p>
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> Never use evidence colours for anything but evidence.</p>
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> No bounce easing; keep durations between 200–400 ms.</p>
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> Radii stay at 0–2 px; circles only for orbs and avatars.</p>
+        <p class="panel" style="padding:12px"><span style="color:var(--ember)">×</span> Motion must collapse under prefers-reduced-motion.</p>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- ═══════════════════════ LANDING ═══════════════════════ -->
+<section id="view-landing" class="view">
+  <div class="landing">
+    <span class="orb landing-orb drift" style="width:520px;height:520px;left:-140px;top:60px;filter:blur(60px);opacity:.55"></span>
+    <span class="orb orb-violet landing-orb drift" style="width:340px;height:340px;right:4%;top:-60px;filter:blur(50px);opacity:.45"></span>
+    <span class="orb landing-orb drift" style="width:460px;height:460px;right:18%;top:420px;filter:blur(70px);opacity:.35"></span>
+
+    <div class="landing-inner">
+      <header class="landing-nav">
+        <a href="#" style="display:inline-flex;align-items:center;gap:12px">
+          <span class="orb" style="width:26px;height:26px;filter:blur(4px)"></span>
+          <span style="font-size:24px;font-weight:700;letter-spacing:-.04em">Klarity</span>
+        </a>
+        <nav class="landing-links">
+          <a href="#journey">How it works</a>
+          <a href="#pricing">Pricing</a>
+          <a href="#" class="btn btn-primary btn-sm">Open workspace</a>
+        </nav>
+      </header>
+
+      <div class="landing-hero">
+        <span class="tag tag-acid">Research workspace for PhD students</span>
+        <h1>Your research.<br />Connected. Understood.</h1>
+        <p>Spend less time organizing research. Spend more time discovering something new — papers, evidence, gaps and citation-backed reviews in one continuously updated workspace.</p>
+        <div class="landing-cta">
+          <a href="#" class="btn btn-primary">Start a research project</a>
+          <a href="#journey" class="btn btn-outline-light">See how it works</a>
+        </div>
+        <p class="mono" style="margin-top:40px">Discover · Analyse · Connect · Review · Monitor</p>
+      </div>
+
+      <section id="journey">
+        <p class="label">The loop</p>
+        <h2 style="font-size:36px;font-weight:500;letter-spacing:-.03em;margin-top:8px">One question in. A living review out.</h2>
+        <ol class="journey">
+          <li><span class="n">01</span><h3>Ask</h3><p>State your research question in a sentence.</p></li>
+          <li><span class="n">02</span><h3>Discover</h3><p>OpenAlex and arXiv surface the relevant literature.</p></li>
+          <li><span class="n">03</span><h3>Analyse</h3><p>Each paper becomes objective, method, findings, limitations and claims.</p></li>
+          <li><span class="n">04</span><h3>Approve</h3><p>You curate the library before any synthesis happens.</p></li>
+          <li><span class="n">05</span><h3>Connect</h3><p>Themes link to papers with supports, contradicts and mixed edges.</p></li>
+          <li><span class="n">06</span><h3>Find gaps</h3><p>Contradictions, methodological, population and temporal gaps.</p></li>
+          <li><span class="n">07</span><h3>Review</h3><p>A citation-backed literature review, thematic or debate style.</p></li>
+          <li><span class="n">08</span><h3>Monitor</h3><p>A watcher keeps checking for new papers while you sleep.</p></li>
+        </ol>
+      </section>
+
+      <section id="pricing">
+        <p class="label">Pricing</p>
+        <h2 style="font-size:36px;font-weight:500;letter-spacing:-.03em;margin-top:8px">Start free. Upgrade when the library grows.</h2>
+        <div class="pricing">
+          <div class="price-card">
+            <div><p class="label">Free</p><p class="amount" style="margin-top:12px">$0</p></div>
+            <ul>
+              <li><span style="color:var(--pink)">—</span> 1 research project</li>
+              <li><span style="color:var(--pink)">—</span> 25 papers per library</li>
+              <li><span style="color:var(--pink)">—</span> Evidence graph &amp; gap finder</li>
+              <li><span style="color:var(--pink)">—</span> Markdown export</li>
+            </ul>
+            <a href="#" class="btn btn-outline-light" style="margin-top:auto">Start free</a>
+          </div>
+          <div class="price-card dark">
+            <div><p class="label">Pro</p><p class="amount" style="margin-top:12px">$15<span style="font-size:14px;color:var(--muted)"> / month</span></p></div>
+            <ul>
+              <li><span style="color:var(--pink)">—</span> Unlimited projects</li>
+              <li><span style="color:var(--pink)">—</span> Unlimited papers &amp; full-text claims</li>
+              <li><span style="color:var(--pink)">—</span> Research monitor &amp; alerts</li>
+              <li><span style="color:var(--pink)">—</span> Zotero / BibTeX import &amp; export</li>
+            </ul>
+            <a href="#" class="btn btn-primary" style="margin-top:auto">Go Pro</a>
+          </div>
+          <div class="price-card">
+            <div><p class="label">Lab</p><p class="amount" style="margin-top:12px">Custom</p></div>
+            <ul>
+              <li><span style="color:var(--pink)">—</span> Shared lab workspaces</li>
+              <li><span style="color:var(--pink)">—</span> Institution SSO</li>
+              <li><span style="color:var(--pink)">—</span> Citation styles (APA / IEEE)</li>
+              <li><span style="color:var(--pink)">—</span> Priority support</li>
+            </ul>
+            <a href="#" class="btn btn-outline-light" style="margin-top:auto">Talk to us</a>
+          </div>
+        </div>
+      </section>
+
+      <footer class="landing-foot">
+        <span class="mono">Klarity — your research, connected.</span>
+        <span class="mono">Built for researchers who read too many PDFs.</span>
+      </footer>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ WORKSPACE ═══════════════════════ -->
+<section id="view-workspace" class="view">
+  <div class="workspace">
+    <aside class="rail" aria-label="Workspace navigation">
+      <a href="#" class="orb rail-logo" aria-label="Home"></a>
+      <button type="button" class="rail-btn active" aria-label="Library">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" /><rect x="9" y="2" width="5" height="5" /><rect x="2" y="9" width="5" height="5" /><rect x="9" y="9" width="5" height="5" /></svg>
+      </button>
+      <button type="button" class="rail-btn" aria-label="Evidence graph">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="3" cy="3" r="2" /><circle cx="13" cy="5" r="2" /><circle cx="7" cy="13" r="2" /><path d="M4.8 4 11 4.7M4 4.8 6.2 11.2M12 6.8 8.4 11.6" /></svg>
+      </button>
+      <button type="button" class="rail-btn" aria-label="Gaps">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14 8 2l6 12z" /><path d="M8 7v3" /><circle cx="8" cy="12" r=".6" fill="currentColor" /></svg>
+      </button>
+      <button type="button" class="rail-btn" aria-label="Review">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="2" width="10" height="12" /><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" /></svg>
+      </button>
+      <button type="button" class="rail-btn" aria-label="Memory">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="4" width="8" height="8" /><path d="M6 1v3M10 1v3M6 12v3M10 12v3M1 6h3M1 10h3M12 6h3M12 10h3" /></svg>
+      </button>
+      <span class="rail-avatar" aria-hidden="true"></span>
+    </aside>
+
+    <div class="ws-main">
+      <div class="topbar">
+        <span class="mono">Projects / <span style="color:var(--fg)">EV-024</span></span>
+        <nav class="tabs" aria-label="Project views">
+          <button type="button">Library</button>
+          <button type="button" class="active">Evidence</button>
+          <button type="button">Gaps</button>
+          <button type="button">Review</button>
+          <button type="button">Memory</button>
+          <button type="button">Monitor</button>
+        </nav>
+        <input class="search" type="search" placeholder="Search papers…" aria-label="Search papers" />
+        <button type="button" class="btn btn-primary btn-sm">Sync</button>
+      </div>
+
+      <div class="ws-hero">
+        <div class="row-flex" style="justify-content:space-between">
+          <p class="label">Research project · runtime inngest</p>
+          <div class="row-flex" style="gap:8px">
+            <span class="tag tag-mint">Evidence ready</span>
+            <span class="tag tag-lilac">Monitor pending</span>
+          </div>
+        </div>
+        <h1>Microplastics &amp; Neuroinflammation</h1>
+        <dl class="meta" style="margin-top:24px">
+          <div><dt>Papers</dt><dd>12 analysed</dd></div>
+          <div><dt>Years</dt><dd>2019–2026</dd></div>
+          <div><dt>Consensus</dt><dd>0.72</dd></div>
+          <div><dt>Themes</dt><dd>5 connected</dd></div>
+          <div><dt>Updated</dt><dd>2m ago</dd></div>
+        </dl>
+      </div>
+
+      <div class="ws-body">
+        <div class="canvas">
+          <div class="panel">
+            <div class="panel-head">
+              <div><h2 class="panel-title">Evidence graph</h2><p class="panel-sub">Themes ↔ papers · supports / contradicts / mixed</p></div>
+              <div class="row-flex" style="gap:8px">
+                <span class="tag tag-mint">Supports</span>
+                <span class="tag tag-ember">Contradicts</span>
+                <span class="tag tag-acid">Mixed</span>
+              </div>
+            </div>
+            <div class="graph-box">
+              <svg viewBox="0 0 760 380" style="display:block;width:100%" role="img" aria-label="Evidence graph linking five themes to twelve papers">
+                <path class="edge" pathLength="1" d="M150 70 C 300 40, 380 50, 520 80" fill="none" stroke="var(--mint)" stroke-width="1.5" />
+                <path class="edge" pathLength="1" d="M150 70 C 260 130, 340 150, 470 170" fill="none" stroke="var(--mint)" stroke-width="1.5" style="animation-delay:.05s" />
+                <path class="edge" pathLength="1" d="M150 190 C 280 180, 360 180, 470 170" fill="none" stroke="var(--ember)" stroke-width="1.5" style="animation-delay:.1s" />
+                <path class="edge" pathLength="1" d="M150 190 C 300 240, 380 260, 520 250" fill="none" stroke="var(--acid)" stroke-width="1.5" style="animation-delay:.15s" />
+                <path class="edge" pathLength="1" d="M150 310 C 300 300, 400 280, 520 250" fill="none" stroke="var(--mint)" stroke-width="1.5" style="animation-delay:.2s" />
+                <path class="edge" pathLength="1" d="M520 80 C 600 110, 620 140, 640 180" fill="none" stroke="var(--mint)" stroke-width="1.5" style="animation-delay:.25s" />
+                <path class="edge" pathLength="1" d="M470 170 C 540 180, 590 180, 640 180" fill="none" stroke="var(--ember)" stroke-width="1.5" style="animation-delay:.3s" />
+                <path class="edge" pathLength="1" d="M520 250 C 580 230, 610 210, 640 180" fill="none" stroke="var(--acid)" stroke-width="1.5" style="animation-delay:.35s" />
+                <g font-family="Geist Mono, monospace" font-size="10" text-anchor="middle">
+                  <g><rect x="96" y="52" width="108" height="36" fill="var(--panel-2)" stroke="var(--mint)" /><text x="150" y="74" fill="var(--fg)">Microglia</text></g>
+                  <g><rect x="96" y="172" width="108" height="36" fill="var(--panel-2)" stroke="var(--ember)" /><text x="150" y="194" fill="var(--fg)">BBB integrity</text></g>
+                  <g><rect x="96" y="292" width="108" height="36" fill="var(--panel-2)" stroke="var(--mint)" /><text x="150" y="314" fill="var(--fg)">Gut–brain axis</text></g>
+                  <g><rect x="466" y="62" width="108" height="36" fill="var(--panel-2)" stroke="var(--line)" /><text x="520" y="84" fill="var(--fg)">Cytokines</text></g>
+                  <g><rect x="416" y="152" width="108" height="36" fill="var(--panel-2)" stroke="var(--line)" /><text x="470" y="174" fill="var(--fg)">Behaviour</text></g>
+                  <g><rect x="466" y="232" width="108" height="36" fill="var(--panel-2)" stroke="var(--line)" /><text x="520" y="254" fill="var(--fg)">Dose response</text></g>
+                  <g><rect x="612" y="160" width="56" height="40" fill="var(--pink)" /><text x="640" y="184" fill="var(--ink)" font-weight="500">GAP</text></g>
+                </g>
+                <g font-family="Geist Mono, monospace" font-size="8" fill="var(--muted)" text-anchor="middle">
+                  <circle cx="70" cy="70" r="9" fill="var(--panel)" stroke="var(--line)" /><text x="70" y="73">P1</text>
+                  <circle cx="70" cy="190" r="9" fill="var(--panel)" stroke="var(--line)" /><text x="70" y="193">P4</text>
+                  <circle cx="70" cy="310" r="9" fill="var(--panel)" stroke="var(--line)" /><text x="70" y="313">P9</text>
+                  <circle cx="700" cy="80" r="9" fill="var(--panel)" stroke="var(--line)" /><text x="700" y="83">P2</text>
+                  <circle cx="700" cy="250" r="9" fill="var(--panel)" stroke="var(--line)" /><text x="700" y="253">P7</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:16px">
+            <div class="panel-head">
+              <div><h2 class="panel-title">Library</h2><p class="panel-sub">Pinned papers first · analysed by the pipeline</p></div>
+              <span class="tag tag-neutral">12 papers</span>
+            </div>
+            <div>
+              <div class="paper-row">
+                <span class="mono" style="width:34px;flex:none">P1</span>
+                <div style="flex:1;min-width:0"><p class="paper-title">Polystyrene nanoplastics induce microglial activation in murine cortex</p><p class="paper-sub">2024 · Nature Nanotechnology · 212 citations · engine llm</p></div>
+                <span class="tag tag-mint">Supports</span>
+              </div>
+              <div class="paper-row">
+                <span class="mono" style="width:34px;flex:none">P4</span>
+                <div style="flex:1;min-width:0"><p class="paper-title">No evidence of blood–brain barrier disruption at environmental doses</p><p class="paper-sub">2023 · Environmental Health Perspectives · 96 citations · engine llm</p></div>
+                <span class="tag tag-ember">Contradicts</span>
+              </div>
+              <div class="paper-row">
+                <span class="mono" style="width:34px;flex:none">P7</span>
+                <div style="flex:1;min-width:0"><p class="paper-title">Dose–response curves for microplastic accumulation in brain tissue</p><p class="paper-sub">2025 · Toxicological Sciences · 41 citations · engine heuristic</p></div>
+                <span class="tag tag-acid">⚠ Mixed</span>
+              </div>
+              <div class="paper-row">
+                <span class="mono" style="width:34px;flex:none">P9</span>
+                <div style="flex:1;min-width:0"><p class="paper-title">Gut microbiome disruption mediates neuroinflammatory signalling</p><p class="paper-sub">2022 · Cell Reports · 158 citations · engine llm</p></div>
+                <span class="tag tag-mint">Supports</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side" aria-label="Details">
+          <div class="panel">
+            <div class="panel-head"><div><h2 class="panel-title">Microglia</h2><p class="panel-sub">Selected theme</p></div></div>
+            <div class="panel-body" style="display:grid;gap:16px;justify-items:center">
+              <svg width="120" height="120" viewBox="0 0 100 100" role="img" aria-label="Consensus: 70% supports, 30% contradicts">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="5" />
+                <circle cx="50" cy="50" r="29" fill="none" stroke="var(--line)" stroke-width="3.5" />
+                <circle class="ring-arc" cx="50" cy="50" r="42" fill="none" stroke="var(--mint)" stroke-width="5" transform="rotate(-90 50 50)" style="--c:263.89;--target:79.17;stroke-dasharray:263.89" />
+                <circle class="ring-arc" cx="50" cy="50" r="29" fill="none" stroke="var(--ember)" stroke-width="3.5" transform="rotate(-90 50 50)" style="--c:182.21;--target:127.55;stroke-dasharray:182.21" />
+                <text x="50" y="49" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-size="15" font-weight="500">70%</text>
+                <text x="50" y="62" text-anchor="middle" fill="var(--muted)" font-size="6.5" letter-spacing="1">CONSENSUS</text>
+              </svg>
+              <p style="font-size:12px;line-height:20px;color:var(--muted);text-align:center">Seven of ten linked studies report microglial activation after nanoplastic exposure.</p>
+              <div class="row-flex" style="gap:6px;justify-content:center">
+                <span class="tag tag-mint">7 supports</span>
+                <span class="tag tag-ember">3 contradicts</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><div><h2 class="panel-title">Topic density</h2><p class="panel-sub">Gap intensity by theme</p></div></div>
+            <div class="panel-body" style="display:grid;gap:8px">
+              <div class="heat" style="--heat:var(--ember);--heat-opacity:.8;--heat-blur:26px;height:64px"><p class="mono" style="padding:10px;color:var(--fg)">Human cohorts · 0.9</p></div>
+              <div class="heat" style="--heat:var(--acid);--heat-opacity:.5;--heat-blur:20px;height:64px"><p class="mono" style="padding:10px;color:var(--fg)">Dose realism · 0.6</p></div>
+              <div class="heat" style="--heat:var(--mint);--heat-opacity:.3;--heat-blur:14px;height:64px"><p class="mono" style="padding:10px;color:var(--fg)">Mechanism · 0.3</p></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><div><h2 class="panel-title">Monitor</h2><p class="panel-sub">Watching for new papers</p></div></div>
+            <div class="panel-body" style="display:grid;gap:12px">
+              <dl class="meta">
+                <div><dt>Interval</dt><dd>1d</dd></div>
+                <div><dt>Checks</dt><dd>3</dd></div>
+              </dl>
+              <p class="mono">Next check · in 21h 04m</p>
+              <span class="tag tag-lilac" style="justify-self:start">2 new since last visit</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="floating">
+        <div class="chip"><span class="dot" style="background:var(--mint)"></span><div><p class="chip-title">Evidence graph</p><p class="chip-meta">Done 1m ago</p></div><span class="tag tag-mint">Done</span></div>
+        <div class="chip"><span class="dot" style="background:var(--lilac)"></span><div><p class="chip-title">Analysing 12 papers</p><p class="chip-meta">8 of 12 · priority pinned</p></div><span class="tag tag-lilac">Pending</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const buttons = document.querySelectorAll(".switcher button[data-view]");
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      buttons.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.getElementById("view-" + btn.dataset.view).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+    });
+  });
+</script>
+</body>
+</html>

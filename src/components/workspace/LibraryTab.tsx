@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+import type { Paper, PaperInsight, ProjectBundle } from "@/lib/schemas";
+import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
+import { statusLabel } from "./status";
+
+const strengthTone: Record<PaperInsight["claims"][number]["strength"], TagTone> = {
+  strong: "mint",
+  moderate: "acid",
+  tentative: "lilac",
+};
+
+function PaperCard({ paper, insight, index }: { paper: Paper; insight?: PaperInsight; index: number }) {
+  const [open, setOpen] = useState(paper.pinned);
+  const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
+
+  return (
+    <div className="py-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-start gap-3 text-left"
+        aria-expanded={open}
+      >
+        <span className="mono w-6 shrink-0 pt-1">{String(index + 1).padStart(2, "0")}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            {paper.pinned && <Tag tone="pink">Pinned</Tag>}
+            {paper.fromMonitor && <Tag tone="lilac">New</Tag>}
+            <Tag tone="outline">{paper.year ?? "n.d."}</Tag>
+            <Tag tone="neutral">{paper.citations} cites</Tag>
+            {insight && <Tag tone="outline">{insight.studyType}</Tag>}
+          </span>
+          <span className="mt-1.5 block text-sm font-medium leading-6 text-fg">{paper.title}</span>
+          <span className="mt-1 block text-xs text-muted">
+            {authors} · {paper.venue ?? "unknown venue"}
+          </span>
+        </span>
+        <span className="mono shrink-0 pt-1">{insight ? insight.engine : "analysing…"}</span>
+        <span aria-hidden className="shrink-0 pt-1 text-muted">
+          {open ? "−" : "+"}
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-4 border-l border-line pl-4">
+          {!insight ? (
+            <p className="text-xs text-muted">The reviewer is still analysing this paper.</p>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <p className="label mb-1">Objective</p>
+                <p className="text-sm leading-6 text-muted">{insight.objective}</p>
+              </div>
+              <div>
+                <p className="label mb-1">Methodology</p>
+                <p className="text-sm leading-6 text-muted">{insight.methodology}</p>
+              </div>
+              <div>
+                <p className="label mb-1">Findings</p>
+                <ul className="ml-4 list-disc space-y-1 text-sm leading-6 text-muted">
+                  {insight.findings.map((f, i) => (
+                    <li key={i}>{f}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="label mb-1">Limitations</p>
+                {insight.limitations.length ? (
+                  <ul className="ml-4 list-disc space-y-1 text-sm leading-6 text-muted">
+                    {insight.limitations.map((l, i) => (
+                      <li key={i}>{l}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted">None reported.</p>
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                <p className="label mb-1.5">Atomic claims</p>
+                <ul className="space-y-2">
+                  {insight.claims.map((claim) => (
+                    <li key={claim.id} className="flex items-start gap-2">
+                      <Tag tone={strengthTone[claim.strength]}>{claim.strength}</Tag>
+                      <span className="text-sm leading-6 text-fg">{claim.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {insight.futureWork.length > 0 && (
+                <div className="sm:col-span-2">
+                  <p className="label mb-1">Future work</p>
+                  <p className="text-sm leading-6 text-muted">{insight.futureWork.join(" ")}</p>
+                </div>
+              )}
+              <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+                <Tag tone="neutral">sample: {insight.sampleSize ?? "n/a"}</Tag>
+                <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleTimeString()}</Tag>
+                {paper.url && (
+                  <a
+                    href={paper.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-pink hover:underline"
+                  >
+                    Open source ↗
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LibraryTab({
+  bundle,
+  onApprove,
+  approving,
+}: {
+  bundle: ProjectBundle;
+  onApprove: () => void;
+  approving: boolean;
+}) {
+  const { project, papers, insights, progress } = bundle;
+
+  if (!papers.length) {
+    return (
+      <EmptyState
+        title={project.status === "failed" ? "Discovery failed" : "Discovering literature"}
+        description={
+          project.error ??
+          "The pipeline is searching OpenAlex and arXiv for papers that answer your question."
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {project.status === "awaiting-approval" && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border border-acid/40 bg-acid/5 px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-fg">The library is ready for your approval.</p>
+            <p className="mt-0.5 text-xs text-muted">
+              Review the papers and their claims. Synthesis (graph, gaps, review) starts when you
+              approve.
+            </p>
+          </div>
+          <Button onClick={onApprove} loading={approving}>
+            Approve library
+          </Button>
+        </div>
+      )}
+
+      <Panel
+        title="Library"
+        subtitle={`${papers.length} papers · ${Object.keys(insights).length} analysed`}
+        action={<Tag tone="outline">{statusLabel[project.status]}</Tag>}
+      >
+        <Progress
+          value={progress.analyzed}
+          max={progress.total || papers.length}
+          label="Analysis progress"
+          tone={progress.analyzed >= progress.total ? "mint" : "pink"}
+        />
+        <div className="mt-4 divide-y divide-line border-t border-line">
+          {papers.map((paper, i) => (
+            <PaperCard key={paper.id} paper={paper} insight={insights[paper.id]} index={i} />
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}

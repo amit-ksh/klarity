@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: E2E — inline runtime + fixtures
+        env:
+          KLARITY_RUNTIME: inline
+          KLARITY_FIXTURES: "1"
+          LLM_API_KEY: ""
+        run: |
+          npm run start > "$RUNNER_TEMP/klarity.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4317/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:e2e
+      - name: Server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/klarity.log"

@@ -8,3 +8,6 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 sst-env.d.ts
+
+# Amplify build output
+.amplify-hosting

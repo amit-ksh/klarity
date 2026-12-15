@@ -1,0 +1,41 @@
+import "server-only";
+import type { Paper } from "@/lib/schemas";
+import { searchArxiv } from "./arxiv";
+import { SourceRateLimited } from "./errors";
+import { fixturePapers } from "./fixtures";
+import { searchOpenAlex } from "./openalex";
+
+export { SourceRateLimited } from "./errors";
+
+type SearchOpts = { limit?: number; fromDate?: string };
+
+export type LiteratureResult = { papers: Paper[]; source: string };
+
+/** Discover papers: OpenAlex first (rich metadata, citations), arXiv as a keyless fallback. */
+export async function searchLiterature(
+  query: string,
+  opts: SearchOpts = {},
+): Promise<LiteratureResult> {
+  if (process.env.KLARITY_FIXTURES === "1") {
+    return { papers: fixturePapers.slice(0, opts.limit ?? 12), source: "fixture" };
+  }
+
+  const limit = opts.limit ?? 12;
+  let rateLimited: SourceRateLimited | null = null;
+  try {
+    const papers = await searchOpenAlex(query, limit, opts.fromDate);
+    if (papers.length) return { papers, source: "OpenAlex" };
+  } catch (e) {
+    if (e instanceof SourceRateLimited) rateLimited = e;
+    else console.warn("[sources] OpenAlex failed:", (e as Error).message);
+  }
+  try {
+    const papers = await searchArxiv(query, limit, opts.fromDate);
+    if (papers.length) return { papers, source: "arXiv" };
+  } catch (e) {
+    if (e instanceof SourceRateLimited) rateLimited = e;
+    else console.warn("[sources] arXiv failed:", (e as Error).message);
+  }
+  if (rateLimited) throw rateLimited;
+  return { papers: [], source: "none" };
+}

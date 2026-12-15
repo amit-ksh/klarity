@@ -33,7 +33,7 @@ Nothing is deployed until Dec 14, so no AWS resources exist yet.
 3. `nexus login`. Check that `nexus claude` starts in this folder. All feature work from Dec 14 runs through it.
 4. fireworks.ai → Settings → **API Keys** → create a key for the app's own AI calls.
    - Put it in `.env.local` as `LLM_API_KEY=`.
-   - Optionally pick `LLM_MODEL` from the Fireworks model library. The default is `accounts/fireworks/models/gpt-oss-120b`. Confirm it's available on your account.
+   - `LLM_MODEL` defaults to `accounts/fireworks/models/deepseek-v4p1-flash`, which is verified with the current key. If your account cannot use it, run `npm run models` and pick another instruction-tuned model with JSON mode.
 
 ## 3. 🧑 OpenAlex: literature search (≈2 min)
 
@@ -58,15 +58,56 @@ Nothing is deployed until Dec 14, so no AWS resources exist yet.
 
 Run these yourself so secrets never pass through chat. In Claude Code, prefix each command with `!`.
 
+The deploy targets the **`klarity` AWS profile in `us-east-1`** (`sst.config.ts`). If that profile does not exist yet, create it first:
+
 ```bash
-npx sst secret set LlmApiKey        <fireworks-key>       --stage prod
-npx sst secret set OpenAlexApiKey   <openalex-key>        --stage prod
-npx sst secret set InngestEventKey  <inngest-event-key>   --stage prod
-npx sst secret set InngestSigningKey <inngest-signing-key> --stage prod
-npm run deploy            # prints the CloudFront URL
+aws configure --profile klarity     # access key, secret, region us-east-1, output json
+aws sts get-caller-identity --profile klarity
+```
+
+Pick a model your Fireworks key can actually use. `deepseek-v4p1-flash` is verified with the current key; other catalog entries can return `404 Model not found` if they are not deployed on the account:
+
+```bash
+# list models available to the key (prints ids, never the key)
+node -e 'const fs=require("fs");const e=Object.fromEntries(fs.readFileSync(".env.local","utf8").split(/\r?\n/).filter(l=>/^[A-Z]/.test(l)).map(l=>{const i=l.indexOf("=");return [l.slice(0,i),l.slice(i+1)]}));fetch(e.LLM_BASE_URL.replace(/\/$/,"")+"/models",{headers:{Authorization:"Bearer "+e.LLM_API_KEY}}).then(r=>r.json()).then(j=>console.log((j.data||[]).map(m=>m.id).join("\n")))'
+export LLM_MODEL="accounts/fireworks/models/<available-model>"
+```
+
+Set the four secrets (the CLI prompts for each value, so nothing lands in shell history):
+
+```bash
+npx sst secret set LlmApiKey        --stage prod
+npx sst secret set OpenAlexApiKey   --stage prod
+npx sst secret set InngestEventKey  --stage prod
+npx sst secret set InngestSigningKey --stage prod
+```
+
+Or pipe them from `.env.local` in Git Bash:
+
+```bash
+set -a; . ./.env.local; set +a
+npx sst secret set LlmApiKey        "$LLM_API_KEY"        --stage prod
+npx sst secret set OpenAlexApiKey   "$OPENALEX_API_KEY"   --stage prod
+npx sst secret set InngestEventKey  "$INNGEST_EVENT_KEY"  --stage prod
+npx sst secret set InngestSigningKey "$INNGEST_SIGNING_KEY" --stage prod
+```
+
+Deploy (use `MONITOR_INTERVAL=2m` for the demo cadence):
+
+```bash
+LLM_MODEL="$LLM_MODEL" MONITOR_INTERVAL=2m npm run deploy   # prints the CloudFront URL
+```
+
+Verify the deployed app and table:
+
+```bash
+curl -s https://<url>/api/health
+# expect: storage "dynamodb", runtime "inngest", inngest "configured", llm true
+AWS_PROFILE=klarity KLARITY_TABLE=KlarityTable AWS_REGION=us-east-1 npm run test:dynamo
 ```
 
 Then in Inngest Cloud, go to Apps → **Sync new app** and enter `https://<url>/api/inngest`.
+Use the **Production** environment's Event Key and Signing Key (the ones set above), then run one project on the live URL and check the trace, experiment and score views.
 
 ## 7. Dec 14: repository
 

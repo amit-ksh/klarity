@@ -1,0 +1,132 @@
+import clsx from "clsx";
+import type { ReactNode } from "react";
+
+/**
+ * Tiny, safe markdown renderer for the review draft.
+ * Supports headings, bold/italic/code, bullet and ordered lists, blockquotes,
+ * paragraphs and line breaks — no HTML injection.
+ */
+export function Markdown({ markdown, className }: { markdown: string; className?: string }) {
+  return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown)}</div>;
+}
+
+function inline(text: string, key: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let i = 0;
+  while ((match = re.exec(text))) {
+    if (match.index > last) out.push(text.slice(last, match.index));
+    const token = match[0];
+    const k = `${key}-i${i++}`;
+    if (token.startsWith("**")) out.push(<strong key={k} className="font-semibold text-fg">{token.slice(2, -2)}</strong>);
+    else if (token.startsWith("`"))
+      out.push(
+        <code key={k} className="bg-panel-2 px-1 py-0.5 font-mono text-[0.9em] text-fg">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    else out.push(<em key={k} className="italic">{token.slice(1, -1)}</em>);
+    last = match.index + token.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function renderBlocks(markdown: string): ReactNode[] {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  let bullets: string[] = [];
+  let ordered: string[] = [];
+  let paragraph: string[] = [];
+  let key = 0;
+
+  const flushBullets = () => {
+    if (!bullets.length) return;
+    blocks.push(
+      <ul key={`ul-${key++}`} className="ml-5 list-disc space-y-1.5 text-sm leading-6 text-muted">
+        {bullets.map((item, i) => (
+          <li key={i}>{inline(item, `b${key}-${i}`)}</li>
+        ))}
+      </ul>,
+    );
+    bullets = [];
+  };
+  const flushOrdered = () => {
+    if (!ordered.length) return;
+    blocks.push(
+      <ol key={`ol-${key++}`} className="ml-5 list-decimal space-y-1 text-sm leading-6 text-muted">
+        {ordered.map((item, i) => (
+          <li key={i}>{inline(item, `o${key}-${i}`)}</li>
+        ))}
+      </ol>,
+    );
+    ordered = [];
+  };
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    blocks.push(
+      <p key={`p-${key++}`} className="text-sm leading-7 text-muted">
+        {inline(paragraph.join(" "), `p${key}`)}
+      </p>,
+    );
+    paragraph = [];
+  };
+  const flushAll = () => {
+    flushBullets();
+    flushOrdered();
+    flushParagraph();
+  };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      flushAll();
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,3})\s+(.*)$/);
+    if (heading) {
+      flushAll();
+      const level = heading[1].length;
+      const text = inline(heading[2], `h${key}`);
+      if (level === 1) blocks.push(<h1 key={`h-${key++}`} className="text-3xl font-medium tracking-tight text-fg">{text}</h1>);
+      else if (level === 2)
+        blocks.push(<h2 key={`h-${key++}`} className="mt-8 border-t border-line pt-6 text-xl font-medium tracking-tight text-fg">{text}</h2>);
+      else blocks.push(<h3 key={`h-${key++}`} className="text-base font-medium text-fg">{text}</h3>);
+      continue;
+    }
+
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    if (bullet) {
+      flushParagraph();
+      flushOrdered();
+      bullets.push(bullet[1]);
+      continue;
+    }
+
+    const num = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (num) {
+      flushParagraph();
+      flushBullets();
+      ordered.push(num[1]);
+      continue;
+    }
+
+    const quote = line.match(/^>\s?(.*)$/);
+    if (quote) {
+      flushAll();
+      blocks.push(
+        <blockquote key={`q-${key++}`} className="border-l-2 border-pink pl-4 text-sm italic leading-6 text-muted">
+          {inline(quote[1], `q${key}`)}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    paragraph.push(line);
+  }
+  flushAll();
+  return blocks;
+}

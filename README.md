@@ -4,14 +4,21 @@
 
 Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. It discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews.
 
-> Status: **scaffold** (M0). See [docs/PLAN.md](docs/PLAN.md).
+> Status: **deployed to AWS** (2026-12-15) — CloudFront + Lambda + DynamoDB, with real Fireworks inference. The only remaining setup step is syncing the app in Inngest Cloud. See [docs/PLAN.md](docs/PLAN.md).
+
+## Live
+
+- **App:** https://d1ry2bdhoave5m.cloudfront.net
+- **AWS (`us-east-1`):** CloudFront + Lambda (OpenNext), S3 assets, DynamoDB `klarity-prod-KlarityTableTable-zznnmsos`, SSM secrets
+- **Verified:** `/api/health` (`dynamodb`, `llm:true`, `runtime:inngest`), all pages 200, DynamoDB smoke 4/4
+- **Pending:** Inngest Cloud → Apps → Sync new app → `https://d1ry2bdhoave5m.cloudfront.net/api/inngest`
 
 ## Docs
 - [SETUP.md](docs/SETUP.md): accounts, keys and AWS profile checklist (start here)
 - [PLAN.md](docs/PLAN.md): scope, milestones, tasks, risks
 - [HACKATHONS.md](docs/HACKATHONS.md): Merry Shipmas · Fireworks Buildathon · Inngest 12 Days requirements and checklists
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): AWS infra, data model, the 12-primitive Inngest workflow
-- [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens, type, components, motion
+- [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens, type, components, motion — live reference at **`/design`**
 
 ## Stack
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · Inngest v4 · Fireworks AI · AWS (SST: Lambda + CloudFront + DynamoDB)
@@ -20,10 +27,31 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod 
 ```bash
 cp .env.example .env.local     # keys are optional; the app falls back to heuristics
 npm install
-npm run dev                    # http://localhost:3000
-npm run dev:inngest            # Inngest Dev Server → http://localhost:8288
+npm run dev                    # http://localhost:4317
+npm run dev:inngest            # optional: Inngest Dev Server → http://localhost:8288
 ```
-`GET /api/health` reports the active storage, LLM and Inngest modes.
+`GET /api/health` reports the active storage, LLM, runtime and fixture modes.
+
+Two runtime modes, chosen automatically:
+
+- **Inngest** when `INNGEST_DEV` or `INNGEST_EVENT_KEY` is set — the durable workflow runs on the Dev Server / Cloud.
+- **Inline** otherwise, or when an Inngest send fails — the same pipeline runs in-process. Force it with `KLARITY_RUNTIME=inline`.
+
+`KLARITY_FIXTURES=1` swaps literature discovery for a deterministic 12-paper fixture (used by the E2E tests and offline demos).
+
+Cost protection is on by default for the anonymous workspace: `MAX_PROJECTS_PER_DAY` (25) and `MAX_ACTIVE_PROJECTS` (5). Set either to `0` to disable that cap. For the demo monitor, set `MONITOR_INTERVAL=2m` instead of `1d`.
+
+## Test
+```bash
+# terminal 1 — deterministic server
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 npm run start
+
+# terminal 2 — 53 checks across discovery → analysis → approval → graph → gaps → review → memory → monitor → delete
+npm run test:e2e
+```
+Also available: `npm run test:e2e:live` (real OpenAlex, `KLARITY_FIXTURES=0`), `npm run test:e2e:inngest` (durable workflow; start `npm run dev:inngest` and use `KLARITY_RUNTIME=inngest`), `npm run test:e2e:quota` (start with `MAX_ACTIVE_PROJECTS=1 MAX_PROJECTS_PER_DAY=0`), and `npm run test:e2e:llm` (real inference; uses `LLM_API_KEY` and costs a small amount). The suite covers API validation, the full pipeline, all workspace pages, ratings, notes/memory, monitor checks and deletion. CI runs typecheck, build and the inline suite on every push.
+
+If `/api/health` reports `llm: true` but insights are marked `heuristic`, check the model id. Fireworks returns `404 Model not found, inaccessible, and/or not deployed` for a model your account cannot use; list the models available to your key at `GET $LLM_BASE_URL/models`.
 
 ## Deploy (AWS)
 ```bash
@@ -34,3 +62,8 @@ npx sst secret set InngestSigningKey <key> --stage prod
 npm run deploy
 ```
 Then sync `https://<url>/api/inngest` in Inngest Cloud.
+
+Verify the deployed table after the first deploy:
+```bash
+KLARITY_TABLE=KlarityTable AWS_REGION=us-east-1 npm run test:dynamo
+```

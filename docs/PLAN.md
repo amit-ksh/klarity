@@ -2,7 +2,7 @@
 
 > Your research. Connected. Understood. Continuously updated.
 
-Status: **M0 done (scaffold + plan, 2026-12-13).** Implementation starts **2026-12-14** inside Fireworks Nexus (Nexus access opens that day) (see [HACKATHONS.md](./HACKATHONS.md#fireworks-ultra-fast-buildathon)).
+Status: **M0 done (2026-12-13). M1–M4 implemented and verified locally (2026-12-15). Deployed to AWS (2026-12-15); Inngest Cloud sync is the remaining setup step.** Demo video and outreach remain (see [HACKATHONS.md](./HACKATHONS.md#fireworks-ultra-fast-buildathon)).
 
 Related docs: [HACKATHONS.md](./HACKATHONS.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 
@@ -49,32 +49,32 @@ Dec 17 is the Fireworks rest day: use it for user outreach and recording, not ne
 ## 3. Task breakdown
 
 ### M1 — Foundation
-- [ ] `src/lib/repo.ts`: project / paper / insight / log records on top of `store.ts` (draft: `docs/drafts/repo.ts.txt`)
-- [ ] `POST/GET /api/projects`, `GET/DELETE /api/projects/[id]` with zod validation
-- [ ] Projects page: list + create form (TanStack Query mutation, optimistic insert)
+- [x] `src/lib/repo.ts`: project / paper / insight / log records on top of `store.ts` (draft: `docs/drafts/repo.ts.txt`)
+- [x] `POST/GET /api/projects`, `GET/DELETE /api/projects/[id]` with zod validation
+- [x] Projects page: list + create form (TanStack Query mutation, optimistic navigation)
 - [ ] `npx sst secret set …` for all secrets; `npm run deploy`; record the URL in README
 - [ ] Inngest Cloud app synced to `https://<url>/api/inngest`
 
 ### M2 — Discovery & intelligence
-- [ ] `src/lib/sources/openalex.ts`, `arxiv.ts` (draft: `docs/drafts/literature.ts.txt`)
-- [ ] `src/lib/ai/client.ts` (OpenAI-compatible, Fireworks default) + `intelligence.ts` heuristics (drafts in `docs/drafts/`)
-- [ ] Inngest: `research-pipeline` (validate → discover → save → fan-out), `analyze-paper`, `evidence-ledger`
-- [ ] Workspace: Library tab with per-paper insight cards; live Pipeline trace (polling `GET /api/projects/[id]`)
+- [x] `src/lib/sources/openalex.ts`, `arxiv.ts` (draft: `docs/drafts/literature.ts.txt`)
+- [x] `src/lib/ai/client.ts` (OpenAI-compatible, Fireworks default) + `intelligence.ts` heuristics (drafts in `docs/drafts/`)
+- [x] Inngest: `research-pipeline` (validate → discover → save → fan-out), `analyze-paper`, `evidence-ledger`
+- [x] Workspace: Library tab with per-paper insight cards; live Pipeline trace (polling `GET /api/projects/[id]`)
 
 ### M3 — Synthesis
-- [ ] `POST /api/projects/[id]/approve` → `research/library.approved`
-- [ ] `synthesize-evidence` invoked function → graph + gaps
-- [ ] `group.experiment("review-style")` thematic vs debate + `step.score("citation-coverage")`
-- [ ] Evidence Graph view (SVG force layout + framer-motion), Gaps view, Review view (markdown render, copy/export)
+- [x] `POST /api/projects/[id]/approve` → `research/library.approved`
+- [x] `synthesize-evidence` invoked function → graph + gaps
+- [x] `group.experiment("review-style")` thematic vs debate + `step.score("citation-coverage")`
+- [x] Evidence Graph view (SVG links + framer-motion), Gaps view, Review view (markdown render, copy/export)
 
 ### M4 — Memory & Monitor
-- [ ] Notes API → `research/notes.updated` → debounced `memory-reindex`
-- [ ] `research-monitor`: loop of `step.sleep(MONITOR_INTERVAL)` + search with `fromDate`, `cancelOn` project deletion
-- [ ] Monitor tab with "new since last visit" badges
+- [x] Notes API → `research/notes.updated` → debounced `memory-reindex`
+- [x] `research-monitor`: loop of `step.sleep(MONITOR_INTERVAL)` + search with `fromDate`, `cancelOn` project deletion
+- [x] Monitor tab with "new since last visit" badges and an on-demand check
 
 ### M5 — Ship
-- [ ] Landing page: orb hero, the 8-step journey, pricing table from the brief
-- [ ] Review rating buttons (feeds experiment evaluation)
+- [x] Landing page: orb hero, the 8-step journey, pricing table from the brief
+- [x] Review rating buttons (feeds experiment evaluation)
 - [ ] Demo video (≤3 min): question → live trace → graph → gaps → review
 - [ ] Outreach: PhD Discord/Slack groups, r/PhD, university friends; collect feedback in-app
 
@@ -91,3 +91,63 @@ Dec 17 is the Fireworks rest day: use it for user outreach and recording, not ne
 
 ## 5. Post-hackathon backlog
 PDF upload (S3) and full-text claims · auth (Cognito) · teams & shared projects · Zotero/BibTeX import & export · citation styles (APA/IEEE) · embeddings-based related-work search · Stripe plans from the brief.
+
+## 6. Verification (2026-12-15)
+
+All local suites pass against the production build. The app defaults to port **4317**; 3000, 8000 and 3210 are used by other local projects on this machine.
+
+| Suite | Covers | Result |
+|---|---|---|
+| `npm run test:e2e` (inline + fixtures) | Validation, discovery, 12-paper analysis, approval gate, graph, gaps, review + citations, rating, notes/memory, monitor check, list/delete, all pages | **53/53** |
+| `npm run test:e2e:live` (OpenAlex) | Live discovery → analysis → synthesis → review, then cleanup | **9/9** |
+| `npm run test:e2e:inngest` (Dev Server) | Durable pipeline, batching, waitForEvent, invoke, experiment, sleep, monitor, rating→score | **22/22** |
+| `npm run test:e2e:quota` (caps on) | Active-project cap returns 429 with a clear message | **4/4** |
+| `npm run test:e2e:llm` (Fireworks) | Real inference: 12 insights, evidence graph and cited review from the LLM | **10/10** |
+
+```bash
+# inline + deterministic fixtures
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 npm run start   # terminal 1
+npm run test:e2e                                          # terminal 2
+
+# live literature
+KLARITY_RUNTIME=inline KLARITY_FIXTURES=0 npm run start
+npm run test:e2e:live
+
+# durable Inngest workflow
+KLARITY_RUNTIME=inngest KLARITY_FIXTURES=1 npm run start
+npm run dev:inngest
+npm run test:e2e:inngest
+```
+
+Two bugs found and fixed by the tests: parallel analysis workers raced on the progress record (now an atomic increment), and Windows rejected concurrent file renames (now serialised per file with retry).
+
+## 7. Product-gap pass (2026-12-15)
+
+- **Rating → experiment score:** the pipeline now writes its Inngest run id with the review; the rating API emits `research/review.rated`; `review-rated` calls `inngest.score({ runId, … })`. Inline mode stores the rating and logs that no run is available.
+- **Cost protection:** `MAX_PROJECTS_PER_DAY` (25) and `MAX_ACTIVE_PROJECTS` (5), both disableable with `0`; the projects API returns 429 with a clear message.
+- **Landing page:** now includes the 8-step journey and the pricing table. Pricing lives in `src/lib/pricing.ts` — **placeholder numbers pending the product brief**.
+- **CI:** `.github/workflows/ci.yml` runs typecheck, build and the inline E2E on every push/PR.
+- **DynamoDB:** `npm run test:dynamo` verifies put/get/query/delete and the nested `ADD` used by the progress ledger against a real table (run after deploy).
+- **Monitor demo cadence:** documented as `MONITOR_INTERVAL=2m` (default `1d`).
+
+## 8. Open decisions (2026-12-15)
+
+- **AWS profile:** resolved — the `klarity` profile authenticates as `klarity-deployer` in account `344323018165` (`us-east-1`) with CloudFormation/DynamoDB/Lambda/SSM/S3 access. The stack is deployed; Inngest Cloud sync remains.
+- **LLM model:** resolved — `accounts/fireworks/models/deepseek-v4p1-flash` is accessible with the current key. `npm run test:e2e:llm` passes 10/10 (12/12 insights, graph and review from the LLM, 100% citation coverage).
+- **Pricing:** `src/lib/pricing.ts` holds provisional tiers, accepted for the build week; revisit with the product brief after the hackathon.
+
+## 9. Deployment (2026-12-15)
+
+| Item | Value |
+|---|---|
+| URL | https://d1ry2bdhoave5m.cloudfront.net |
+| Region / account | `us-east-1` / `344323018165` |
+| Compute | CloudFront + Lambda (OpenNext): server, image optimiser, revalidation |
+| Data | DynamoDB `klarity-prod-KlarityTableTable-zznnmsos` |
+| Secrets | SSM via SST: `LlmApiKey`, `OpenAlexApiKey`, `InngestEventKey`, `InngestSigningKey` |
+
+Verified: `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table.
+
+**Pending:** sync `https://d1ry2bdhoave5m.cloudfront.net/api/inngest` in Inngest Cloud (Production environment). Until then, a created project stays `queued`. Run `BASE_URL=https://d1ry2bdhoave5m.cloudfront.net npm run test:e2e:deployed` after syncing.
+
+**Build note:** Next 16.5.1 is the latest security-patched release, but its optional wasm32 image packages cannot install on x64. `scripts/patch-next-image-wasm.mjs` (run via `postinstall`) creates safe stubs so OpenNext's bundler resolves them; `images.unoptimized` is set and the app does not use `next/image`.

@@ -65,6 +65,36 @@ Evidence semantics stay consistent everywhere: **mint = supports, ember = contra
 - Orbs drift slowly (8–12s loops) and pulse while an LLM step runs.
 - Respect `prefers-reduced-motion`.
 
+## Implementation
+
+Live reference: **`/design`** (`src/app/design/page.tsx`). Import everything from
+`@/components/ui`; it is the single entry point.
+
+| Component | File | Notes |
+|---|---|---|
+| `Button` / `buttonStyles` | `Button.tsx` | `primary · secondary · ghost · danger`, `sm · md`, `loading`. Use `buttonStyles()` for `<Link>`. |
+| `Tag` / `stanceTone` | `Tag.tsx` | Tones `acid · mint · lilac · pink · ember · neutral · outline`. Evidence semantics exported as `stanceTone` / `stanceLabel`. |
+| `Panel` | `Panel.tsx` | `title`, `subtitle`, `action`, `bodyClassName`. Hard edges, no shadow. |
+| `MetaRow` | `MetaRow.tsx` | `items: { label, value }[]`, vertical hairlines. |
+| `StatusChip` | `StatusChip.tsx` | Workflow row with an overlapping corner tag. |
+| `Orb` | `Orb.tsx` | `size sm · md · lg · hero`, tones `brand · mint · ember · violet · acid`; `animate` drift or `pulse`. Pure CSS animation (`motion-safe:`). |
+| `ConsensusRing` | `ConsensusRing.tsx` | Normalises raw counts or shares; outer ring = supports, inner = contradicts; animates with framer-motion. |
+| `HeatField` | `HeatField.tsx` | Blurred gradient tile, `intensity` 0–1. |
+| Motion primitives | `motion.tsx` | `Reveal`, `Stagger`, `StaggerItem`, `TraceRow`, `EdgePath`. All no-op under `prefers-reduced-motion`. |
+
+**Animation split:** ambient loops (orb drift, breathing, scanline) are Tailwind CSS
+animations declared in `@theme`; orchestrated motion (trace stagger, edge draw, ring fill)
+uses framer-motion. GSAP is deliberately not a dependency — one motion library is enough,
+and the architecture already standardises on framer-motion.
+
+```tsx
+import { Button, MetaRow, Panel, Tag, stanceTone } from "@/components/ui";
+
+<Panel title="Chironex Fleckeri" subtitle="Sting system" action={<Tag tone="mint">Done</Tag>}>
+  <MetaRow items={[{ label: "Papers", value: 12 }, { label: "Years", value: "2019–2026" }]} />
+</Panel>
+```
+
 ## Don'ts
 
 - No rounded "SaaS card" look and no drop shadows; separation comes from flat contrast.

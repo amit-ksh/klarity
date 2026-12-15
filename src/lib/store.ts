@@ -8,6 +8,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
 /**
@@ -22,6 +23,8 @@ interface Backend {
   put<T>(pk: string, sk: string, value: T): Promise<void>;
   del(pk: string, sk: string): Promise<void>;
   query<T>(pk: string, skPrefix?: string): Promise<{ sk: string; value: T }[]>;
+  /** Atomic numeric increments on fields inside `value` (used by the progress ledger). */
+  incr(pk: string, sk: string, fields: Record<string, number>): Promise<Record<string, number>>;
 }
 
 class DynamoBackend implements Backend {
@@ -57,6 +60,28 @@ class DynamoBackend implements Backend {
     } while (ExclusiveStartKey);
     return items;
   }
+
+  async incr(pk: string, sk: string, fields: Record<string, number>) {
+    const names: Record<string, string> = { "#v": "value" };
+    const values: Record<string, number> = {};
+    const sets: string[] = [];
+    Object.entries(fields).forEach(([field, n], i) => {
+      names[`#f${i}`] = field;
+      values[`:v${i}`] = n;
+      sets.push(`#v.#f${i} :v${i}`);
+    });
+    const out = await this.doc.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: { pk, sk },
+        UpdateExpression: `ADD ${sets.join(", ")}`,
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+        ReturnValues: "ALL_NEW",
+      }),
+    );
+    return (out.Attributes?.value ?? {}) as Record<string, number>;
+  }
 }
 
 class FileBackend implements Backend {
@@ -64,6 +89,46 @@ class FileBackend implements Backend {
   private enc = (s: string) => Buffer.from(s).toString("base64url");
   private dec = (s: string) => Buffer.from(s, "base64url").toString();
   private file = (pk: string, sk: string) => path.join(this.root, this.enc(pk), `${this.enc(sk)}.json`);
+  /** Serialise writes per file so parallel analysis workers never collide on Windows. */
+  private queues = new Map<string, Promise<unknown>>();
+
+  private enqueue<T>(file: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.queues.get(file) ?? Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tracked = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.queues.set(file, tracked);
+    void tracked.then(() => {
+      if (this.queues.get(file) === tracked) this.queues.delete(file);
+    });
+    return next;
+  }
+
+  private async renameWithRetry(from: string, to: string) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fs.rename(from, to);
+        return;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (attempt >= 8 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) throw e;
+        await new Promise((r) => setTimeout(r, 10 * (attempt + 1)));
+      }
+    }
+  }
+
+  private async writeJson(file: string, value: unknown) {
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(value));
+    try {
+      await this.renameWithRetry(tmp, file);
+    } catch (e) {
+      await fs.rm(tmp, { force: true });
+      throw e;
+    }
+  }
 
   async get<T>(pk: string, sk: string) {
     try {
@@ -75,12 +140,29 @@ class FileBackend implements Backend {
   async put<T>(pk: string, sk: string, value: T) {
     const f = this.file(pk, sk);
     await fs.mkdir(path.dirname(f), { recursive: true });
-    const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(value));
-    await fs.rename(tmp, f);
+    await this.enqueue(f, () => this.writeJson(f, value));
   }
   async del(pk: string, sk: string) {
-    await fs.rm(this.file(pk, sk), { force: true });
+    const f = this.file(pk, sk);
+    await this.enqueue(f, () => fs.rm(f, { force: true }));
+  }
+  async incr(pk: string, sk: string, fields: Record<string, number>) {
+    const f = this.file(pk, sk);
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    return this.enqueue(f, async () => {
+      let cur: Record<string, number> = {};
+      try {
+        cur = JSON.parse(await fs.readFile(f, "utf8")) as Record<string, number>;
+      } catch {
+        /* first write */
+      }
+      const next = { ...cur };
+      for (const [field, n] of Object.entries(fields)) {
+        next[field] = (typeof next[field] === "number" ? next[field] : 0) + n;
+      }
+      await this.writeJson(f, next);
+      return next;
+    });
   }
   async query<T>(pk: string, skPrefix = "") {
     const dir = path.join(this.root, this.enc(pk));

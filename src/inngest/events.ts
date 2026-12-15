@@ -7,5 +7,7 @@ export const EV = {
   libraryApproved: "research/library.approved",
   evidenceSynthesize: "research/evidence.synthesize",
   monitorStart: "research/monitor.start",
+  monitorCheck: "research/monitor.check",
   notesUpdated: "research/notes.updated",
+  reviewRated: "research/review.rated",
 } as const;
