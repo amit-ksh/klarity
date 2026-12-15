@@ -1,16 +1,33 @@
 # Amplify deployment
 
-Status: **Next.js 16.5.1 SSR works on Amplify Hosting** when the branch is created
-with the framework set to `Next.js - SSR`. The working branch is `ssr-test`:
+## Result: not functional on Next 16
+
+The Next.js 16.5.1 build **succeeds** and Amplify serves the pages when the
+branch is created with the `Next.js - SSR` framework:
 
 - https://ssr-test.d1hv58u567ey7h.amplifyapp.com
 
-The default domain (`https://d1hv58u567ey7h.amplifyapp.com`) still points at the
-`main` branch, which was created before the framework was set and therefore
-deployed as static files. Recreate `main` with the SSR framework once the
-`ssr-test` branch is fully configured.
+However, the SSR compute runtime **does not receive Amplify environment
+variables**. `/api/health` stays at `storage: local-files`, `runtime: inline`,
+`llm: false` even after:
 
-## Remaining manual steps
+- setting env vars on the app and branch (`update-app` / `update-branch`),
+- assigning a custom SSR Compute role with DynamoDB and SSM read,
+- writing the values directly to `/amplify/<appId>/<branch>/` in SSM,
+- rebuilding several times.
+
+This matches Amplify's documented support boundary: Amplify Hosting supports
+Next.js 12–15. Next 16 is outside it.
+
+**Recommendation:** keep the working CloudFront/Lambda deployment, or downgrade
+to Next 15 before using Amplify. The app is named **Klarity** in Amplify, but the
+hostname stays `d1hv58u567ey7h.amplifyapp.com`; a readable domain needs a custom
+domain (this account has no Route 53 hosted zone).
+
+The sections below document the attempted setup and can be reused after a
+Next 15 downgrade.
+
+## Working branch
 
 ### 1. SSR Compute role (DynamoDB access)
 
