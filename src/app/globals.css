@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Klarity design tokens — see docs/DESIGN_SYSTEM.md
+ * Dark lab-console surfaces, hard-edged panels, hot-pink action colour,
+ * flat "specimen label" tags, and soft blurred orbs (from the reRelay mark) for brand moments.
+ */
+@theme {
+  --color-ink: #0a0a0c;          /* app background */
+  --color-panel: #17161c;        /* cards / side panels */
+  --color-panel-2: #201f27;      /* raised / hover */
+  --color-line: #2c2b34;         /* hairlines */
+  --color-paper: #f2f2f2;        /* light surfaces (landing, rail) */
+  --color-fg: #f5f5f7;
+  --color-muted: #8b8a96;
+
+  --color-pink: #ff3ea5;         /* primary action */
+  --color-acid: #e4f24a;         /* warnings / "contested" */
+  --color-mint: #9ee6c4;         /* done / "supports" */
+  --color-lilac: #e2b6f2;        /* pending */
+  --color-ember: #ff5a36;        /* contradicts */
+  --color-blood: #b3001b;        /* orb core */
+  --color-violet: #8b5cf6;       /* orb rim */
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-xs: 2px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink text-fg font-sans antialiased;
+  }
+  ::selection {
+    @apply bg-pink text-ink;
+  }
+}
+
+@layer components {
+  /* flat specimen label, e.g. "Venomous", "Done 2m ago" */
+  .tag {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-ink;
+  }
+  .panel {
+    @apply bg-panel border border-line;
+  }
+  /* soft glowing orb used in the logo + hero */
+  .orb {
+    @apply rounded-full blur-[6px];
+    background: radial-gradient(circle at 40% 40%, var(--color-blood) 0%, #e0262f 45%, var(--color-ember) 75%, transparent 100%);
+  }
+}

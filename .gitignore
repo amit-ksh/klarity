@@ -1,0 +1,10 @@
+node_modules
+.next
+.data
+.sst
+.open-next
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+sst-env.d.ts
