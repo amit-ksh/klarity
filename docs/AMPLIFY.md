@@ -1,6 +1,20 @@
 # Amplify deployment
 
-## Result: not functional on Next 16
+## Gen3 — working (primary)
+
+**https://klarity.amplify.app**
+
+- Amplify Gen3 app **`klarity`**, frontend-only, Next.js 16.5.1 via `npx @aws-amplifygen3/adapter-nextjs`.
+- Config: `amplify.jsonc` (`install: npm ci`, `build: npx @aws-amplifygen3/adapter-nextjs`, `output_directory: .amplify`).
+- Env vars/secrets: `aws amplifygen3 var upload` / `var set --secret` (production environment). The runtime receives them — unlike classic Amplify.
+- Role permissions mode: `full`, so the app can reach the existing DynamoDB table.
+- Verified: `/api/health` → `storage: dynamodb`, `llm: true`, `runtime: inngest`; `/`, `/projects`, `/design` → 200.
+- Deploy: `aws amplifygen3 deploy --env production --yes --profile klarity --region us-east-1`.
+
+**Pending:** Inngest Cloud sync to `https://klarity.amplify.app/api/inngest`, then
+`BASE_URL=https://klarity.amplify.app npm run test:e2e:deployed`.
+
+## Classic Amplify Hosting — not functional on Next 16
 
 The Next.js 16.5.1 build **succeeds** and Amplify serves the pages when the
 branch is created with the `Next.js - SSR` framework:

@@ -140,14 +140,15 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 
 | Item | Value |
 |---|---|
-| URL | https://d1ry2bdhoave5m.cloudfront.net |
+| Primary URL | https://klarity.amplify.app (Amplify Gen3) |
+| Fallback URL | https://d1ry2bdhoave5m.cloudfront.net (SST) |
 | Region / account | `us-east-1` / `344323018165` |
-| Compute | CloudFront + Lambda (OpenNext): server, image optimiser, revalidation |
+| Compute | Amplify Gen3 (Next.js adapter) + CloudFront/Lambda (OpenNext) fallback |
 | Data | DynamoDB `klarity-prod-KlarityTableTable-zznnmsos` |
-| Secrets | SSM via SST: `LlmApiKey`, `OpenAlexApiKey`, `InngestEventKey`, `InngestSigningKey` |
+| Secrets | SSM via SST + Amplify Gen3 environment variables (secrets) |
 
 Verified: `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table.
 
-**Pending:** sync `https://d1ry2bdhoave5m.cloudfront.net/api/inngest` in Inngest Cloud (Production environment). Until then, a created project stays `queued`. Run `BASE_URL=https://d1ry2bdhoave5m.cloudfront.net npm run test:e2e:deployed` after syncing.
+**Pending:** sync `https://klarity.amplify.app/api/inngest` in Inngest Cloud (Production environment). Until then, a created project stays `queued`. Run `BASE_URL=https://klarity.amplify.app npm run test:e2e:deployed` after syncing. The CloudFront fallback needs its own sync if it is used.
 
 **Build note:** Next 16.5.1 is the latest security-patched release, but its optional wasm32 image packages cannot install on x64. `scripts/patch-next-image-wasm.mjs` (run via `postinstall`) creates safe stubs so OpenNext's bundler resolves them; `images.unoptimized` is set and the app does not use `next/image`.
