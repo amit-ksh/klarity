@@ -4,16 +4,16 @@
 
 Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. It discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews.
 
-> Status: **deployed to AWS** (2026-12-15) — CloudFront + Lambda + DynamoDB, with real Fireworks inference. The only remaining setup step is syncing the app in Inngest Cloud. See [docs/PLAN.md](docs/PLAN.md).
+> Status: **deployed on Amplify Gen3** (2026-12-15) — account 652086271768, `ap-southeast-2`, DynamoDB + real Fireworks inference. Inngest Cloud sync and the clean domain are the remaining setup steps. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Live
 
-- **Primary (Amplify Gen3):** https://klarity.amplify.app
-- **Fallback (SST CloudFront/Lambda):** https://d1ry2bdhoave5m.cloudfront.net
-- **AWS (`us-east-1`):** Amplify Gen3 (Next.js adapter), CloudFront + Lambda (OpenNext), S3 assets, DynamoDB `klarity-prod-KlarityTableTable-zznnmsos`, SSM secrets
-- **Verified:** Gen3 `/api/health` reports `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; DynamoDB smoke 4/4; full deployed E2E **16/16** through Inngest Cloud
-- **Inngest Cloud:** synced to `https://klarity.amplify.app/api/inngest`
-- **Deploys:** manual via `aws amplifygen3 deploy --env production`; connect GitHub in Gen3 for push-to-deploy
+- **App:** https://klarity-oam9t2.amplify.app (Amplify Gen3, account **652086271768**, `ap-southeast-2`)
+- **Data:** DynamoDB `KlarityTable` in the same account/region
+- **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`; all pages 200; security headers and PostHog live
+- **Inngest Cloud:** sync to `https://klarity-oam9t2.amplify.app/api/inngest` (pending)
+- **Domain:** `klarity.amplify.app` is still reserved by Amplify after deleting the old app; the recreated app has the `-oam9t2` suffix. The old CloudFront/SST fallback has been removed.
+- **Deploys:** manual via `aws amplifygen3 deploy --env production --region ap-southeast-2 --profile actionbox`
 
 ## Docs
 - [SETUP.md](docs/SETUP.md): accounts, keys and AWS profile checklist (start here)

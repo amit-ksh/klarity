@@ -141,15 +141,15 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 
 | Item | Value |
 |---|---|
-| Primary URL | https://klarity.amplify.app (Amplify Gen3) |
-| Fallback URL | https://d1ry2bdhoave5m.cloudfront.net (SST) |
-| Region / account | `us-east-1` / `344323018165` |
-| Compute | Amplify Gen3 (Next.js adapter) + CloudFront/Lambda (OpenNext) fallback |
-| Data | DynamoDB `klarity-prod-KlarityTableTable-zznnmsos` |
-| Secrets | SSM via SST + Amplify Gen3 environment variables (secrets) |
+| Primary URL | https://klarity-oam9t2.amplify.app (Amplify Gen3) |
+| Fallback URL | removed — old SST stack in account 344323018165 |
+| Region / account | `ap-southeast-2` / `652086271768` |
+| Compute | Amplify Gen3 (Next.js adapter) |
+| Data | DynamoDB `KlarityTable` (`ap-southeast-2`) |
+| Secrets | Amplify Gen3 environment variables (secrets) |
 
 Verified: `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table.
 
-**Verified:** `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table; Inngest Cloud is synced to the Gen3 URL and the deployed E2E passes 16/16. The CloudFront fallback needs its own Inngest sync if it is used.
+**Verified:** `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; security headers and PostHog are live. **Pending:** sync Inngest Cloud to `https://klarity-oam9t2.amplify.app/api/inngest`, then run `BASE_URL=https://klarity-oam9t2.amplify.app npm run test:e2e:deployed`.
 
 **Build note:** Next 16.5.1 is the latest security-patched release, but its optional wasm32 image packages cannot install on x64. `scripts/patch-next-image-wasm.mjs` (run via `postinstall`) creates safe stubs so OpenNext's bundler resolves them; `images.unoptimized` is set and the app does not use `next/image`.
