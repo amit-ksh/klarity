@@ -31,6 +31,8 @@ export default $config({
 
     const web = new sst.aws.Nextjs("Klarity", {
       link: [table],
+      // LLM steps can take longer than the default 20s; CloudFront caps origin reads at 60s.
+      server: { timeout: "60 seconds" },
       environment: {
         KLARITY_TABLE: table.name,
         // Production always runs durably on Inngest and always uses live literature.

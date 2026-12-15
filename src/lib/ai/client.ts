@@ -7,6 +7,7 @@ import type { z } from "zod";
  */
 export const llmEnabled = () => Boolean(process.env.LLM_API_KEY);
 export const llmModel = () => process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash";
+const llmTimeoutMs = () => Number(process.env.LLM_TIMEOUT_MS ?? 45_000);
 
 /** Rate limits / outages: worth retrying (Inngest retries the step). */
 export class LlmTransientError extends Error {
@@ -43,6 +44,7 @@ export async function llmJson<S extends z.ZodType>(opts: {
     const res = await fetch(`${base.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_API_KEY}` },
+      signal: AbortSignal.timeout(llmTimeoutMs()),
       body: JSON.stringify({
         model: llmModel(),
         temperature: opts.temperature ?? 0.2,
@@ -74,6 +76,7 @@ export async function llmText(opts: { system: string; user: string; maxTokens?: 
   const res = await fetch(`${base.replace(/\/$/, "")}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_API_KEY}` },
+    signal: AbortSignal.timeout(llmTimeoutMs()),
     body: JSON.stringify({
       model: llmModel(),
       temperature: opts.temperature ?? 0.4,

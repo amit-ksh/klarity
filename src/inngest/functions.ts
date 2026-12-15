@@ -18,6 +18,13 @@ export const researchPipeline = inngest.createFunction(
     triggers: { event: EV.projectCreated },
     throttle: { limit: 5, period: "1m" }, // respect OpenAlex / arXiv rate limits
     cancelOn: [{ event: EV.projectDeleted, if: "async.data.projectId == event.data.projectId" }],
+    onFailure: async ({ event, error }) => {
+      const projectId = event.data.event.data.projectId as string;
+      await repo.log(projectId, "research-pipeline", `Pipeline failed: ${error.message}`, {
+        level: "error",
+      });
+      await repo.updateProject(projectId, { status: "failed", error: error.message });
+    },
   },
   async ({ event, step, runId }) => {
     const projectId = event.data.projectId as string;
@@ -138,7 +145,22 @@ export const researchPipeline = inngest.createFunction(
 /* 2 · synthesis: graph → gaps → review, each its own durable step ──── */
 
 export const synthesizeEvidence = inngest.createFunction(
-  { id: "synthesize-evidence", triggers: { event: EV.evidenceSynthesize } },
+  {
+    id: "synthesize-evidence",
+    triggers: { event: EV.evidenceSynthesize },
+    onFailure: async ({ event, error }) => {
+      const original = event.data.event as { data?: { projectId?: string } };
+      const projectId = original.data?.projectId;
+      if (!projectId) return;
+      await repo.log(projectId, "synthesize-evidence", `Synthesis failed: ${error.message}`, {
+        level: "error",
+      });
+      await repo.updateProject(projectId, {
+        status: "failed",
+        error: `Synthesis failed: ${error.message}`,
+      });
+    },
+  },
   async ({ event, step }) => {
     const { projectId, variant, runId } = event.data as {
       projectId: string;
