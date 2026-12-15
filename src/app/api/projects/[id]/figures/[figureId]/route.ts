@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ChartSpecSchema, UpdateFigureInput } from "@/lib/schemas";
+import { ChartSpecSchema, TableSpecSchema, UpdateFigureInput } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getOwnedProject } from "@/lib/access";
 import { guard } from "@/lib/security";
@@ -45,6 +45,15 @@ export async function PATCH(
           { error: "Chart spec needs type (bar|line|scatter), x and y columns" },
           { status: 400 },
         );
+      }
+    }
+    if (figure.kind === "table") {
+      try {
+        const table = TableSpecSchema.safeParse(JSON.parse(source));
+        if (!table.success) throw new Error();
+        source = JSON.stringify(table.data);
+      } catch {
+        return NextResponse.json({ error: "Table spec needs columns and rows" }, { status: 400 });
       }
     }
     if (!source) return NextResponse.json({ error: "Figure source is empty" }, { status: 400 });

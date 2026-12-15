@@ -1,4 +1,6 @@
 import clsx from "clsx";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
 
 /**
@@ -18,9 +20,17 @@ export function Markdown({
   return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown, onCitation)}</div>;
 }
 
+function renderMath(tex: string, displayMode: boolean) {
+  try {
+    return katex.renderToString(tex, { throwOnError: false, displayMode, strict: false });
+  } catch {
+    return null;
+  }
+}
+
 function inline(text: string, key: string, onCitation?: (n: number) => void): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d+\])/g;
+  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d+\]|\$[^$\n]+\$)/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let i = 0;
@@ -28,7 +38,16 @@ function inline(text: string, key: string, onCitation?: (n: number) => void): Re
     if (match.index > last) out.push(text.slice(last, match.index));
     const token = match[0];
     const k = `${key}-i${i++}`;
-    if (/^\[\d+\]$/.test(token)) {
+    if (token.startsWith("$") && token.endsWith("$") && token.length > 2) {
+      const html = renderMath(token.slice(1, -1), false);
+      out.push(
+        html ? (
+          <span key={k} dangerouslySetInnerHTML={{ __html: html }} />
+        ) : (
+          token
+        ),
+      );
+    } else if (/^\[\d+\]$/.test(token)) {
       const n = Number(token.slice(1, -1));
       out.push(
         onCitation ? (
@@ -119,6 +138,23 @@ function renderBlocks(markdown: string, onCitation?: (n: number) => void): React
     if (!line.trim()) {
       flushAll();
       continue;
+    }
+
+    // Display math: $$ ... $$ (single line or multi-line block).
+    const displayMath = line.match(/^\$\$\s*(.+?)\s*\$\$$/);
+    if (displayMath) {
+      flushAll();
+      const html = renderMath(displayMath[1], true);
+      if (html) {
+        blocks.push(
+          <div
+            key={`math-${key++}`}
+            className="overflow-x-auto py-1"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />,
+        );
+        continue;
+      }
     }
 
     const heading = line.match(/^(#{1,3})\s+(.*)$/);

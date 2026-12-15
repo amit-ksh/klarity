@@ -1,9 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import type { ChartSpec, Figure, FigureKind, ProjectBundle } from "@/lib/schemas";
+import type { ChartSpec, Figure, FigureKind, ProjectBundle, TableSpec } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
 import { FigureView, ChartSvg } from "./FigureView";
+
+const slugify = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50) || "figure";
+
+function triggerDownload(url: string, filename: string, revoke: boolean) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (revoke) window.setTimeout(() => URL.revokeObjectURL(url), 5_000);
+}
 
 const input =
   "h-10 w-full border border-line bg-panel-2 px-3 text-sm text-fg placeholder:text-muted focus:border-pink focus:outline-none";
@@ -49,6 +66,18 @@ const MERMAID_TEMPLATES: { label: string; source: string }[] = [
   PROJECT ||--o{ NOTE : records
   PROJECT ||--|| REVIEW : synthesises`,
   },
+  {
+    label: "Mind map",
+    source: `mindmap
+  root((Research question))
+    Theme A
+      Paper 1
+      Paper 2
+    Theme B
+      Paper 3
+    Open gaps
+      Future work`,
+  },
 ];
 
 const MOLECULE_SAMPLES: { label: string; smiles: string }[] = [
@@ -56,14 +85,16 @@ const MOLECULE_SAMPLES: { label: string; smiles: string }[] = [
   { label: "Caffeine", smiles: "Cn1cnc2c1c(=O)n(C)c(=O)n2C" },
   { label: "Glucose", smiles: "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O" },
   { label: "Ethanol", smiles: "CCO" },
+  { label: "Reaction", smiles: "CC(=O)Oc1ccccc1C(=O)O.O>>CC(=O)O.Oc1ccccc1" },
 ];
 
-type EditorKind = "mermaid" | "molecule" | "chart" | "image";
+type EditorKind = "mermaid" | "molecule" | "chart" | "table" | "image";
 
 function kindLabel(kind: FigureKind) {
   if (kind === "mermaid") return "Diagram";
   if (kind === "molecule") return "Molecule";
   if (kind === "chart") return "Chart";
+  if (kind === "table") return "Table";
   return "Image";
 }
 
@@ -94,6 +125,11 @@ export function FiguresTab({
   const [chartType, setChartType] = useState<ChartSpec["type"]>("bar");
   const [chartX, setChartX] = useState("");
   const [chartY, setChartY] = useState("");
+  const [tableColumns, setTableColumns] = useState<string[]>([]);
+  const [tableRows, setTableRows] = useState(8);
+  const [pubchemQuery, setPubchemQuery] = useState("");
+  const [pubchemBusy, setPubchemBusy] = useState(false);
+  const [pubchemError, setPubchemError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +143,8 @@ export function FiguresTab({
     setSource(MERMAID_TEMPLATES[0].source);
     setFile(null);
     setError(null);
+    setPubchemError(null);
+    setTableColumns(dataset?.columns.map((c) => c.name).slice(0, 4) ?? []);
     const spec = defaultChartSpec(bundle);
     setChartType(spec?.type ?? "bar");
     setChartX(spec?.x ?? "");
@@ -124,6 +162,10 @@ export function FiguresTab({
       setChartType(spec?.type ?? "bar");
       setChartX(spec?.x ?? "");
       setChartY(spec?.y ?? "");
+    }
+    if (nextKind === "table") {
+      setTableColumns(dataset?.columns.map((c) => c.name).slice(0, 4) ?? []);
+      setTableRows(8);
     }
   }
 
@@ -143,6 +185,14 @@ export function FiguresTab({
       } catch {
         /* ignore malformed legacy spec */
       }
+    } else if (figure.kind === "table") {
+      try {
+        const spec = JSON.parse(figure.source) as TableSpec;
+        setTableColumns(spec.columns);
+        setTableRows(Math.max(1, spec.rows.length));
+      } catch {
+        /* ignore */
+      }
     } else {
       setSource(figure.source);
     }
@@ -150,6 +200,109 @@ export function FiguresTab({
 
   const chartSpec: ChartSpec | null =
     kind === "chart" && chartX && chartY ? { type: chartType, x: chartX, y: chartY } : null;
+
+  const tableSpec: TableSpec | null = (() => {
+    if (kind !== "table" || !dataset || !tableColumns.length) return null;
+    const rows = (dataset.sample ?? dataset.preview)
+      .slice(0, tableRows)
+      .map((row) => tableColumns.map((c) => row[c] ?? null));
+    return { columns: tableColumns, rows };
+  })();
+
+  async function lookupPubchem() {
+    if (!pubchemQuery.trim()) return;
+    setPubchemBusy(true);
+    setPubchemError(null);
+    try {
+      const res = await fetch(`/api/pubchem?query=${encodeURIComponent(pubchemQuery.trim())}`);
+      const data = (await res.json().catch(() => ({}))) as {
+        title?: string;
+        smiles?: string;
+        formula?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Lookup failed");
+      if (data.smiles) setSource(data.smiles);
+      if (!title.trim() && data.title) setTitle(data.title);
+    } catch (e) {
+      setPubchemError((e as Error).message);
+    } finally {
+      setPubchemBusy(false);
+    }
+  }
+
+  async function generateEvidenceMap() {
+    const graph = bundle.graph;
+    if (!graph) return;
+    const lines = ["flowchart LR"];
+    const esc = (s: string) => s.replace(/["\[\]{}()]/g, " ").slice(0, 48);
+    graph.themes.forEach((theme, i) => {
+      lines.push(`  T${i}["${esc(theme.label)}"]`);
+      theme.links.slice(0, 8).forEach((link) => {
+        const paper = bundle.papers.find((p) => p.id === link.paperId);
+        if (!paper) return;
+        const pid = paper.id.replace(/[^a-zA-Z0-9]/g, "");
+        lines.push(`  P${pid}["${esc(paper.title)} (${paper.year ?? "n.d."})"] --> T${i}`);
+      });
+    });
+    const res = await fetch(`/api/projects/${project.id}/figures`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "mermaid",
+        title: "Evidence map",
+        caption: `${graph.themes.length} themes linked to their supporting papers.`,
+        source: lines.join("\n"),
+      }),
+    });
+    if (res.ok) onChanged();
+  }
+
+  function downloadSvg(figureId: string, title: string) {
+    const holder = document.querySelector(`[data-figure-card="${figureId}"]`);
+    const svg = holder?.querySelector("svg");
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGElement;
+    if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
+      type: "image/svg+xml",
+    });
+    triggerDownload(URL.createObjectURL(blob), `${slugify(title)}.svg`, true);
+  }
+
+  async function downloadPng(figureId: string, title: string) {
+    const holder = document.querySelector(`[data-figure-card="${figureId}"]`);
+    const svg = holder?.querySelector("svg");
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGElement;
+    if (!clone.getAttribute("xmlns")) clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const box = svg.getBoundingClientRect();
+    const width = Math.max(320, Math.round(box.width || 640));
+    const height = Math.max(200, Math.round(box.height || 400));
+    clone.setAttribute("width", String(width));
+    clone.setAttribute("height", String(height));
+    const svgText = new XMLSerializer().serializeToString(clone);
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+    const img = new Image();
+    await new Promise<void>((resolve) => {
+      img.onload = () => resolve();
+      img.onerror = () => resolve();
+      img.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(2, 2);
+      ctx.fillStyle = "#17161c";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+    }
+    canvas.toBlob((blob) => {
+      if (blob) triggerDownload(URL.createObjectURL(blob), `${slugify(title)}.png`, true);
+    }, "image/png");
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -174,9 +327,17 @@ export function FiguresTab({
         if (!res.ok) throw new Error(data.error ?? "Upload failed");
       } else {
         if (kind === "chart" && !chartSpec) throw new Error("Pick an x and a y column.");
-        if (kind !== "image" && !source.trim()) throw new Error("The figure source is empty.");
+        if (kind === "table" && !tableSpec) throw new Error("Pick columns and upload a CSV dataset first.");
+        if (kind !== "image" && kind !== "chart" && kind !== "table" && !source.trim())
+          throw new Error("The figure source is empty.");
         const nextSource =
-          kind === "chart" ? JSON.stringify(chartSpec) : kind === "image" ? undefined : source.trim();
+          kind === "chart"
+            ? JSON.stringify(chartSpec)
+            : kind === "table"
+              ? JSON.stringify(tableSpec)
+              : kind === "image"
+                ? undefined
+                : source.trim();
         if (editingId) {
           const res = await fetch(`/api/projects/${project.id}/figures/${editingId}`, {
             method: "PATCH",
@@ -238,9 +399,16 @@ export function FiguresTab({
         subtitle="Diagrams, molecular structures, data charts and uploaded images — numbered in your manuscript"
         action={
           !editorOpen ? (
-            <Button size="sm" onClick={() => openCreate("mermaid")}>
-              New figure
-            </Button>
+            <div className="flex items-center gap-2">
+              {bundle.graph && (
+                <Button size="sm" variant="secondary" onClick={generateEvidenceMap}>
+                  Evidence map
+                </Button>
+              )}
+              <Button size="sm" onClick={() => openCreate("mermaid")}>
+                New figure
+              </Button>
+            </div>
           ) : undefined
         }
       >
@@ -248,8 +416,9 @@ export function FiguresTab({
           {(
             [
               ["mermaid", "Diagram (Mermaid)"],
-              ["molecule", "Molecule (SMILES)"],
+              ["molecule", "Molecule / reaction"],
               ["chart", "Chart from CSV"],
+              ["table", "Table from CSV"],
               ["image", "Upload image"],
             ] as [EditorKind, string][]
           ).map(([value, label]) => (
@@ -264,10 +433,12 @@ export function FiguresTab({
           ))}
         </div>
         <p className="mt-3 text-xs leading-5 text-muted">
-          Diagrams render from Mermaid text (flowcharts, architecture, sequence, ER). Molecules render
-          from a SMILES string. Charts use the CSV dataset uploaded in the Data tab. Uploaded images
-          (PNG, JPEG, WebP, SVG up to 4 MB) are ideal for structures exported from ChemDraw, PubChem or
-          drawing tools.
+          Diagrams render from Mermaid text (flowcharts, architecture, sequence, ER, mind maps).
+          Molecules render from SMILES — or look up a compound by name or CAS number via PubChem — and
+          reaction SMILES (reactants&gt;&gt;products) render as schemes. Charts and tables use the CSV
+          dataset in the Data tab. Uploaded images (PNG, JPEG, WebP, SVG up to 4 MB) cover structures
+          exported from ChemDraw or PubChem and hand-drawn architectures. Figures can be downloaded as
+          SVG or PNG.
         </p>
       </Panel>
 
@@ -293,6 +464,7 @@ export function FiguresTab({
                     ["mermaid", "Diagram"],
                     ["molecule", "Molecule"],
                     ["chart", "Chart"],
+                    ["table", "Table"],
                     ["image", "Image"],
                   ] as [EditorKind, string][]
                 ).map(([value, label]) => (
@@ -383,6 +555,32 @@ export function FiguresTab({
 
             {kind === "molecule" && (
               <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="label">PubChem lookup</span>
+                  <input
+                    aria-label="Compound name or CAS number"
+                    className="h-8 min-w-[180px] border border-line bg-panel-2 px-2 text-xs text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+                    placeholder="Name or CAS, e.g. ibuprofen"
+                    value={pubchemQuery}
+                    onChange={(e) => setPubchemQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void lookupPubchem();
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={pubchemBusy}
+                    onClick={lookupPubchem}
+                  >
+                    Look up structure
+                  </Button>
+                </div>
+                {pubchemError && <p className="text-xs text-ember">{pubchemError}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="label">Examples</span>
                   {MOLECULE_SAMPLES.map((m) => (
@@ -480,6 +678,79 @@ export function FiguresTab({
               </div>
             )}
 
+            {kind === "table" && (
+              <div className="space-y-3">
+                {!dataset ? (
+                  <p className="border border-line bg-panel-2 px-3 py-2 text-xs text-muted">
+                    No dataset yet — upload a CSV in the Data tab first, then build a table from it.
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <span className="label mb-1.5 block">Columns</span>
+                      <div className="flex flex-wrap gap-2">
+                        {allColumns.map((c) => {
+                          const checked = tableColumns.includes(c);
+                          return (
+                            <label
+                              key={c}
+                              className="flex items-center gap-1.5 border border-line bg-panel-2 px-2 py-1 text-xs text-fg"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  setTableColumns((cols) =>
+                                    e.target.checked
+                                      ? [...cols, c]
+                                      : cols.filter((x) => x !== c),
+                                  )
+                                }
+                              />
+                              {c}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <label className="block max-w-[200px]">
+                      <span className="label mb-1.5 block">Rows (max 100)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        className={input}
+                        value={tableRows}
+                        onChange={(e) =>
+                          setTableRows(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
+                        }
+                      />
+                    </label>
+                    <div className="rounded-[2px] border border-line bg-panel p-4">
+                      {tableSpec ? (
+                        <FigureView
+                          projectId={project.id}
+                          dataset={dataset}
+                          figure={{
+                            id: "preview-table",
+                            kind: "table",
+                            title: title || "Preview",
+                            caption,
+                            source: JSON.stringify(tableSpec),
+                            mime: null,
+                            createdAt: "",
+                            updatedAt: "",
+                          }}
+                        />
+                      ) : (
+                        <p className="text-xs text-muted">Pick at least one column to preview the table.</p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             {kind === "image" && (
               <div className="space-y-3">
                 {!editingId && (
@@ -508,7 +779,11 @@ export function FiguresTab({
               </p>
             )}
 
-            <Button type="submit" loading={busy} disabled={kind === "chart" && !dataset}>
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={(kind === "chart" || kind === "table") && !dataset}
+            >
               {editingId ? "Save changes" : "Add figure"}
             </Button>
           </form>
@@ -530,6 +805,32 @@ export function FiguresTab({
               action={
                 <div className="flex items-center gap-2">
                   <Tag tone="lilac">{kindLabel(figure.kind)}</Tag>
+                  {figure.kind === "image" ? (
+                    <a
+                      href={`/api/projects/${project.id}/figures/${figure.id}/image`}
+                      download={`${slugify(figure.title)}`}
+                      className="text-xs text-muted hover:text-fg text-xs"
+                    >
+                      Download
+                    </a>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => downloadSvg(figure.id, figure.title)}
+                        className="text-xs text-muted hover:text-fg"
+                      >
+                        SVG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void downloadPng(figure.id, figure.title)}
+                        className="text-xs text-muted hover:text-fg"
+                      >
+                        PNG
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => openEdit(figure)}
@@ -548,7 +849,9 @@ export function FiguresTab({
                 </div>
               }
             >
-              <FigureView figure={figure} projectId={project.id} dataset={dataset} />
+              <div data-figure-card={figure.id}>
+                <FigureView figure={figure} projectId={project.id} dataset={dataset} />
+              </div>
             </Panel>
           ))}
         </div>

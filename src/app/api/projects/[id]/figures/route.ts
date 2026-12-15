@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ChartSpecSchema, CreateFigureInput, FigureSchema } from "@/lib/schemas";
+import { ChartSpecSchema, CreateFigureInput, FigureSchema, TableSpecSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getOwnedProject } from "@/lib/access";
 import { guard } from "@/lib/security";
@@ -57,6 +57,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       );
     }
     source = JSON.stringify(chart.data);
+  }
+  if (parsed.data.kind === "table") {
+    let spec: unknown;
+    try {
+      spec = JSON.parse(source);
+    } catch {
+      return NextResponse.json({ error: "Table spec must be valid JSON" }, { status: 400 });
+    }
+    const table = TableSpecSchema.safeParse(spec);
+    if (!table.success) {
+      return NextResponse.json(
+        { error: "Table spec needs columns and rows" },
+        { status: 400 },
+      );
+    }
+    source = JSON.stringify(table.data);
   }
   if (!source) return NextResponse.json({ error: "Figure source is empty" }, { status: 400 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { ChartSpec, DatasetAnalysis, Figure } from "@/lib/schemas";
+import type { ChartSpec, DatasetAnalysis, Figure, TableSpec } from "@/lib/schemas";
 
 /* ── Mermaid diagrams ─────────────────────────────────────────────── */
 
@@ -68,7 +68,7 @@ function MermaidDiagram({ source }: { source: string }) {
 
 /* ── Molecular structures (SMILES) ────────────────────────────────── */
 
-function MoleculeDiagram({ smiles }: { smiles: string }) {
+function MoleculeSvg({ smiles, label }: { smiles: string; label: string }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,9 +81,9 @@ function MoleculeDiagram({ smiles }: { smiles: string }) {
         const SmilesDrawer = mod.default;
         if (cancelled || !svgRef.current) return;
         const drawer = new SmilesDrawer.SvgDrawer({
-          width: 420,
-          height: 280,
-          padding: 20,
+          width: 300,
+          height: 220,
+          padding: 16,
           bondThickness: 1.6,
           fontSizeLarge: 11,
           fontSizeSmall: 8,
@@ -113,15 +113,94 @@ function MoleculeDiagram({ smiles }: { smiles: string }) {
   }, [smiles]);
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center gap-1">
       <div className="rounded-[2px] bg-panel-2 p-2">
-        <svg ref={svgRef} className="h-[260px] w-full max-w-[420px]" role="img" aria-label={`Molecular structure ${smiles}`} />
+        <svg
+          ref={svgRef}
+          className="h-[210px] w-full max-w-[300px]"
+          role="img"
+          aria-label={`Molecular structure ${label}`}
+        />
       </div>
       {error ? (
-        <p className="border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember" role="alert">
+        <p className="border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
           Molecule error: {error}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function MoleculeDiagram({ smiles }: { smiles: string }) {
+  // Reaction SMILES: reactants>>products (optional agents in the middle).
+  if (smiles.includes(">>")) {
+    const [left, right] = smiles.split(">>");
+    const [reactants, agents] = left.split(">");
+    const reactantParts = reactants.split(".").filter(Boolean);
+    const productParts = right.split(".").filter(Boolean);
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {reactantParts.map((s, i) => (
+            <MoleculeSvg key={`r-${i}`} smiles={s} label={s} />
+          ))}
+        </div>
+        <div className="flex flex-col items-center text-muted">
+          <span className="text-lg" aria-hidden>
+            →
+          </span>
+          {agents ? <span className="max-w-[120px] truncate text-[10px]">{agents}</span> : null}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {productParts.map((s, i) => (
+            <MoleculeSvg key={`p-${i}`} smiles={s} label={s} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex justify-center">
+      <MoleculeSvg smiles={smiles} label={smiles} />
+    </div>
+  );
+}
+
+/* ── Tables from CSV ──────────────────────────────────────────────── */
+
+function TableDiagram({ source }: { source: string }) {
+  let spec: TableSpec | null = null;
+  try {
+    const parsed = JSON.parse(source) as TableSpec;
+    if (parsed && Array.isArray(parsed.columns) && Array.isArray(parsed.rows)) spec = parsed;
+  } catch {
+    spec = null;
+  }
+  if (!spec) return <p className="text-xs text-ember">Table spec is invalid.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[480px] text-left text-xs">
+        <thead className="border-b border-line text-muted">
+          <tr>
+            {spec.columns.map((c) => (
+              <th key={c} className="py-2 pr-3 font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {spec.rows.map((row, i) => (
+            <tr key={i}>
+              {spec!.columns.map((c, j) => (
+                <td key={c} className="py-2 pr-3 font-mono text-muted">
+                  {row[j] == null || row[j] === "" ? "—" : String(row[j])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -309,6 +388,7 @@ export function FigureView({
   if (figure.kind === "chart") {
     return <ChartDiagram source={figure.source} dataset={dataset ?? null} />;
   }
+  if (figure.kind === "table") return <TableDiagram source={figure.source} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

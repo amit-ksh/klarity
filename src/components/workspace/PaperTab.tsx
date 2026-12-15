@@ -3,9 +3,82 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { toBibtex } from "@/lib/citations";
+import { suggestVenues } from "@/lib/venues";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FigureView } from "./FigureView";
+
+const TEMPLATES: { label: string; file: string }[] = [
+  { label: "IMRaD manuscript", file: "imrad.md" },
+  { label: "Thesis chapter", file: "thesis-chapter.md" },
+  { label: "Research proposal", file: "proposal.md" },
+  { label: "Grant application", file: "grant.md" },
+  { label: "Systematic review (PRISMA)", file: "systematic-review.md" },
+];
+
+function SubmissionPanel({ papers }: { papers: ProjectBundle["papers"] }) {
+  const venues = suggestVenues(papers);
+  return (
+    <Panel
+      title="Submission & templates"
+      subtitle="Venues suggested from your library · manuscript templates · pre-submission checklist"
+    >
+      <div className="space-y-5">
+        <div>
+          <p className="label mb-2">Suggested venues</p>
+          {venues.length === 0 ? (
+            <p className="text-xs text-muted">Not enough venue metadata in the library yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {venues.map((v) => (
+                <li key={v.venue} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                  <span className="font-medium text-fg">{v.venue}</span>
+                  <span className="font-mono text-muted">
+                    {v.papers} paper{v.papers === 1 ? "" : "s"} · avg {Math.round(v.avgCitations)} cites
+                    {v.latestYear ? ` · latest ${v.latestYear}` : ""} · fit {v.score}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[11px] leading-4 text-muted">
+            Heuristic: venues already publishing this literature, weighted by frequency, citation impact
+            and recency. Check scope and author guidelines before submitting.
+          </p>
+        </div>
+
+        <div>
+          <p className="label mb-2">Templates</p>
+          <div className="flex flex-wrap gap-2">
+            {TEMPLATES.map((t) => (
+              <a
+                key={t.file}
+                href={`/templates/${t.file}`}
+                download
+                className="inline-flex h-8 items-center border border-line bg-panel-2 px-2.5 text-xs text-fg transition-colors hover:border-pink"
+              >
+                {t.label}
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="label mb-2">Pre-submission checklist</p>
+          <ul className="ml-4 list-disc space-y-1 text-xs leading-5 text-muted">
+            <li>Research question answered in the Abstract and Conclusion.</li>
+            <li>Every citation [n] verified against its source.</li>
+            <li>Figures and tables numbered, captioned and referenced in the text.</li>
+            <li>Statistics reported with n, effect size and p-value where applicable.</li>
+            <li>Limitations stated; no causal claims from observational data.</li>
+            <li>Journal-specific citation style and word limit checked.</li>
+            <li>Data availability, funding and conflict-of-interest statements added.</li>
+          </ul>
+        </div>
+      </div>
+    </Panel>
+  );
+}
 
 export function PaperTab({
   bundle,
@@ -244,6 +317,8 @@ export function PaperTab({
           sections with descriptive statistics.
         </p>
       )}
+
+      <SubmissionPanel papers={papers} />
 
       <SourceSheet target={source} onClose={() => setSource(null)} />
     </div>

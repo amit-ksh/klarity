@@ -109,6 +109,15 @@ try {
   });
   check("molecule figure created", molecule.res.status === 201, String(molecule.res.status));
 
+  // 2b · Reaction scheme (reaction SMILES)
+  const reaction = await jsonPost(`/api/projects/${projectId}/figures`, {
+    kind: "molecule",
+    title: "Aspirin hydrolysis",
+    caption: "Reaction scheme.",
+    source: "CC(=O)Oc1ccccc1C(=O)O.O>>CC(=O)O.Oc1ccccc1",
+  });
+  check("reaction scheme created", reaction.res.status === 201, String(reaction.res.status));
+
   // 3 · Chart from CSV
   const chart = await jsonPost(`/api/projects/${projectId}/figures`, {
     kind: "chart",
@@ -124,6 +133,22 @@ try {
     source: JSON.stringify({ type: "pie", x: "group", y: "score" }),
   });
   check("invalid chart spec rejected", badChart.res.status === 400, String(badChart.res.status));
+
+  // 3b · Table from CSV
+  const table = await jsonPost(`/api/projects/${projectId}/figures`, {
+    kind: "table",
+    title: "Scores table",
+    caption: "Rows from the dataset.",
+    source: JSON.stringify({ columns: ["group", "score"], rows: [["control", 42], ["treatment", 58]] }),
+  });
+  check("table figure created", table.res.status === 201, String(table.res.status));
+  const badTable = await jsonPost(`/api/projects/${projectId}/figures`, {
+    kind: "table",
+    title: "Bad table",
+    caption: "",
+    source: JSON.stringify({ columns: [] }),
+  });
+  check("invalid table spec rejected", badTable.res.status === 400, String(badTable.res.status));
 
   // 4 · Image upload
   const imgForm = new FormData();
@@ -152,7 +177,7 @@ try {
 
   // Bundle includes figures
   const bundle = await api(`/api/projects/${projectId}`);
-  check("bundle includes 4 figures", (bundle.body?.figures?.length ?? 0) === 4, String(bundle.body?.figures?.length));
+  check("bundle includes 6 figures", (bundle.body?.figures?.length ?? 0) === 6, String(bundle.body?.figures?.length));
 
   // Manuscript appends Figures section
   await waitFor(async () => {
@@ -171,7 +196,7 @@ try {
     return body?.manuscript?.markdown?.includes("## Figures") ? body : null;
   }, "manuscript figures section");
   const md = withPaper.manuscript.markdown;
-  check("manuscript lists figures", md.includes("Figure 1. Study flow (v2)") && md.includes("Figure 2. Aspirin") && md.includes("Figure 4. Uploaded structure"));
+  check("manuscript lists figures", md.includes("Figure 1. Study flow (v2)") && md.includes("Figure 2. Aspirin") && md.includes("Figure 6. Uploaded structure"));
 
   // Browser rendering of diagrams, molecule and chart
   await page.goto(`${BASE}/projects/${projectId}?tab=figures`, { waitUntil: "domcontentloaded" });
@@ -181,6 +206,14 @@ try {
   await page.waitForSelector('svg[aria-label^="Molecular structure"]', { timeout: 30_000 });
   const moleculePaths = await page.locator('svg[aria-label^="Molecular structure"] path, svg[aria-label^="Molecular structure"] line').count();
   check("molecule renders as SVG", moleculePaths > 0, String(moleculePaths));
+  await page.waitForSelector("text=Figure 3. Aspirin hydrolysis", { timeout: 30_000 });
+  const moleculeSvgs = await page.locator('svg[aria-label^="Molecular structure"]').count();
+  check("reaction scheme renders multiple structures", moleculeSvgs >= 3, String(moleculeSvgs));
+  await page.waitForSelector("text=Figure 5. Scores table", { timeout: 30_000 });
+  const tableCells = await page.locator('[data-figure-card] table td').count();
+  check("table figure renders rows", tableCells >= 4, String(tableCells));
+  const downloadButtons = await page.getByRole("button", { name: /^(SVG|PNG)$/ }).count();
+  check("figure download buttons present", downloadButtons >= 2, String(downloadButtons));
   const chartSvg = await page.locator('svg[aria-label="bar chart of score by group"]').count();
   check("chart renders as SVG", chartSvg === 1, String(chartSvg));
   const imageLoaded = await page
@@ -190,6 +223,31 @@ try {
   check("uploaded image renders", imageLoaded);
   check("no browser page errors", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
 
+  // Math rendering, submission panel and template links on the Paper tab
+  const paperBundle = await api(`/api/projects/${projectId}`);
+  const mathMd = `${paperBundle.body.manuscript.markdown}\n\nInline math $E = mc^2$ and a block:\n\n$$\\sigma = \\sqrt{\\frac{1}{N}\\sum (x_i - \\mu)^2}$$`;
+  const mathPatch = await jsonPost(`/api/projects/${projectId}/manuscript`, { markdown: mathMd }, "PATCH");
+  check("manuscript math saved", mathPatch.res.status === 200, String(mathPatch.res.status));
+  await page.goto(`${BASE}/projects/${projectId}?tab=paper`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=Submission & templates", { timeout: 30_000 });
+  await page.waitForSelector("text=Suggested venues", { timeout: 10_000 });
+  const templateLinks = await page.locator('a[href^="/templates/"]').count();
+  check("template library linked", templateLinks === 5, String(templateLinks));
+  await page.waitForSelector(".katex", { timeout: 15_000 });
+  check("LaTeX math renders with KaTeX", true);
+  await page.waitForSelector("text=Figure 1. Study flow (v2)", { timeout: 15_000 });
+  check("paper tab shows figures", true);
+
+  // PubChem lookup validation
+  const pubchemBad = await api("/api/pubchem?query=");
+  check("pubchem lookup validates query", pubchemBad.res.status === 400, String(pubchemBad.res.status));
+  const pubchem = await api("/api/pubchem?query=aspirin");
+  check(
+    "pubchem lookup returns a structure",
+    pubchem.res.status === 200 && typeof pubchem.body?.smiles === "string" && pubchem.body.smiles.length > 0,
+    JSON.stringify(pubchem.body).slice(0, 120),
+  );
+
   // Delete a figure
   const del = await api(`/api/projects/${projectId}/figures/${imageId}`, {
     method: "DELETE",
@@ -197,7 +255,7 @@ try {
   });
   check("figure deleted", del.res.status === 200, String(del.res.status));
   const afterDelete = await api(`/api/projects/${projectId}`);
-  check("deleted figure removed from bundle", (afterDelete.body?.figures?.length ?? 0) === 3);
+  check("deleted figure removed from bundle", (afterDelete.body?.figures?.length ?? 0) === 5);
   const goneImage = await fetch(`${BASE}/api/projects/${projectId}/figures/${imageId}/image`);
   check("deleted image no longer served", goneImage.status === 404, String(goneImage.status));
 } catch (e) {

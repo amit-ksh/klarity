@@ -297,7 +297,7 @@ export type UpdateDraftInput = z.infer<typeof UpdateDraftInput>;
 
 /* ───────────────────────── Figures & diagrams ───────────────────────── */
 
-export const FigureKindSchema = z.enum(["mermaid", "molecule", "chart", "image"]);
+export const FigureKindSchema = z.enum(["mermaid", "molecule", "chart", "table", "image"]);
 export type FigureKind = z.infer<typeof FigureKindSchema>;
 
 export const FigureSchema = z.object({
@@ -316,7 +316,7 @@ export type Figure = z.infer<typeof FigureSchema>;
 export const CreateFigureInput = z.object({
   title: z.string().trim().min(1).max(120),
   caption: z.string().trim().max(600).default(""),
-  kind: z.enum(["mermaid", "molecule", "chart"]),
+  kind: z.enum(["mermaid", "molecule", "chart", "table"]),
   source: z.string().min(1).max(20_000),
 });
 export type CreateFigureInput = z.infer<typeof CreateFigureInput>;
@@ -335,6 +335,15 @@ export const ChartSpecSchema = z.object({
   y: z.string(),
 });
 export type ChartSpec = z.infer<typeof ChartSpecSchema>;
+
+/** Table spec stored as JSON in `Figure.source` for kind "table". */
+export const TableSpecSchema = z.object({
+  columns: z.array(z.string()).min(1).max(12),
+  rows: z
+    .array(z.array(z.union([z.string(), z.number(), z.null()])))
+    .max(100),
+});
+export type TableSpec = z.infer<typeof TableSpecSchema>;
 
 /* ───────────────────────── Full manuscript ───────────────────────── */
 
