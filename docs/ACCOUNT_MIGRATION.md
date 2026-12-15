@@ -78,11 +78,16 @@ Then sync Inngest Cloud to `https://klarity-oam9t2.amplify.app/api/inngest`.
 
 ## 2. IAM users and profiles
 
-Status: the users **`klarity-app`**, **`amit-dev`** and **`amit-admin`** already exist in
-account 652086271768. Local profiles are not fully configured:
+Status: **verified** — all three users exist and their profiles authenticate to
+account **652086271768**, region **ap-southeast-2**.
 
-- `amit-dev` currently authenticates to the **old** account 344323018165.
-- `klarity-app` and `amit-admin` profiles are missing.
+- `klarity-app`: inline `KlarityTableAccess`; can read `KlarityTable`.
+- `amit-dev`: `PowerUserAccess` + `AdministratorAccess-Amplify`; can create resources.
+- `amit-admin`: `AdministratorAccess` + `Billing`; can manage IAM.
+- **MFA is not enabled for `amit-admin` yet** — enable it in the IAM console.
+- Billing console access for IAM users still needs to be enabled once by the account root.
+
+The commands below are kept for reference/recreation.
 
 ### Policies (run with the `actionbox` profile)
 
