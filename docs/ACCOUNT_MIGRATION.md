@@ -18,8 +18,8 @@ remains to migrate.
 - Gen3 `us-east-1`: `actionbox` only (the remaining app to migrate)
 - Gen3 `ap-southeast-2`: none
 - Both old `klarity` apps and the empty Sydney table are deleted.
-- The SST stack is removed; one DynamoDB table was retained by the prod removal policy:
-  `klarity-prod-KlarityTableTable-zznnmsos` in `us-east-1`.
+- The SST stack and all its resources are removed, including the previously retained
+  `klarity-prod-KlarityTableTable-zznnmsos` table.
 
 > The target account cannot host Amplify in `us-east-1`. Any app from the source account must be recreated in **ap-southeast-2**.
 
@@ -146,8 +146,8 @@ Paste this into a new Claude/agent session:
 
 ## 4. Old-account cleanup
 
-- Both source `klarity` Gen3 apps and the empty source Sydney table are removed in step 1.
+- Both source `klarity` Gen3 apps, the empty source Sydney table, and the entire us-east-1
+  SST stack (CloudFront/Lambda/DynamoDB/SQS/S3/IAM/SSM) are removed.
 - Keep `actionbox` until it is migrated.
-- The old **us-east-1 SST stack** (CloudFront/Lambda/DynamoDB/SSM) is separate. Remove it with:
-  `npx sst remove --stage prod --profile klarity`
-  only if you no longer need the CloudFront fallback.
+- SST bootstrap (`sst-state`, `sst-asset`, ECR) and old CloudWatch log groups remain;
+  remove them only after confirming no other SST app uses the bootstrap.
