@@ -94,8 +94,8 @@ export default function DesignSystemPage() {
 
       <main className="mx-auto max-w-5xl space-y-10 px-6 pb-24 pt-12">
         {/* ── hero ─────────────────────────────────────────────── */}
-        <div className="relative overflow-hidden">
-          <Orb size="hero" className="pointer-events-none absolute -right-16 -top-24 opacity-70" />
+        <div className="relative">
+          <Orb size="hero" className="pointer-events-none absolute right-0 top-0 hidden opacity-70 md:block" />
           <div className="relative">
             <p className="label">Klarity · foundations</p>
             <h1 className="display mt-3 max-w-2xl text-fg">
@@ -190,7 +190,7 @@ export default function DesignSystemPage() {
 
         {/* ── panels ───────────────────────────────────────────── */}
         <Section id="panels" kicker="05 · Components" title="Panels & data">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid items-start gap-4 md:grid-cols-2">
             <Panel title="Chironex Fleckeri" subtitle="Sting system / Bell tissue" action={<Tag tone="mint">Done</Tag>}>
               <MetaRow
                 items={[

@@ -51,7 +51,7 @@ export function EvidenceTab({ bundle }: { bundle: ProjectBundle }) {
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="columns-1 gap-4 xl:columns-2">
         {graph.themes.map((theme) => {
           const supports = theme.links.filter((l) => l.stance === "supports").length;
           const contradicts = theme.links.filter((l) => l.stance === "contradicts").length;
@@ -61,13 +61,14 @@ export function EvidenceTab({ bundle }: { bundle: ProjectBundle }) {
               key={theme.id}
               title={theme.label}
               subtitle={theme.statement}
+              className="mb-4 break-inside-avoid h-auto!"
               action={
                 <Tag tone={consensusTone(theme.consensus)}>
                   consensus {theme.consensus.toFixed(2)}
                 </Tag>
               }
             >
-              <div className="flex flex-wrap items-center gap-6">
+              <div className="flex flex-wrap items-start gap-6">
                 <ConsensusRing
                   support={supports}
                   contradict={contradicts + mixed}

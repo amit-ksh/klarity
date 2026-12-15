@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
@@ -26,6 +26,10 @@ import { isRunning, statusLabel, statusTone } from "./status";
 
 type Tab = "library" | "evidence" | "gaps" | "review" | "memory" | "monitor" | "pipeline";
 
+const TAB_IDS: Tab[] = ["library", "evidence", "gaps", "review", "memory", "monitor", "pipeline"];
+const isTab = (value: string | null): value is Tab =>
+  value != null && (TAB_IDS as string[]).includes(value);
+
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -38,8 +42,11 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function WorkspaceClient({ id }: { id: string }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>("library");
+  const queryTab = searchParams.get("tab");
+  const [tab, setTab] = useState<Tab>(isTab(queryTab) ? queryTab : "library");
   const [actionError, setActionError] = useState<string | null>(null);
 
   const query = useQuery<ProjectBundle>({
@@ -167,6 +174,7 @@ export function WorkspaceClient({ id }: { id: string }) {
               onClick={() => {
                 track("workspace_tab_viewed", { projectId: id, tab: t.id });
                 setTab(t.id);
+                router.replace(`${pathname}?tab=${t.id}`, { scroll: false });
               }}
               className={`flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-xs transition-colors ${
                 tab === t.id
@@ -278,34 +286,26 @@ export function WorkspaceClient({ id }: { id: string }) {
         {tab === "pipeline" && <PipelineTab bundle={bundle} />}
       </div>
 
-      <div className="pointer-events-none fixed bottom-20 left-20 z-20 hidden w-72 space-y-3 lg:block">
-        <StatusChip
-          label={
-            project.status === "analyzing"
-              ? `Analysing ${total} papers`
-              : project.status === "ready"
-                ? "Review ready"
-                : `Pipeline · ${statusLabel[project.status]}`
-          }
-          meta={
-            project.status === "analyzing"
-              ? `${analyzed} of ${total} analysed`
-              : project.status === "awaiting-approval"
-                ? "Waiting for your approval"
-                : `runtime ${project.runtime}`
-          }
-          tag={statusLabel[project.status]}
-          tone={statusTone[project.status]}
-        />
-        {monitor && (
+      {isRunning(project.status) && (
+        <div className="pointer-events-none fixed bottom-20 left-20 z-20 hidden w-72 space-y-3 lg:block">
           <StatusChip
-            label="Research monitor"
-            meta={`${monitor.checks} checks · every ${monitor.interval}`}
-            tag="Watching"
-            tone="lilac"
+            label={
+              project.status === "analyzing"
+                ? `Analysing ${total} papers`
+                : `Pipeline · ${statusLabel[project.status]}`
+            }
+            meta={
+              project.status === "analyzing"
+                ? `${analyzed} of ${total} analysed`
+                : project.status === "awaiting-approval"
+                  ? "Waiting for your approval"
+                  : `runtime ${project.runtime}`
+            }
+            tag={statusLabel[project.status]}
+            tone={statusTone[project.status]}
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

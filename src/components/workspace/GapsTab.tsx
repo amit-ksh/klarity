@@ -39,12 +39,13 @@ export function GapsTab({ bundle }: { bundle: ProjectBundle }) {
   const byId = new Map(papers.map((p) => [p.id, p]));
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="columns-1 gap-4 xl:columns-2">
       {gaps.map((gap) => (
         <Panel
           key={gap.id}
           title={gap.title}
           subtitle={gap.question}
+          className="mb-4 break-inside-avoid h-auto!"
           action={<Tag tone={kindTone[gap.kind]}>{kindLabel[gap.kind]}</Tag>}
         >
           <p className="text-sm leading-6 text-muted">{gap.rationale}</p>
