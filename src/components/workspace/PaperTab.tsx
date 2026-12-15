@@ -5,6 +5,7 @@ import type { ProjectBundle } from "@/lib/schemas";
 import { toBibtex } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
+import { FigureView } from "./FigureView";
 
 export function PaperTab({
   bundle,
@@ -124,6 +125,27 @@ export function PaperTab({
           <Markdown markdown={manuscript.markdown} onCitation={openCitation} />
         </article>
       </Panel>
+
+      {bundle.figures.length > 0 && (
+        <Panel
+          title="Figures"
+          subtitle="Numbered in the manuscript's Figures section · edit them in the Figures tab"
+        >
+          <div className="space-y-5">
+            {bundle.figures.map((figure, i) => (
+              <figure key={figure.id} className="space-y-2">
+                <div className="rounded-[2px] border border-line bg-panel-2/40 p-4">
+                  <FigureView figure={figure} projectId={bundle.project.id} dataset={dataset} />
+                </div>
+                <figcaption className="text-xs leading-5 text-muted">
+                  <span className="font-medium text-fg">Figure {i + 1}.</span> {figure.title}
+                  {figure.caption ? ` — ${figure.caption}` : ""}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       {!dataset && (
         <p className="border border-line bg-panel px-4 py-3 text-xs leading-5 text-muted">

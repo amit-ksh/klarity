@@ -137,7 +137,7 @@ export function analyzeCsv(filename: string, text: string): DatasetAnalysis {
     }
   }
 
-  const preview = data.slice(0, 5).map((row) => {
+  const toRecord = (row: string[]) => {
     const record: Record<string, string | number | null> = {};
     headers.forEach((header, i) => {
       const raw = row[i] ?? "";
@@ -145,7 +145,10 @@ export function analyzeCsv(filename: string, text: string): DatasetAnalysis {
       record[header] = raw === "" ? null : numeric ?? raw;
     });
     return record;
-  });
+  };
+
+  const preview = data.slice(0, 5).map(toRecord);
+  const sample = data.slice(0, 200).map(toRecord);
 
   return {
     filename,
@@ -154,6 +157,7 @@ export function analyzeCsv(filename: string, text: string): DatasetAnalysis {
     numeric: summaries,
     correlations: correlations.slice(0, 20),
     preview,
+    sample,
     createdAt: new Date().toISOString(),
   };
 }

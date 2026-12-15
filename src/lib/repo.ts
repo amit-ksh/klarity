@@ -4,6 +4,7 @@ import type {
   BillingCustomer,
   DatasetAnalysis,
   EvidenceGraph,
+  Figure,
   Gap,
   LogEntry,
   Manuscript,
@@ -157,6 +158,61 @@ export const getDataset = (id: string) => db.get<DatasetAnalysis>(P(id), "DATASE
 export const saveManuscript = (id: string, m: Manuscript) => db.put(P(id), "MANUSCRIPT", m);
 export const getManuscript = (id: string) => db.get<Manuscript>(P(id), "MANUSCRIPT");
 
+/* ── figures & diagrams ── */
+
+const FIGURE_ASSET_PK = (projectId: string, figureId: string) =>
+  `FIG#${projectId}#${figureId}`;
+/** DynamoDB items cap at 400 KB; base64 chunks stay well below that. */
+const ASSET_CHUNK_CHARS = 200_000;
+
+export const saveFigure = (projectId: string, figure: Figure) =>
+  db.put(P(projectId), `FIGURE#${figure.id}`, figure);
+export const getFigure = (projectId: string, figureId: string) =>
+  db.get<Figure>(P(projectId), `FIGURE#${figureId}`);
+export const listFigures = async (projectId: string) =>
+  (await db.query<Figure>(P(projectId), "FIGURE#"))
+    .map((r) => r.value)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+export async function deleteFigure(projectId: string, figureId: string) {
+  await db.del(P(projectId), `FIGURE#${figureId}`);
+  const pk = FIGURE_ASSET_PK(projectId, figureId);
+  const chunks = await db.query<{ data: string }>(pk, "CHUNK#");
+  await Promise.all(chunks.map((c) => db.del(pk, c.sk)));
+  await db.del(pk, "META");
+}
+
+/** Store an uploaded image (base64) as chunked records so it fits DynamoDB. */
+export async function saveFigureAsset(
+  projectId: string,
+  figureId: string,
+  mime: string,
+  base64: string,
+) {
+  const pk = FIGURE_ASSET_PK(projectId, figureId);
+  const chunks: string[] = [];
+  for (let i = 0; i < base64.length; i += ASSET_CHUNK_CHARS) {
+    chunks.push(base64.slice(i, i + ASSET_CHUNK_CHARS));
+  }
+  await Promise.all(
+    chunks.map((data, i) => db.put(pk, `CHUNK#${String(i).padStart(4, "0")}`, { data })),
+  );
+  await db.put(pk, "META", { mime, size: base64.length, chunks: chunks.length });
+  return { mime, chunks: chunks.length };
+}
+
+export async function getFigureAsset(projectId: string, figureId: string) {
+  const pk = FIGURE_ASSET_PK(projectId, figureId);
+  const meta = await db.get<{ mime: string; size: number; chunks: number }>(pk, "META");
+  if (!meta) return null;
+  const rows = await db.query<{ data: string }>(pk, "CHUNK#");
+  if (rows.length !== meta.chunks) return null;
+  const base64 = rows
+    .sort((a, b) => a.sk.localeCompare(b.sk))
+    .map((r) => r.value.data)
+    .join("");
+  return { mime: meta.mime, buffer: Buffer.from(base64, "base64") };
+}
+
 /* ── notes ── */
 
 export const saveNote = (id: string, n: Note) => db.put(P(id), `NOTE#${n.createdAt}#${n.id}`, n);
@@ -209,6 +265,7 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     monitor: pick("MONITOR"),
     dataset: pick("DATASET"),
     manuscript: pick("MANUSCRIPT"),
+    figures: pref<Figure>("FIGURE#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     log: pref<LogEntry>("LOG#").slice(-200),
   };
 }

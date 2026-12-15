@@ -209,9 +209,55 @@ export const DatasetAnalysisSchema = z.object({
   preview: z
     .array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))
     .max(5),
+  /** Up to 200 rows kept for chart rendering. Optional for older datasets. */
+  sample: z
+    .array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))
+    .max(200)
+    .optional(),
   createdAt: z.string(),
 });
 export type DatasetAnalysis = z.infer<typeof DatasetAnalysisSchema>;
+
+/* ───────────────────────── Figures & diagrams ───────────────────────── */
+
+export const FigureKindSchema = z.enum(["mermaid", "molecule", "chart", "image"]);
+export type FigureKind = z.infer<typeof FigureKindSchema>;
+
+export const FigureSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  caption: z.string(),
+  kind: FigureKindSchema,
+  /** Mermaid source, SMILES string, chart spec JSON, or empty for uploaded images. */
+  source: z.string(),
+  mime: z.string().nullable().default(null),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Figure = z.infer<typeof FigureSchema>;
+
+export const CreateFigureInput = z.object({
+  title: z.string().trim().min(1).max(120),
+  caption: z.string().trim().max(600).default(""),
+  kind: z.enum(["mermaid", "molecule", "chart"]),
+  source: z.string().min(1).max(20_000),
+});
+export type CreateFigureInput = z.infer<typeof CreateFigureInput>;
+
+export const UpdateFigureInput = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  caption: z.string().trim().max(600).optional(),
+  source: z.string().min(1).max(20_000).optional(),
+});
+export type UpdateFigureInput = z.infer<typeof UpdateFigureInput>;
+
+/** Chart spec stored as JSON in `Figure.source` for kind "chart". */
+export const ChartSpecSchema = z.object({
+  type: z.enum(["bar", "line", "scatter"]),
+  x: z.string(),
+  y: z.string(),
+});
+export type ChartSpec = z.infer<typeof ChartSpecSchema>;
 
 /* ───────────────────────── Full manuscript ───────────────────────── */
 
@@ -313,5 +359,6 @@ export type ProjectBundle = {
   monitor: MonitorState | null;
   dataset: DatasetAnalysis | null;
   manuscript: Manuscript | null;
+  figures: Figure[];
   log: LogEntry[];
 };

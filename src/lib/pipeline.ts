@@ -247,14 +247,23 @@ export async function writeManuscriptStep(projectId: string): Promise<Manuscript
     memory,
     dataset,
   });
-  await repo.saveManuscript(projectId, manuscript);
+  const figures = await repo.listFigures(projectId);
+  let markdown = manuscript.markdown;
+  if (figures.length) {
+    const lines = figures.map(
+      (f, i) => `**Figure ${i + 1}. ${f.title}.** ${f.caption || "See the Figures tab for the full rendering."}`,
+    );
+    markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${lines.join("\n\n")}`;
+  }
+  const finalManuscript = { ...manuscript, markdown };
+  await repo.saveManuscript(projectId, finalManuscript);
   await repo.log(
     projectId,
     "write-manuscript",
     `Drafted full manuscript (${manuscript.engine})`,
     { primitive: "step.run" },
   );
-  return manuscript;
+  return finalManuscript;
 }
 
 /* ── research memory ───────────────────────────────────────────────── */

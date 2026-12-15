@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { DataTab } from "./DataTab";
 import { EvidenceTab } from "./EvidenceTab";
+import { FiguresTab } from "./FiguresTab";
 import { GapsTab } from "./GapsTab";
 import { LibraryTab } from "./LibraryTab";
 import { MemoryTab } from "./MemoryTab";
@@ -34,6 +35,7 @@ type Tab =
   | "memory"
   | "monitor"
   | "data"
+  | "figures"
   | "paper"
   | "pipeline";
 
@@ -45,6 +47,7 @@ const TAB_IDS: Tab[] = [
   "memory",
   "monitor",
   "data",
+  "figures",
   "paper",
   "pipeline",
 ];
@@ -167,7 +170,7 @@ export function WorkspaceClient({ id }: { id: string }) {
   }
 
   const bundle = query.data;
-  const { project, papers, insights, progress, graph, gaps, review, notes, monitor, dataset, manuscript, log } = bundle;
+  const { project, papers, insights, progress, graph, gaps, review, notes, monitor, dataset, manuscript, figures, log } = bundle;
   const analyzed = progress.analyzed;
   const total = progress.total || papers.length;
   const themes = graph?.themes.length ?? 0;
@@ -184,6 +187,7 @@ export function WorkspaceClient({ id }: { id: string }) {
     { id: "memory", label: "Memory", count: notes.length },
     { id: "monitor", label: "Monitor", count: monitor?.newPaperIds.length ?? 0 },
     { id: "data", label: "Data", count: dataset ? 1 : 0 },
+    { id: "figures", label: "Figures", count: figures.length },
     { id: "paper", label: "Paper", count: manuscript ? 1 : 0 },
     { id: "pipeline", label: "Pipeline", count: log.length },
   ];
@@ -317,6 +321,7 @@ export function WorkspaceClient({ id }: { id: string }) {
           <MonitorTab bundle={bundle} onCheck={() => check.mutate()} checking={check.isPending} />
         )}
         {tab === "data" && <DataTab bundle={bundle} onUploaded={invalidate} />}
+        {tab === "figures" && <FiguresTab bundle={bundle} onChanged={invalidate} />}
         {tab === "paper" && (
           <PaperTab
             bundle={bundle}
