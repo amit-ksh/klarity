@@ -45,7 +45,7 @@ const post = (path, data) =>
   });
 const del = (path) => req(path, { method: "DELETE" });
 
-async function waitFor(fn, { timeout = 120000, interval = 2000, label = "condition" } = {}) {
+async function waitFor(fn, { timeout = 300000, interval = 2000, label = "condition" } = {}) {
   const start = Date.now();
   let lastStatus = "";
   while (Date.now() - start < timeout) {

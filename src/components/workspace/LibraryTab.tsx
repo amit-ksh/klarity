@@ -11,7 +11,17 @@ const strengthTone: Record<PaperInsight["claims"][number]["strength"], TagTone> 
   tentative: "lilac",
 };
 
-function PaperCard({ paper, insight, index }: { paper: Paper; insight?: PaperInsight; index: number }) {
+function PaperCard({
+  paper,
+  insight,
+  index,
+  analysisComplete,
+}: {
+  paper: Paper;
+  insight?: PaperInsight;
+  index: number;
+  analysisComplete: boolean;
+}) {
   const [open, setOpen] = useState(paper.pinned);
   const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
 
@@ -46,7 +56,11 @@ function PaperCard({ paper, insight, index }: { paper: Paper; insight?: PaperIns
       {open && (
         <div className="mt-4 border-l border-line pl-4">
           {!insight ? (
-            <p className="text-xs text-muted">The reviewer is still analysing this paper.</p>
+            <p className="text-xs text-muted">
+              {analysisComplete
+                ? "Analysis failed for this paper — it is excluded from the evidence graph."
+                : "The reviewer is still analysing this paper."}
+            </p>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
@@ -169,7 +183,13 @@ export function LibraryTab({
         />
         <div className="mt-4 divide-y divide-line border-t border-line">
           {papers.map((paper, i) => (
-            <PaperCard key={paper.id} paper={paper} insight={insights[paper.id]} index={i} />
+            <PaperCard
+              key={paper.id}
+              paper={paper}
+              insight={insights[paper.id]}
+              index={i}
+              analysisComplete={progress.analyzed >= (progress.total || papers.length)}
+            />
           ))}
         </div>
       </Panel>

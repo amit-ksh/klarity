@@ -170,6 +170,26 @@ export const analyzePaperFn = inngest.createFunction(
     concurrency: { limit: 3, key: "event.data.projectId" },
     // most-cited papers first, so the UI fills with what matters
     priority: { run: "event.data.pinned ? 120 : 0" },
+    // Never let one paper stall the whole library: record the failure and
+    // advance the ledger so the project can still reach the approval gate.
+    onFailure: async ({ event, error }) => {
+      const original = event.data.event as {
+        data?: { projectId?: string; paperId?: string };
+      };
+      const projectId = original.data?.projectId;
+      const paperId = original.data?.paperId;
+      if (!projectId || !paperId) return;
+      await repo.log(
+        projectId,
+        "analyze-paper",
+        `Analysis failed for ${paperId}: ${error.message}`,
+        { primitive: "onFailure", level: "error" },
+      );
+      await inngest.send({
+        name: EV.paperAnalyzed,
+        data: { projectId, paperId },
+      });
+    },
   },
   async ({ event, step }) => {
     const { projectId, paperId } = event.data as { projectId: string; paperId: string };
