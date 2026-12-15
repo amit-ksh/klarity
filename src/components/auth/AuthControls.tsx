@@ -1,28 +1,50 @@
 "use client";
 
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import Link from "next/link";
 import { buttonStyles } from "@/components/ui";
+import { initialsFor, useAuthUser } from "./AuthProvider";
 
 export function AuthControls({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button type="button" className={buttonStyles({ variant: "ghost", size: "sm" })}>
-            Sign in
-          </button>
-        </SignInButton>
+  const { user, loading } = useAuthUser();
+
+  if (loading) {
+    return <div className="h-8 w-20 animate-pulse bg-ink/5" aria-hidden />;
+  }
+
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
+        <Link
+          href="/sign-in"
+          className={buttonStyles({ variant: "ghost", size: "sm" })}
+        >
+          Sign in
+        </Link>
         {!compact && (
-          <SignUpButton mode="modal">
-            <button type="button" className={buttonStyles({ variant: "primary", size: "sm" })}>
-              Get started
-            </button>
-          </SignUpButton>
+          <Link
+            href="/sign-up"
+            className={buttonStyles({ variant: "primary", size: "sm" })}
+          >
+            Get started
+          </Link>
         )}
-      </Show>
-      <Show when="signed-in">
-        <UserButton />
-      </Show>
-    </div>
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href="/projects"
+      className="flex items-center gap-2 text-sm text-fg transition-opacity hover:opacity-80"
+    >
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-pink text-xs font-semibold text-ink">
+        {initialsFor(user)}
+      </span>
+      {!compact && (
+        <span className="hidden max-w-[10rem] truncate sm:block">
+          {user.name || user.email}
+        </span>
+      )}
+    </Link>
   );
 }

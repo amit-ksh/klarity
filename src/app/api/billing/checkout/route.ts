@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { authBypass, currentUserId } from "@/lib/auth";
+import { authBypass, currentUser } from "@/lib/auth";
 import { paddleServer, proPriceId } from "@/lib/paddle";
 import * as repo from "@/lib/repo";
 import { guard } from "@/lib/security";
@@ -17,8 +16,9 @@ export async function POST(req: NextRequest) {
   const blocked = guard(req, "billing:checkout", 10);
   if (blocked) return blocked;
 
-  const userId = await currentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const account = await currentUser();
+  if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = account.id;
 
   let body: unknown;
   try {
@@ -35,19 +35,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Paddle price is not configured" }, { status: 503 });
   }
 
-  let email = "demo@klarity.local";
-  let name = "Klarity Demo";
-  if (!authBypass()) {
-    const client = await clerkClient();
-    const user = await client.users.getUser(userId);
-    email =
-      user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ??
-      user.emailAddresses[0]?.emailAddress ??
-      "";
-    name = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Klarity researcher";
-    if (!email) {
-      return NextResponse.json({ error: "Your account has no email address" }, { status: 400 });
-    }
+  const email = authBypass() ? "demo@klarity.local" : (account.email ?? "");
+  const name = authBypass() ? "Klarity Demo" : account.name || "Klarity researcher";
+  if (!email) {
+    return NextResponse.json({ error: "Your account has no email address" }, { status: 400 });
   }
 
   try {

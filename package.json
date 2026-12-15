@@ -16,6 +16,7 @@
     "check:secrets": "node scripts/check-secrets.mjs",
     "test:e2e:features": "node scripts/e2e-features.mjs",
     "test:e2e:billing": "node scripts/e2e-billing.mjs",
+    "test:e2e:auth": "node scripts/e2e-auth.mjs",
     "test:e2e:deployed": "node scripts/e2e-deployed.mjs",
     "test:e2e:deployed:smoke": "node scripts/e2e-deployed-smoke.mjs",
     "test:dynamo": "node scripts/dynamo-smoke.mjs",
@@ -25,9 +26,12 @@
     "sst:secrets": "npx sst secret list --stage prod"
   },
   "dependencies": {
+    "@aws-amplifygen3/auth-js": "^1.0.0",
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@aws-amplifygen3/db-js": "^1.0.0",
+    "@aws-amplifygen3/postgrest-js": "^1.0.0",
     "@aws-sdk/client-dynamodb": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
-    "@clerk/nextjs": "^7.15.0",
     "@paddle/paddle-js": "^1.6.6",
     "@paddle/paddle-node-sdk": "^3.13.0",
     "@tanstack/react-query": "^5.108.7",

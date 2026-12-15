@@ -10,7 +10,7 @@ export function GET() {
     ok: true,
     storage: storageKind,
     llm: Boolean(process.env.LLM_API_KEY),
-    auth: Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY),
+    auth: Boolean(process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY),
     billing: Boolean(process.env.PADDLE_API_KEY && process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN),
     runtime: runtimeMode(),
     fixtures: process.env.KLARITY_FIXTURES === "1",

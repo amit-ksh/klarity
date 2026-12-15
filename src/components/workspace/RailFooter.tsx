@@ -1,16 +1,31 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
 import clsx from "clsx";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { initialsFor, useAuthUser } from "@/components/auth/AuthProvider";
 
 export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
+  const router = useRouter();
+  const { user, signOut } = useAuthUser();
+
+  async function endSession() {
+    await signOut();
+    router.replace("/");
+    router.refresh();
+  }
+
   return (
     <div className="mt-3 w-full border-t border-ink/10 pt-3">
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <UserButton
-          appearance={{ elements: { avatarBox: "h-7 w-7", userButtonBox: "gap-2" } }}
-        />
+        <Link
+          href="/profile"
+          title="Profile"
+          aria-label="Profile"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-paper transition-opacity hover:opacity-80"
+        >
+          {initialsFor(user)}
+        </Link>
         <Link
           href="/profile"
           className={clsx(
@@ -18,8 +33,23 @@ export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
             collapsed ? "hidden" : "hidden lg:block",
           )}
         >
-          Profile
+          {user?.name || user?.email || "Profile"}
         </Link>
+        <button
+          type="button"
+          onClick={endSession}
+          title="Sign out"
+          aria-label="Sign out"
+          className={clsx(
+            "shrink-0 text-ink/45 transition-colors hover:text-ink",
+            collapsed ? "hidden" : "hidden lg:block",
+          )}
+        >
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M6 2H3v12h3" />
+            <path d="M10.5 5 14 8l-3.5 3M14 8H6" />
+          </svg>
+        </button>
       </div>
       <Link
         href="/settings"

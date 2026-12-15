@@ -9,14 +9,23 @@ const posthogOrigin = (() => {
   }
 })();
 
+// Amplify Auth (the Gen 3 backend) lives on its own host; the browser calls it directly.
+const backendOrigin = (() => {
+  try {
+    return new URL(process.env.AMPLIFY_BACKEND_URL ?? "").origin;
+  } catch {
+    return "";
+  }
+})();
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""} https://*.posthog.com https://*.i.posthog.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://cdn.paddle.com https://*.paddle.com`,
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""} https://*.posthog.com https://*.i.posthog.com https://challenges.cloudflare.com https://cdn.paddle.com https://*.paddle.com`,
   "style-src 'self' 'unsafe-inline' https://*.paddle.com",
-  "img-src 'self' data: blob: https://*.posthog.com https://*.i.posthog.com https://img.clerk.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.clerk.com https://*.paddle.com https://*.paddleusercontent.com",
+  "img-src 'self' data: blob: https://*.posthog.com https://*.i.posthog.com https://*.paddle.com https://*.paddleusercontent.com",
   "font-src 'self' data: https://*.paddle.com",
-  `connect-src 'self' ${posthogOrigin} https://*.i.posthog.com https://*.posthog.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.clerk.com https://clerk-telemetry.com https://*.client.protect.clerk.com:* https://*.protect.clerk.com:* https://*.paddle.com https://*.paddleusercontent.com https://pay.paddle.io`,
-  "frame-src 'self' https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.clerk.com https://*.protect.clerk.com https://*.paddle.com https://pay.paddle.io",
+  `connect-src 'self' ${posthogOrigin} https://*.i.posthog.com https://*.posthog.com${backendOrigin ? ` ${backendOrigin}` : ""} https://*.paddle.com https://*.paddleusercontent.com https://pay.paddle.io`,
+  "frame-src 'self' https://challenges.cloudflare.com https://*.paddle.com https://pay.paddle.io",
   "worker-src 'self' blob:",
   "media-src 'self'",
   "object-src 'none'",
@@ -44,6 +53,12 @@ const nextConfig: NextConfig = {
   // install on x64. Keep it out of the server bundle; the app does not use next/image.
   serverExternalPackages: ["@next/safe-image-optimization", "unpdf"],
   images: { unoptimized: true },
+  // Amplify injects these for an app with a backend. The browser client needs
+  // them inlined; both are safe to ship (the key only grants `anon`).
+  env: {
+    AMPLIFY_BACKEND_URL: process.env.AMPLIFY_BACKEND_URL ?? "",
+    AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

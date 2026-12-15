@@ -1,13 +1,13 @@
 # Billing — Paddle
 
-Status: **deployed to Amplify Gen3 with Clerk development auth and Paddle sandbox checkout/webhooks. A real sandbox checkout completed and the webhook upgraded the demo account to Pro; deployed Pro E2E passes 17/17.**
+Status: **Amplify Gen3 backend auth (email/password) replaces Clerk; local auth E2E passes 10/10. Paddle sandbox checkout/webhooks are wired; the deployed app still needs a backend deploy before the new auth is live.**
 
 Done:
 
-- Clerk email login installed, with same-origin `/sign-in` and `/sign-up` pages.
+
 - Projects are scoped to the signed-in Clerk user (`ownerId`); legacy unowned projects are hidden.
 - Sandbox catalog created: Klarity Pro, $15/month and $144/year.
-- All Paddle and Clerk env vars are present locally (see `npm run check:secrets`).
+- All Paddle env vars are present locally; `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` are injected by `aws amplifygen3 local run` / deployments (see `npm run check:secrets`).
 - `POST /api/billing/checkout` creates a Paddle transaction and returns its ID for the Paddle.js overlay.
 - `POST /api/billing/webhook` verifies `Paddle-Signature`, syncs subscriptions/customers into DynamoDB, and is idempotent/order-safe.
 - `GET /api/billing` returns plan, subscription and limits.
@@ -18,11 +18,11 @@ Done:
 - Deployed smoke: `BASE_URL=https://klarity-oam9t2.amplify.app npm run test:e2e:deployed:smoke` (18 checks).
 - Platform E2E: `node scripts/platform-e2e.mjs` (13 checks) and `node scripts/platform-pro-e2e.mjs` (17 checks).
 - Paddle sandbox checkout completed with test card; webhook created an active subscription and unlocked Pro.
-- Clerk development auth works on the deployed URL: public pages load first, and a pre-Clerk guard redirects direct protected navigations to `/sign-in` so CloudFront never receives the oversized dev-browser handshake URL.
+- Amplify Auth E2E: `npm run test:e2e:auth` against `aws amplifygen3 local run` (10 checks: sign-up, session reload, profile, sign-out, protected redirect, sign-in).
 
 Decisions:
 
-- **Identity:** email login. Recommended provider: **Clerk** (hosted email codes; no SMTP setup).
+- **Identity:** email/password login with **Amplify Auth** (Gen 3 backend); no third-party identity provider.
 - **Plan:** Free and Pro. Pro gates advanced outputs and higher limits.
 - **Catalog:** Klarity Pro, USD, tax category `saas`.
   - $15.00 / month
@@ -53,14 +53,14 @@ Add locally to `.env.local` and to Amplify Gen3 secrets for the deployed app.
 | `PADDLE_PRO_PRODUCT_ID` | server | `pro_...` |
 | `PADDLE_PRO_MONTHLY_PRICE_ID` | server/client | `pri_...` |
 | `PADDLE_PRO_ANNUAL_PRICE_ID` | server/client | `pri_...` |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | client | Clerk app |
-| `CLERK_SECRET_KEY` | server secret | Clerk app |
+| `AMPLIFY_BACKEND_URL` | client/server | Injected by Amplify; `aws amplifygen3 backend info -e <env>` |
+| `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | client | Injected by Amplify; safe to ship (`anon` only) |
 
 Never commit `.env.local` or paste secrets into chat.
 
 ## What is still needed
 
-1. **Clerk app confirmation:** the deployed app uses the development instance `hardy-earwig-2761`. Protected routes redirect cleanly to `/sign-in`; production Clerk (custom domain + production keys) is future work. Automated sign-up is blocked by Clerk bot protection, so sign up manually once.
+1. **Backend deploy:** run `aws amplifygen3 deploy -e production` so the app gets its Amplify Auth backend; then create the demo user with `aws amplifygen3 backend user create`.
 2. **Paddle portal:** the customer-portal-session scope is now added and the billing E2E returns a portal URL. The route still falls back to a subscription management URL if the scope is later removed.
 3. **Webhook destination:** the sandbox has **klarity app** pointing at `https://klarity-oam9t2.amplify.app/api/billing/webhook` with the subscription/transaction events. For local end-to-end events, point a temporary destination at a tunnel to `http://localhost:4317/api/billing/webhook`.
 4. **Sandbox default payment link:** the shared sandbox account currently uses an Actionbox preview URL. Klarity passes its own `successUrl` to checkout; set a Klarity-specific default before production.
@@ -85,7 +85,7 @@ Server-side gates are authoritative; UI locks are only guidance.
 
 ## Implementation plan
 
-1. Add Clerk auth, protect workspace routes, add `ownerId` to projects and scope all project queries.
+1. Add Amplify Auth, protect workspace routes, add `ownerId` to projects and scope all project queries.
 2. Add `src/lib/entitlements.ts`: read subscription state, Free/Pro limits, `assertPro` helpers.
 3. Add DynamoDB records:
    - `ACCOUNT#<userId>` → plan, Paddle customer ID

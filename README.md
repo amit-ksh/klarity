@@ -4,14 +4,14 @@
 
 Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. It discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews. Upload full-text PDFs for page-level provenance, analyse a CSV dataset, and draft a complete manuscript from the review, evidence, gaps and data.
 
-> Status: **deployed on Amplify Gen3** (2026-12-15) — account 652086271768, `ap-southeast-2`, DynamoDB + real Fireworks inference. The latest build includes Clerk development auth, Paddle sandbox checkout/webhooks, full-text PDFs, dataset analysis and full manuscripts. Inngest Cloud sync, production Clerk/domain and the clean domain remain. See [docs/PLAN.md](docs/PLAN.md) and [docs/BILLING.md](docs/BILLING.md).
+> Status: **deployed on Amplify Gen3** (2026-12-15) — account 652086271768, `ap-southeast-2`, DynamoDB + real Fireworks inference. The latest build uses Amplify Auth (Gen 3 backend, email/password) instead of Clerk, plus Paddle sandbox checkout/webhooks, full-text PDFs, dataset analysis and full manuscripts. Deploying the new auth backend and the clean domain remain. See [docs/PLAN.md](docs/PLAN.md) and [docs/BILLING.md](docs/BILLING.md).
 
 ## Live
 
 - **App:** https://klarity-oam9t2.amplify.app (Amplify Gen3, account **652086271768**, `ap-southeast-2`)
 - **Data:** DynamoDB `KlarityTable` in the same account/region
 - **Verified:** `/api/health` → `dynamodb`, `llm:true`, `runtime:inngest`, `auth:true`, `billing:true`; deployed smoke **18/18**; authenticated platform E2E **13/13**; deployed Pro E2E **17/17** (PDF, CSV, manuscript, Paddle portal). Paddle sandbox checkout completed and the webhook upgraded the demo account to Pro.
-- **Auth:** Clerk development instance; protected routes redirect to `/sign-in` on the Amplify URL. Production Clerk/domain is future work.
+- **Auth:** Amplify Auth (Gen 3 backend, email/password). Local stack verified with `npm run test:e2e:auth`; the deployed app needs a backend deploy before the new auth is live.
 - **Inngest Cloud:** app synced to `https://klarity-oam9t2.amplify.app/api/inngest`; latest registration completed after the auth/billing deploy.
 - **Domain:** `klarity.amplify.app` is still reserved by Amplify after deleting the old app; the recreated app has the `-oam9t2` suffix. The old CloudFront/SST fallback has been removed.
 - **Deploys:** manual via `aws amplifygen3 deploy --env production --region ap-southeast-2 --profile actionbox`

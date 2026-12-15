@@ -1,14 +1,27 @@
 {
   "name": "klarity",
   "env": {
-    "production": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "Klarity",
+          "emailAndPassword": { "enabled": true }
+        }
+      }
+    },
     "preview": {}
   },
   "deploy": {
     "install": "npm ci",
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Klarity",
+      "emailAndPassword": { "enabled": true },
+      // The dev server started outside `aws amplifygen3 local run` (npm run dev, port 4317).
+      "trustedOrigins": ["http://localhost:4317"]
+    }
   }
-  // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
-  // "backend": {}
 }

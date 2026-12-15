@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
+import { AuthProvider } from "@/components/auth/AuthProvider";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -17,11 +17,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <ClerkProvider>
-          <Providers>
+        <Providers>
+          <AuthProvider>
             <AnalyticsProvider>{children}</AnalyticsProvider>
-          </Providers>
-        </ClerkProvider>
+          </AuthProvider>
+        </Providers>
       </body>
     </html>
   );

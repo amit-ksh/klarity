@@ -68,16 +68,14 @@ async function waitFor(fn, label, timeout = 300_000) {
 try {
   console.log(`\nPlatform Pro E2E — ${base}\n`);
 
-  await page.goto(`${base}/sign-in`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${base}/sign-in`, { waitUntil: "networkidle" });
+  await page.locator('input[name="email"]').first().fill(email);
+  await page.locator('input[name="password"]').first().fill(password);
+  await page.getByRole("button", { name: /^sign in$/i }).first().click();
   await page
-    .locator('input[name="identifier"], input[name="emailAddress"], input[type="email"]')
-    .first()
-    .fill(email);
-  await page.getByRole("button", { name: /continue/i }).first().click();
-  await page.locator('input[name="password"], input[type="password"]').first().fill(password);
-  await page.getByRole("button", { name: /continue|sign in/i }).first().click();
-  await page.waitForTimeout(6_000);
-  check("Clerk login completed", !page.url().includes("/sign-in"), page.url());
+    .waitForFunction(() => !location.pathname.startsWith("/sign-in"), null, { timeout: 30_000 })
+    .catch(() => {});
+  check("Amplify login completed", !page.url().includes("/sign-in"), page.url());
 
   const billing = await api("/api/billing");
   check("demo account is Pro", billing.body?.plan === "pro", billing.body?.plan);

@@ -1,7 +1,7 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
+import { useAuthUser } from "@/components/auth/AuthProvider";
 import { buttonStyles, type ButtonVariant } from "@/components/ui";
 import { getPaddle } from "@/lib/paddle-client";
 
@@ -16,12 +16,12 @@ export function UpgradeButton({
   variant?: ButtonVariant;
   className?: string;
 }) {
-  const { isSignedIn } = useAuth();
+  const { user, loading: authLoading } = useAuthUser();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function start() {
-    if (!isSignedIn) {
+    if (!authLoading && !user) {
       const target = `${window.location.pathname}${window.location.search}`;
       window.location.href = `/sign-in?redirect_url=${encodeURIComponent(target)}`;
       return;

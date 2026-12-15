@@ -34,8 +34,8 @@ const set = (key) => env(key).trim().length > 0;
 
 const groups = [
   {
-    title: "Clerk (email login)",
-    required: ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"],
+    title: "Amplify Auth (email login)",
+    required: ["AMPLIFY_BACKEND_URL", "AMPLIFY_BACKEND_PUBLISHABLE_KEY"],
   },
   {
     title: "Paddle (billing)",
@@ -81,16 +81,17 @@ for (const group of groups) {
   }
 }
 
-const clerkPk = env("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
-const clerkSk = env("CLERK_SECRET_KEY");
-if (clerkPk && clerkSk) {
-  const pkTest = clerkPk.startsWith("pk_test_");
-  const skTest = clerkSk.startsWith("sk_test_");
-  if (pkTest !== skTest) {
+const backendUrl = env("AMPLIFY_BACKEND_URL");
+if (backendUrl) {
+  try {
+    const parsed = new URL(backendUrl);
+    if (parsed.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(parsed.hostname)) {
+      failures++;
+      console.log("\n✗ AMPLIFY_BACKEND_URL must use https outside localhost.");
+    }
+  } catch {
     failures++;
-    console.log("\n✗ Clerk key mismatch: publishable and secret keys are from different environments.");
-  } else {
-    console.log(`\n· Clerk environment: ${pkTest ? "development (test keys)" : "production"}`);
+    console.log("\n✗ AMPLIFY_BACKEND_URL is not a valid URL.");
   }
 }
 

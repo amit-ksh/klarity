@@ -12,3 +12,6 @@ sst-env.d.ts
 # Amplify build output
 .amplify-hosting
 /.amplify/
+
+.secrets/
+/amplify.local.json

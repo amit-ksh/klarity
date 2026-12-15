@@ -1,5 +1,5 @@
 /*
- * Public deployed smoke — no Clerk session required.
+ * Public deployed smoke — no signed-in session required.
  * BASE_URL=https://<url> npm run test:e2e:deployed:smoke
  */
 const BASE = process.env.BASE_URL;
@@ -47,22 +47,16 @@ async function main() {
   const csp = home.headers.get("content-security-policy") ?? "";
   check("home 200", home.status === 200, String(home.status));
   check("CSP frame-ancestors", csp.includes("frame-ancestors 'none'"));
-  check("CSP Clerk", csp.includes("clerk.accounts.dev"));
+  check("CSP backend", csp.includes("connect-src") && !csp.includes("clerk.accounts.dev"));
   check("CSP Paddle", csp.includes("paddle.com"));
   check("nosniff", home.headers.get("x-content-type-options") === "nosniff");
 
   const projects = await fetch(BASE + "/projects", { redirect: "manual" });
   const location = projects.headers.get("location") ?? "";
-  // A browser that loaded a public page first gets a same-origin /sign-in
-  // redirect. A cookie-less client on a Clerk development instance gets the
-  // dev-browser 404 until Clerk.js establishes its cookie.
+  // A cookie-less client is redirected to the same-origin sign-in page.
   const browserRedirect = projects.status === 307 && location.startsWith("/sign-in");
-  const devBrowserMissing = projects.status === 404;
-  check("projects requires auth", browserRedirect || devBrowserMissing, String(projects.status));
-  check("sign-in redirect is same-origin or dev-browser handshake", browserRedirect || devBrowserMissing, location);
-  if (devBrowserMissing) {
-    console.log("  · cookie-less client: Clerk dev-browser 404 (browser flow checked separately)");
-  }
+  check("projects requires auth", browserRedirect, String(projects.status));
+  check("sign-in redirect is same-origin", browserRedirect, location);
 
   const signIn = await fetch(BASE + "/sign-in");
   check("sign-in page 200", signIn.status === 200, String(signIn.status));

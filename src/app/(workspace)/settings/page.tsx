@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useUser } from "@clerk/nextjs";
+import { useAuthUser } from "@/components/auth/AuthProvider";
 import { useEffect, useState } from "react";
 import { clearProfile, defaultProfile, useProfile } from "@/lib/profile";
 import { Button, Panel, Tag } from "@/components/ui";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 
 export default function SettingsPage() {
-  const { user } = useUser();
+  const { user } = useAuthUser();
   const [profile, save] = useProfile();
   const [form, setForm] = useState(profile);
   const [saved, setSaved] = useState(false);
@@ -61,11 +61,9 @@ export default function SettingsPage() {
         </form>
       </Panel>
 
-      <Panel title="Account" subtitle="Managed by Clerk" className="mt-4">
-        <p className="text-sm text-fg">{user?.fullName || "Signed-in researcher"}</p>
-        <p className="mt-1 text-sm text-muted">
-          {user?.primaryEmailAddress?.emailAddress ?? "No primary email"}
-        </p>
+      <Panel title="Account" subtitle="Managed by Amplify Auth" className="mt-4">
+        <p className="text-sm text-fg">{user?.name || "Signed-in researcher"}</p>
+        <p className="mt-1 text-sm text-muted">{user?.email ?? "No email address"}</p>
         <Link
           href="/profile"
           className="mt-4 inline-flex text-xs text-muted underline-offset-2 hover:text-fg hover:underline"

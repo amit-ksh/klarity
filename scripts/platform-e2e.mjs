@@ -56,26 +56,22 @@ async function waitFor(fn, label, timeout = 300_000) {
 try {
   console.log(`\nPlatform E2E — ${base}\n`);
 
-  await page.goto(`${base}/sign-in`, { waitUntil: "domcontentloaded" });
-  const emailInput = page
-    .locator('input[name="identifier"], input[name="emailAddress"], input[type="email"]')
-    .first();
+  await page.goto(`${base}/sign-in`, { waitUntil: "networkidle" });
+  const emailInput = page.locator('input[name="email"]').first();
   await emailInput.waitFor({ state: "visible", timeout: 30_000 });
   await emailInput.fill(email);
-  await page.getByRole("button", { name: /continue/i }).first().click();
+  await page.locator('input[name="password"]').first().fill(password);
+  await page.getByRole("button", { name: /^sign in$/i }).first().click();
 
-  const passwordInput = page.locator('input[name="password"], input[type="password"]').first();
-  await passwordInput.waitFor({ state: "visible", timeout: 15_000 });
-  await passwordInput.fill(password);
-  await page.getByRole("button", { name: /continue|sign in/i }).first().click();
-
-  await page.waitForTimeout(6_000);
+  await page
+    .waitForFunction(() => !location.pathname.startsWith("/sign-in"), null, { timeout: 30_000 })
+    .catch(() => {});
   if (page.url().includes("/sign-in")) {
     console.log("Login still on sign-in page. Body:");
     console.log((await page.locator("body").innerText()).slice(0, 800));
     throw new Error("Login did not complete");
   }
-  check("Clerk login completed", !page.url().includes("/sign-in"), page.url());
+  check("Amplify login completed", !page.url().includes("/sign-in"), page.url());
 
   await page.goto(`${base}/projects`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(3_000);
