@@ -17,6 +17,20 @@ export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
 
   return (
     <div className="mt-3 w-full border-t border-ink/10 pt-3 pb-0">
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("klarity-feedback-open"))}
+        title="Give feedback"
+        className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink"
+      >
+        <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12a8 8 0 0 1-8 8H4l2.2-3.2A8 8 0 1 1 21 12Z" />
+            <path d="M8.5 11.5h7M8.5 8.5h4.5" />
+          </svg>
+        </span>
+        <span className={collapsed ? "hidden" : "hidden lg:block"}>Feedback</span>
+      </button>
       <Link
         href="/settings"
         title="Settings"

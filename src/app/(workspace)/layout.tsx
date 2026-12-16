@@ -1,3 +1,4 @@
+import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { MascotAssistant } from "@/components/mascot/MascotAssistant";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { ProjectRail } from "@/components/workspace/ProjectRail";
@@ -13,6 +14,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
           {children}
           <MascotAssistant />
           <OnboardingTour />
+          <FeedbackDialog />
         </ThemedContent>
       </div>
     </ThemeProvider>
