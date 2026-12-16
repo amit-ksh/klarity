@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { toBibtex } from "@/lib/citations";
+import { preflightChecks, preflightSummary, type PreflightStatus } from "@/lib/preflight";
 import { suggestVenues } from "@/lib/venues";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
@@ -16,12 +17,20 @@ const TEMPLATES: { label: string; file: string }[] = [
   { label: "Systematic review (PRISMA)", file: "systematic-review.md" },
 ];
 
-function SubmissionPanel({ papers }: { papers: ProjectBundle["papers"] }) {
-  const venues = suggestVenues(papers);
+const PREFLIGHT_ICON: Record<PreflightStatus, { mark: string; tone: "mint" | "acid" | "ember"; label: string }> = {
+  pass: { mark: "✓", tone: "mint", label: "Pass" },
+  warn: { mark: "!", tone: "acid", label: "Check" },
+  fail: { mark: "✕", tone: "ember", label: "Fix" },
+};
+
+function SubmissionPanel({ bundle }: { bundle: ProjectBundle }) {
+  const venues = suggestVenues(bundle.papers);
+  const checks = preflightChecks(bundle);
+  const summary = preflightSummary(checks);
   return (
     <Panel
       title="Submission & templates"
-      subtitle="Venues suggested from your library · manuscript templates · pre-submission checklist"
+      subtitle="Venues suggested from your library · manuscript templates · automated pre-submission checks"
     >
       <div className="space-y-5">
         <div>
@@ -64,7 +73,47 @@ function SubmissionPanel({ papers }: { papers: ProjectBundle["papers"] }) {
         </div>
 
         <div>
-          <p className="label mb-2">Pre-submission checklist</p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="label">Pre-submission checks</p>
+            <div className="flex flex-wrap gap-2">
+              <Tag tone="mint">{summary.pass} pass</Tag>
+              <Tag tone="acid">{summary.warn} check</Tag>
+              <Tag tone="ember">{summary.fail} fix</Tag>
+            </div>
+          </div>
+          <ul className="divide-y divide-line" aria-label="Pre-submission checks">
+            {checks.map((c) => {
+              const meta = PREFLIGHT_ICON[c.status];
+              return (
+                <li key={c.id} className="flex items-start gap-3 py-2 text-xs leading-5">
+                  <span
+                    aria-label={meta.label}
+                    className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center border text-[10px] ${
+                      c.status === "pass"
+                        ? "border-mint/50 text-mint"
+                        : c.status === "warn"
+                          ? "border-acid/50 text-acid"
+                          : "border-ember/50 text-ember"
+                    }`}
+                  >
+                    {meta.mark}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-medium text-fg">{c.label}</span>
+                    <span className="block text-muted">{c.detail}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-[11px] leading-4 text-muted">
+            Automated checks run live on the current project data. Retraction checks come from the
+            Integrity tab; always verify citations and journal requirements yourself.
+          </p>
+        </div>
+
+        <div>
+          <p className="label mb-2">Manual checklist</p>
           <ul className="ml-4 list-disc space-y-1 text-xs leading-5 text-muted">
             <li>Research question answered in the Abstract and Conclusion.</li>
             <li>Every citation [n] verified against its source.</li>
@@ -318,7 +367,7 @@ export function PaperTab({
         </p>
       )}
 
-      <SubmissionPanel papers={papers} />
+      <SubmissionPanel bundle={bundle} />
 
       <SourceSheet target={source} onClose={() => setSource(null)} />
     </div>

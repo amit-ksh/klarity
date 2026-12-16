@@ -59,7 +59,7 @@ Billing checks need a second server with real entitlement state:
 KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 KLARITY_BILLING_TEST=1 npm run start
 npm run test:e2e:billing   # Paddle sandbox transaction + signed webhooks + Free/Pro gates
 ```
-Also available: `npm run test:e2e:live` (real OpenAlex, `KLARITY_FIXTURES=0`), `npm run test:e2e:inngest` (durable workflow; start `npm run dev:inngest` and use `KLARITY_RUNTIME=inngest`), `npm run test:e2e:quota` (start with `MAX_ACTIVE_PROJECTS=1 MAX_PROJECTS_PER_DAY=0`), and `npm run test:e2e:llm` (real inference; uses `LLM_API_KEY` and costs a small amount). The suite covers API validation, the full pipeline, all workspace pages, ratings, notes/memory, monitor checks and deletion. CI runs typecheck, build and the inline suite on every push.
+Also available: `npm run test:e2e:research` (screening, reference import, annotations, statistics, draft edits, exports), `npm run test:e2e:figures` (Mermaid, molecules, charts, tables, PubChem, downloads), `npm run test:e2e:collab` (share links, guest/owner comments, integrity checks, pre-submission checks), `npm run test:e2e:live` (real OpenAlex, `KLARITY_FIXTURES=0`), `npm run test:e2e:inngest` (durable workflow; start `npm run dev:inngest` and use `KLARITY_RUNTIME=inngest`), `npm run test:e2e:quota` (start with `MAX_ACTIVE_PROJECTS=1 MAX_PROJECTS_PER_DAY=0`), and `npm run test:e2e:llm` (real inference; uses `LLM_API_KEY` and costs a small amount). The suite covers API validation, the full pipeline, all workspace pages, ratings, notes/memory, monitor checks and deletion. CI runs typecheck, build and the inline suite on every push.
 
 If `/api/health` reports `llm: true` but insights are marked `heuristic`, check the model id. Fireworks returns `404 Model not found, inaccessible, and/or not deployed` for a model your account cannot use; list the models available to your key at `GET $LLM_BASE_URL/models`.
 
@@ -96,6 +96,13 @@ Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory.
 - **Data** analyses a CSV (up to 5 MB) into descriptive statistics and Pearson correlations; the preview shows the first five rows.
 - **Paper** drafts a complete manuscript (Abstract → Conclusion) from the review, evidence graph, gaps, research memory and dataset. Citations are clickable; the references section is appended automatically.
 - The workspace rail lists the user's projects and has local **profile** and **settings** pages at the bottom. These are browser-local for the anonymous demo; real authentication is post-hackathon.
+
+## Collaboration & research integrity
+
+- **Share** tab creates read-only public links (`/share/<token>`). Visitors see the review, manuscript, figures, evidence themes, gaps, references and comments; notes, memory, screening trail, pipeline log, insights and account ids are never exposed. Links can be revoked and comments toggled per link.
+- **Comments** live in the Share tab: the owner comments on the project, review, manuscript or a figure; guests with comment-enabled links post with a display name (rate-limited, no account required).
+- **Integrity** tab checks every reference against OpenAlex (`is_retracted`, `is_parody`, by DOI or title match) and runs local flags (missing DOI/metadata, preprint, duplicates). Results are cached per paper and can be re-run.
+- **Paper → Pre-submission checks** runs live automated checks: retracted/parody references, reference metadata, duplicates, screening completeness, citation resolution, manuscript sections, figure captions and dataset/statistics — alongside the manual author checklist.
 
 ## Deploy (AWS)
 

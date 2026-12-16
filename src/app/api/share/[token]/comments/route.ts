@@ -1,0 +1,55 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { CommentSchema, GuestCommentInput } from "@/lib/schemas";
+import * as repo from "@/lib/repo";
+import { getSharedProject, stripAuthorId } from "@/lib/share";
+import { guard } from "@/lib/security";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const shared = await getSharedProject(token);
+  if (!shared) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  return NextResponse.json({ comments: shared.comments });
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  const blocked = guard(req, "share:comment", 10, 60_000);
+  if (blocked) return blocked;
+  const { token } = await params;
+
+  const link = await repo.getShareLink(token);
+  if (!link) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  if (!link.allowComments) {
+    return NextResponse.json({ error: "Comments are disabled on this link" }, { status: 403 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Expected a JSON body" }, { status: 400 });
+  }
+  const parsed = GuestCommentInput.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Add your name and a comment" }, { status: 400 });
+  }
+  if (parsed.data.target === "figure" && parsed.data.targetId) {
+    const figure = await repo.getFigure(link.projectId, parsed.data.targetId);
+    if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
+  }
+
+  const comment = CommentSchema.parse({
+    id: repo.uid("c_"),
+    projectId: link.projectId,
+    target: parsed.data.target,
+    targetId: parsed.data.target === "figure" ? parsed.data.targetId : null,
+    authorName: parsed.data.authorName,
+    authorId: null,
+    body: parsed.data.body,
+    createdAt: new Date().toISOString(),
+  });
+  await repo.saveComment(link.projectId, comment);
+  return NextResponse.json({ comment: stripAuthorId(comment) }, { status: 201 });
+}

@@ -3,10 +3,12 @@ import { db } from "./store";
 import type {
   Annotation,
   BillingCustomer,
+  Comment,
   DatasetAnalysis,
   EvidenceGraph,
   Figure,
   Gap,
+  IntegrityResult,
   LogEntry,
   Manuscript,
   MemoryDigest,
@@ -18,6 +20,7 @@ import type {
   ProjectBundle,
   Review,
   ScreeningDecision,
+  ShareLink,
   Subscription,
 } from "./schemas";
 
@@ -249,6 +252,63 @@ export async function updateManuscriptMarkdown(projectId: string, markdown: stri
   return next;
 }
 
+/* ── share links, comments & integrity ── */
+
+const SHARE_PK = (token: string) => `SHARE#${token}`;
+
+export async function saveShareLink(link: ShareLink) {
+  await db.put(P(link.projectId), `SHARE#${link.token}`, link);
+  await db.put(SHARE_PK(link.token), "META", link);
+}
+
+export async function listShareLinks(projectId: string) {
+  return (await db.query<ShareLink>(P(projectId), "SHARE#"))
+    .map((r) => r.value)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const getShareLink = (token: string) => db.get<ShareLink>(SHARE_PK(token), "META");
+
+export async function updateShareLink(projectId: string, token: string, allowComments: boolean) {
+  const cur = await getShareLink(token);
+  if (!cur || cur.projectId !== projectId) return null;
+  const next = { ...cur, allowComments };
+  await saveShareLink(next);
+  return next;
+}
+
+export async function deleteShareLink(projectId: string, token: string) {
+  const cur = await getShareLink(token);
+  if (!cur || cur.projectId !== projectId) return false;
+  await db.del(P(projectId), `SHARE#${token}`);
+  await db.del(SHARE_PK(token), "META");
+  return true;
+}
+
+export async function saveComment(projectId: string, comment: Comment) {
+  await db.put(P(projectId), `COMMENT#${comment.createdAt}#${comment.id}`, comment);
+}
+
+export async function listComments(projectId: string) {
+  return (await db.query<Comment>(P(projectId), "COMMENT#"))
+    .map((r) => r.value)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function deleteComment(projectId: string, commentId: string) {
+  const rows = await db.query<Comment>(P(projectId), "COMMENT#");
+  const row = rows.find((r) => r.value.id === commentId);
+  if (row) await db.del(P(projectId), row.sk);
+  return Boolean(row);
+}
+
+export const saveIntegrity = (projectId: string, result: IntegrityResult) =>
+  db.put(P(projectId), `INTEGRITY#${result.paperId}`, result);
+
+export async function listIntegrity(projectId: string) {
+  return (await db.query<IntegrityResult>(P(projectId), "INTEGRITY#")).map((r) => r.value);
+}
+
 /* ── notes ── */
 
 export const saveNote = (id: string, n: Note) => db.put(P(id), `NOTE#${n.createdAt}#${n.id}`, n);
@@ -304,6 +364,9 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     figures: pref<Figure>("FIGURE#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     screening: pref<ScreeningDecision>("SCREENING#"),
     annotations: pref<Annotation>("ANNOTATION#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    shareLinks: pref<ShareLink>("SHARE#").sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    comments: pref<Comment>("COMMENT#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    integrity: pref<IntegrityResult>("INTEGRITY#"),
     log: pref<LogEntry>("LOG#").slice(-200),
   };
 }

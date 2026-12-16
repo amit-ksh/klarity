@@ -378,10 +378,13 @@ export function FigureView({
   figure,
   projectId,
   dataset,
+  imageBase,
 }: {
   figure: Figure;
   projectId: string;
   dataset?: DatasetAnalysis | null;
+  /** Override the base path for image figures (used by the public share view). */
+  imageBase?: string;
 }) {
   if (figure.kind === "mermaid") return <MermaidDiagram source={figure.source} />;
   if (figure.kind === "molecule") return <MoleculeDiagram smiles={figure.source} />;
@@ -392,7 +395,7 @@ export function FigureView({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/api/projects/${projectId}/figures/${figure.id}/image`}
+      src={`${imageBase ?? `/api/projects/${projectId}`}/figures/${figure.id}/image`}
       alt={figure.caption || figure.title}
       className="mx-auto max-h-[420px] w-auto max-w-full rounded-[2px] bg-panel-2 object-contain"
     />

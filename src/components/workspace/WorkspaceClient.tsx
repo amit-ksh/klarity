@@ -19,6 +19,7 @@ import { DataTab } from "./DataTab";
 import { EvidenceTab } from "./EvidenceTab";
 import { FiguresTab } from "./FiguresTab";
 import { GapsTab } from "./GapsTab";
+import { IntegrityTab } from "./IntegrityTab";
 import { LibraryTab } from "./LibraryTab";
 import { MemoryTab } from "./MemoryTab";
 import { MonitorTab } from "./MonitorTab";
@@ -26,6 +27,7 @@ import { PaperTab } from "./PaperTab";
 import { PipelineTab } from "./PipelineTab";
 import { ReviewTab } from "./ReviewTab";
 import { ScreeningTab } from "./ScreeningTab";
+import { ShareTab } from "./ShareTab";
 import { isRunning, statusLabel, statusTone } from "./status";
 
 type Tab =
@@ -39,6 +41,8 @@ type Tab =
   | "data"
   | "figures"
   | "paper"
+  | "integrity"
+  | "share"
   | "pipeline";
 
 const TAB_IDS: Tab[] = [
@@ -52,6 +56,8 @@ const TAB_IDS: Tab[] = [
   "data",
   "figures",
   "paper",
+  "integrity",
+  "share",
   "pipeline",
 ];
 const isTab = (value: string | null): value is Tab =>
@@ -193,6 +199,8 @@ export function WorkspaceClient({ id }: { id: string }) {
     { id: "data", label: "Data", count: dataset ? 1 : 0 },
     { id: "figures", label: "Figures", count: figures.length },
     { id: "paper", label: "Paper", count: manuscript ? 1 : 0 },
+    { id: "integrity", label: "Integrity", count: bundle.integrity.length },
+    { id: "share", label: "Share", count: bundle.comments.length },
     { id: "pipeline", label: "Pipeline", count: log.length },
   ];
 
@@ -340,6 +348,8 @@ export function WorkspaceClient({ id }: { id: string }) {
             onChanged={invalidate}
           />
         )}
+        {tab === "integrity" && <IntegrityTab bundle={bundle} onChanged={invalidate} />}
+        {tab === "share" && <ShareTab bundle={bundle} onChanged={invalidate} />}
         {tab === "pipeline" && <PipelineTab bundle={bundle} />}
       </div>
 

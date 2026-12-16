@@ -345,6 +345,88 @@ export const TableSpecSchema = z.object({
 });
 export type TableSpec = z.infer<typeof TableSpecSchema>;
 
+/* ───────────────────────── Sharing & comments ───────────────────────── */
+
+export const ShareLinkSchema = z.object({
+  token: z.string(),
+  projectId: z.string(),
+  allowComments: z.boolean().default(true),
+  createdAt: z.string(),
+});
+export type ShareLink = z.infer<typeof ShareLinkSchema>;
+
+export const CreateShareInput = z.object({
+  allowComments: z.boolean().default(true),
+});
+
+export const UpdateShareInput = z.object({
+  token: z.string().min(1),
+  allowComments: z.boolean(),
+});
+
+export const CommentTargetSchema = z.enum(["general", "review", "manuscript", "figure"]);
+export type CommentTarget = z.infer<typeof CommentTargetSchema>;
+
+export const CommentSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  target: CommentTargetSchema.default("general"),
+  targetId: z.string().nullable().default(null),
+  authorName: z.string().min(1).max(80),
+  /** null for comments left by a guest through a share link */
+  authorId: z.string().nullable().default(null),
+  body: z.string().min(1).max(4000),
+  createdAt: z.string(),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
+export const CommentInput = z.object({
+  target: CommentTargetSchema.default("general"),
+  targetId: z.string().nullable().default(null),
+  body: z.string().trim().min(1).max(4000),
+});
+
+export const GuestCommentInput = CommentInput.extend({
+  authorName: z.string().trim().min(1).max(80),
+});
+
+/** A comment as shown on a public share page (no internal account id). */
+export type SharedComment = Omit<Comment, "authorId">;
+
+/** Read-only project view served to anyone holding a share link. */
+export type SharedProject = {
+  share: { allowComments: boolean; createdAt: string };
+  project: Pick<Project, "title" | "question" | "status" | "updatedAt">;
+  papers: Paper[];
+  review: Review | null;
+  manuscript: Manuscript | null;
+  figures: Figure[];
+  graph: EvidenceGraph | null;
+  gaps: Gap[];
+  dataset: DatasetAnalysis | null;
+  comments: SharedComment[];
+  integrity: IntegrityResult[];
+};
+
+/* ───────────────────────── Research integrity ───────────────────────── */
+
+export const IntegrityStatusSchema = z.enum(["clear", "retracted", "parody", "error"]);
+export type IntegrityStatus = z.infer<typeof IntegrityStatusSchema>;
+
+export const IntegrityResultSchema = z.object({
+  paperId: z.string(),
+  status: IntegrityStatusSchema,
+  retracted: z.boolean().default(false),
+  parody: z.boolean().default(false),
+  checkedAt: z.string(),
+  source: z.enum(["openalex", "fixture"]).default("openalex"),
+  matchedTitle: z.string().nullable().default(null),
+  matchedDoi: z.string().nullable().default(null),
+  /** Local metadata flags, e.g. missing-doi, duplicate, preprint, unverified. */
+  flags: z.array(z.string()).default([]),
+});
+export type IntegrityResult = z.infer<typeof IntegrityResultSchema>;
+
 /* ───────────────────────── Full manuscript ───────────────────────── */
 
 export const ManuscriptSchema = z.object({
@@ -449,5 +531,8 @@ export type ProjectBundle = {
   figures: Figure[];
   screening: ScreeningDecision[];
   annotations: Annotation[];
+  shareLinks: ShareLink[];
+  comments: Comment[];
+  integrity: IntegrityResult[];
   log: LogEntry[];
 };

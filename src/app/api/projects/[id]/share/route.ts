@@ -1,0 +1,82 @@
+import { randomBytes } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { CreateShareInput, ShareLinkSchema, UpdateShareInput } from "@/lib/schemas";
+import * as repo from "@/lib/repo";
+import { getOwnedProject } from "@/lib/access";
+import { guard } from "@/lib/security";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
+  return NextResponse.json({ shareLinks: await repo.listShareLinks(id) });
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blocked = guard(req, "share:create", 20);
+  if (blocked) return blocked;
+  const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
+
+  let body: unknown = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
+  const parsed = CreateShareInput.safeParse(body ?? {});
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid share link settings" }, { status: 400 });
+  }
+
+  const link = ShareLinkSchema.parse({
+    token: randomBytes(18).toString("base64url"),
+    projectId: id,
+    allowComments: parsed.data.allowComments,
+    createdAt: new Date().toISOString(),
+  });
+  await repo.saveShareLink(link);
+  await repo.log(id, "share", "Created a read-only share link", { level: "info" });
+  return NextResponse.json({ shareLink: link }, { status: 201 });
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blocked = guard(req, "share:update", 60);
+  if (blocked) return blocked;
+  const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Expected a JSON body" }, { status: 400 });
+  }
+  const parsed = UpdateShareInput.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid share link update" }, { status: 400 });
+  }
+  const link = await repo.updateShareLink(id, parsed.data.token, parsed.data.allowComments);
+  if (!link) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  return NextResponse.json({ shareLink: link });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blocked = guard(req, "share:delete", 60);
+  if (blocked) return blocked;
+  const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
+
+  const token = req.nextUrl.searchParams.get("token");
+  if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 });
+  const removed = await repo.deleteShareLink(id, token);
+  if (!removed) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  await repo.log(id, "share", "Revoked a share link", { level: "info" });
+  return NextResponse.json({ revoked: true });
+}

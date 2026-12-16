@@ -1,0 +1,45 @@
+import "server-only";
+import * as repo from "./repo";
+import type { SharedComment, SharedProject } from "./schemas";
+
+export const stripAuthorId = (comment: SharedComment): SharedComment => ({
+  id: comment.id,
+  projectId: comment.projectId,
+  target: comment.target,
+  targetId: comment.targetId,
+  authorName: comment.authorName,
+  body: comment.body,
+  createdAt: comment.createdAt,
+});
+
+/**
+ * Build the read-only public view for a share token.
+ * Deliberately excludes private workspace data: notes, memory, monitor state,
+ * screening trail, pipeline log, insights and account ids.
+ */
+export async function getSharedProject(token: string): Promise<SharedProject | null> {
+  if (!token || token.length < 16) return null;
+  const share = await repo.getShareLink(token);
+  if (!share) return null;
+  const bundle = await repo.getBundle(share.projectId);
+  if (!bundle) return null;
+
+  return {
+    share: { allowComments: share.allowComments, createdAt: share.createdAt },
+    project: {
+      title: bundle.project.title,
+      question: bundle.project.question,
+      status: bundle.project.status,
+      updatedAt: bundle.project.updatedAt,
+    },
+    papers: bundle.papers,
+    review: bundle.review,
+    manuscript: bundle.manuscript,
+    figures: bundle.figures,
+    graph: bundle.graph,
+    gaps: bundle.gaps,
+    dataset: bundle.dataset,
+    comments: bundle.comments.map(stripAuthorId),
+    integrity: bundle.integrity,
+  };
+}
