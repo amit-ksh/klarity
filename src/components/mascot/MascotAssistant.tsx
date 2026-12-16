@@ -296,6 +296,17 @@ export function MascotAssistant() {
     setMessages((prev) => [...prev, { id: uid(), role: "assistant", text }]);
   }
 
+  async function askProject(pid: string | null, question: string, context?: string) {
+    const data = await callApi<{ answer: string }>(
+      pid ? `/api/projects/${pid}/ask` : "/api/ask",
+      {
+        method: "POST",
+        body: JSON.stringify({ question, context }),
+      },
+    );
+    return data.answer;
+  }
+
   async function summarizeProject(id: string) {
     const bundle = await callApi<{
       project: { title: string; status: string };
@@ -445,8 +456,25 @@ export function MascotAssistant() {
     }
 
     if (!pid) {
+      if (ctx?.text && /^(?:add|save|put)\b.*\bnote\b|^comment/i.test(lower)) {
+        return "Open a project first, then I can save the selection as a note or comment.";
+      }
       if (/share link|approve|draft|manuscript|integrity|monitor|note/.test(lower)) {
         return "Open a project first, then I can act on it.";
+      }
+      // No project open: answer questions/selection prompts across all projects.
+      const questionLike =
+        Boolean(ctx?.text) ||
+        /\?\s*$/.test(lower) ||
+        /^(what|which|how|why|who|when|where|explain|explan|explain|tell me|describe|summarise|summarize|does|do|is|are|can|should|could|give me|find related)\b/.test(
+          lower,
+        );
+      if (questionLike) {
+        try {
+          return await askProject(null, trimmed, ctx?.text);
+        } catch (e) {
+          return (e as Error).message || "I couldn't answer that right now.";
+        }
       }
       return "I couldn't match that. " + HELP;
     }
@@ -681,13 +709,7 @@ export function MascotAssistant() {
     }
 
     // Free-form questions: chat through the project data (LLM when configured).
-    const askQuestion = async (question: string) => {
-      const { answer } = await callApi<{ answer: string }>(`/api/projects/${pid}/ask`, {
-        method: "POST",
-        body: JSON.stringify({ question, context: ctx?.text }),
-      });
-      return answer;
-    };
+    const askQuestion = async (question: string) => askProject(pid, question, ctx?.text);
 
     if (ctx?.text && /\b(related|similar)\b.*\bpapers?\b|\bfind papers?\b.*\b(this|it|that)\b/i.test(lower)) {
       return await askQuestion(
@@ -757,8 +779,9 @@ export function MascotAssistant() {
         <section
           aria-label="Dash assistant"
           data-dash-ui="1"
+          style={{ maxHeight: "min(560px, calc(100dvh - 11rem))" }}
           className={clsx(
-            "pointer-events-auto max-h-[min(560px,calc(100dvh-5rem))] w-[min(360px,calc(100vw-1.5rem))] flex-col overflow-hidden border border-line bg-panel shadow-2xl",
+            "pointer-events-auto w-[min(360px,calc(100vw-1.5rem))] flex-col overflow-hidden border border-line bg-panel shadow-2xl",
             open ? "flex" : "hidden",
           )}
         >
