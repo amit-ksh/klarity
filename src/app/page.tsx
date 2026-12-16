@@ -64,20 +64,20 @@ export default function Home() {
         <section id="mascot" className="scroll-mt-16 pb-20">
           <div className="grid items-center gap-8 overflow-hidden border border-ink/15 bg-gradient-to-br from-[#e9e4ff] to-[#f7f4ff] p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr]">
             <div>
-              <p className="label text-ink/45">Meet Boba · your research bunny</p>
+              <p className="label text-ink/45">Meet Dash · your research bunny</p>
               <h2 className="mt-2 max-w-md text-3xl font-medium tracking-[-0.03em] text-ink md:text-4xl">
-                Ask Boba. It runs the workspace for you.
+                Ask Dash. It runs the workspace for you.
               </h2>
               <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">
-                Klarity comes with Boba, a boba-sipping bunny in the corner. Ask Boba anything about
+                Klarity comes with Dash, a boba-sipping bunny in the corner. Ask Dash anything about
                 your project, or tell it what to do by typing or talking: it switches tabs, drafts
                 your paper, approves the library, runs integrity checks, creates and updates share
-                links, adds comments and starts new projects. Boba stays out of your way until you
+                links, adds comments and starts new projects. Dash stays out of your way until you
                 call it.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {[
-                  "hey Boba, open review",
+                  "hey Dash, open review",
                   "what are the gaps?",
                   "draft full paper",
                   "create read-only share link",
@@ -94,14 +94,10 @@ export default function Home() {
                 href="/projects"
                 className={`${buttonStyles({ variant: "primary" })} mt-6 inline-flex`}
               >
-                Try Boba
+                Try Dash
               </Link>
             </div>
             <div className="relative flex items-center justify-center">
-              <div
-                aria-hidden
-                className="absolute h-56 w-56 rounded-full bg-white/60 blur-2xl sm:h-72 sm:w-72"
-              />
               <Mascot3D className="relative w-56 drop-shadow-[0_24px_36px_rgba(64,42,120,0.22)] sm:w-72" />
             </div>
           </div>

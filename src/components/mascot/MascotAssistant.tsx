@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { Mascot3D } from "./Mascot3D";
 
 type Msg = { id: string; role: "user" | "assistant"; text: string };
+type AskContext = { kind: "text" | "image"; label: string; text: string };
+type SelectionPopup = { x: number; y: number; text: string };
+type ImagePopup = { x: number; y: number; text: string; label: string };
 
 type SpeechRecognitionLike = {
   lang: string;
@@ -60,7 +63,7 @@ const TAB_WORDS: Record<string, string> = {
 };
 
 const HELP =
-  "I'm Boba, your research bunny. I can control the workspace and chat through your project. Try:\n• Ask anything: \"what are the gaps?\", \"summarise the review\", \"find papers about sleep\"\n• Navigate: \"open review\", \"open figures\", \"open settings\", \"go to projects\"\n• Act: \"approve library\", \"draft full paper\", \"run integrity checks\", \"check monitor\", \"add note check sample size\"\n• Update & share: \"rename project to …\", \"create read-only share link\", \"set share access to comment\", \"revoke share links\", \"comment on manuscript: looks good\", \"list comments\"\n• Projects: \"list projects\", \"open <project>\", \"create project Title | question\", \"tour\".";
+  "I'm Dash, your research bunny. I can control the workspace and chat through your project. Try:\n• Ask anything: \"what are the gaps?\", \"summarise the review\", \"find papers about sleep\"\n• Select text or click an image to ask about it, add it as a note or comment\n• Navigate: \"open review\", \"open figures\", \"open settings\", \"go to projects\"\n• Act: \"approve library\", \"draft full paper\", \"run integrity checks\", \"check monitor\", \"add note check sample size\"\n• Update & share: \"rename project to …\", \"create read-only share link\", \"set share access to comment\", \"revoke share links\", \"comment on manuscript: looks good\", \"list comments\"\n• Projects: \"list projects\", \"open <project>\", \"create project Title | question\", \"tour\".";
 
 const permissionLabel = (permission: string) =>
   permission === "read" ? "read-only" : permission === "edit" ? "can edit draft" : "can comment";
@@ -87,6 +90,10 @@ export function MascotAssistant() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [voiceMode, setVoiceMode] = useState(false);
   const [listening, setListening] = useState(false);
+  const [context, setContext] = useState<AskContext | null>(null);
+  const [selPopup, setSelPopup] = useState<SelectionPopup | null>(null);
+  const [imgPopup, setImgPopup] = useState<ImagePopup | null>(null);
+  const [panelMounted, setPanelMounted] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -94,8 +101,17 @@ export function MascotAssistant() {
   const projectId = pathname.match(/^\/projects\/([^/]+)/)?.[1] ?? null;
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) {
+      setPanelMounted(true);
+      inputRef.current?.focus();
+    }
   }, [open]);
+
+  // Warm the hidden panel's 3D canvas after load so the first open is instant (no pop-in).
+  useEffect(() => {
+    const t = window.setTimeout(() => setPanelMounted(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     setVoiceMode(window.localStorage.getItem("klarity.mascot.voice") === "1");
@@ -107,6 +123,103 @@ export function MascotAssistant() {
       if (typeof window !== "undefined") window.speechSynthesis?.cancel();
     };
   }, []);
+
+  // Select text or click an image anywhere in the workspace to ask Dash about it.
+  useEffect(() => {
+    const inDashUi = (node: Node | Element | null) => {
+      const el = node instanceof Element ? node : node?.parentElement ?? null;
+      return Boolean(el?.closest('[data-dash-ui="1"]'));
+    };
+    const clampX = (center: number, width: number) =>
+      Math.min(Math.max(8, center - width / 2), Math.max(8, window.innerWidth - width - 8));
+
+    const onMouseUp = (e: MouseEvent) => {
+      if (inDashUi(e.target as Element | null)) return;
+      window.setTimeout(() => {
+        const sel = window.getSelection();
+        const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
+        if (
+          !sel ||
+          sel.isCollapsed ||
+          sel.rangeCount === 0 ||
+          text.length < 3 ||
+          text.length > 4000 ||
+          inDashUi(sel.anchorNode)
+        ) {
+          setSelPopup(null);
+          return;
+        }
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+        const x = clampX(rect.left + rect.width / 2, 190);
+        const y = rect.top > 64 ? rect.top - 42 : rect.bottom + 10;
+        setImgPopup(null);
+        setSelPopup({ x, y, text });
+      }, 10);
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target || inDashUi(target)) return;
+      const img = target.closest("img") as HTMLImageElement | null;
+      if (!img || img.closest("a, button") || img.naturalWidth < 80) return;
+      const fig = img.closest("figure");
+      const caption = fig?.querySelector("figcaption")?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      const alt = img.alt?.trim() ?? "";
+      const label = caption || alt || "Image";
+      const rect = img.getBoundingClientRect();
+      const x = clampX(rect.left + rect.width / 2, 230);
+      const y = rect.top > 64 ? rect.top - 42 : rect.bottom + 10;
+      setSelPopup(null);
+      setImgPopup({
+        x,
+        y,
+        label,
+        text: `Image${alt ? ` (${alt})` : ""}${caption ? ` — ${caption}` : ""}`,
+      });
+    };
+
+    const dismiss = (e: MouseEvent) => {
+      if (inDashUi(e.target as Element | null)) return;
+      setSelPopup(null);
+      setImgPopup(null);
+    };
+    const onScroll = () => {
+      setSelPopup(null);
+      setImgPopup(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelPopup(null);
+        setImgPopup(null);
+      }
+    };
+
+    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("click", onClick);
+    document.addEventListener("mousedown", dismiss);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("mousedown", dismiss);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  function askWithContext(ctx: AskContext, prompt?: string) {
+    setContext(ctx);
+    setSelPopup(null);
+    setImgPopup(null);
+    setOpen(true);
+    if (prompt) {
+      void handleText(prompt, ctx);
+    } else {
+      window.setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }
 
   function toggleVoiceMode() {
     setVoiceMode((v) => {
@@ -196,16 +309,16 @@ export function MascotAssistant() {
     return `“${bundle.project.title}” is ${bundle.project.status}: ${bundle.papers.length} papers (${bundle.progress.analyzed}/${bundle.progress.total || bundle.papers.length} analysed), ${themes} themes, review ${bundle.review ? "ready" : "not written"}, manuscript ${bundle.manuscript ? "drafted" : "not drafted"}.`;
   }
 
-  async function run(raw: string): Promise<string> {
+  async function run(raw: string, ctx?: AskContext | null): Promise<string> {
     const trimmed = raw.trim();
     const text = trimmed
-      .replace(/^(?:(?:hey|hi|hello|yo|ok|okay)\s+)?boba[\s,!:.-]*/i, "")
+      .replace(/^(?:(?:hey|hi|hello|yo|ok|okay)\s+)?dash[\s,!:.-]*/i, "")
       .trim();
     const lower = text.toLowerCase();
     const pid = projectId;
 
     if (!text) {
-      return "Hi, I'm Boba, your research bunny! Ask me anything about your project, or tell me what to do — say “help” to see everything I can do.";
+      return "Hi, I'm Dash, your research bunny! Ask me anything about your project, or tell me what to do — say “help” to see everything I can do.";
     }
     if (/\b(tour|onboarding|walkthrough|show me around|guide me)\b/.test(lower)) {
       window.dispatchEvent(new Event("klarity-onboarding-open"));
@@ -499,6 +612,41 @@ export function MascotAssistant() {
       }
     }
 
+    if (
+      /^(?:add|save|put)\b.*\b(?:as\s+)?(?:a\s+)?note$/i.test(text) ||
+      /^(?:add|save)\s+(?:this|that|selection|it)\s+(?:to|in)\s+(?:research\s+)?memory$/i.test(text)
+    ) {
+      if (!ctx?.text) return "Select some text (or click an image) first, then say “add as note”.";
+      await callApi(`/api/projects/${pid}/notes`, {
+        method: "POST",
+        body: JSON.stringify({
+          text: `${ctx.kind === "text" ? "From selection" : "From image"}: ${ctx.text}`.slice(0, 4000),
+          kind: "note",
+          paperId: null,
+        }),
+      });
+      qc.invalidateQueries();
+      return ctx.kind === "text"
+        ? "Saved the selected text to research memory."
+        : "Saved a note about this image to research memory.";
+    }
+
+    if (
+      ctx?.text &&
+      /^(?:add\s+)?comment(?:\s+on\s+this)?$/i.test(text)
+    ) {
+      await callApi(`/api/projects/${pid}/comments`, {
+        method: "POST",
+        body: JSON.stringify({
+          target: ctx.kind === "image" ? "figure" : "general",
+          targetId: null,
+          body: ctx.text.slice(0, 4000),
+        }),
+      });
+      qc.invalidateQueries();
+      return "Added a comment from the selected content.";
+    }
+
     const noteMatch = text.match(/^(?:add\s+)?note[:\s]+(.+)$/i);
     if (noteMatch) {
       await callApi(`/api/projects/${pid}/notes`, {
@@ -533,30 +681,45 @@ export function MascotAssistant() {
     }
 
     // Free-form questions: chat through the project data (LLM when configured).
+    const askQuestion = async (question: string) => {
+      const { answer } = await callApi<{ answer: string }>(`/api/projects/${pid}/ask`, {
+        method: "POST",
+        body: JSON.stringify({ question, context: ctx?.text }),
+      });
+      return answer;
+    };
+
+    if (ctx?.text && /\b(related|similar)\b.*\bpapers?\b|\bfind papers?\b.*\b(this|it|that)\b/i.test(lower)) {
+      return await askQuestion(
+        "Find papers in the library most related to the selected content and explain how they connect.",
+      );
+    }
+
     if (
       /\?\s*$/.test(lower) ||
-      /^(what|which|how|why|who|when|where|explain|tell me|describe|does|do|is|are|can|should|could|give me)\b/.test(
+      /^(what|which|how|why|who|when|where|explain|tell me|describe|summarise|summarize|does|do|is|are|can|should|could|give me)\b/.test(
         lower,
       )
     ) {
-      const { answer } = await callApi<{ answer: string }>(`/api/projects/${pid}/ask`, {
-        method: "POST",
-        body: JSON.stringify({ question: trimmed }),
-      });
-      return answer;
+      return await askQuestion(trimmed);
+    }
+
+    if (ctx?.text) {
+      return await askQuestion(trimmed);
     }
 
     return "I couldn't match that command. " + HELP;
   }
 
-  async function handleText(raw: string) {
+  async function handleText(raw: string, ctxArg?: AskContext | null) {
     const text = raw.trim();
     if (!text || busy) return;
+    const ctx = ctxArg === undefined ? context : ctxArg;
     setMessages((prev) => [...prev, { id: uid(), role: "user", text }]);
     setInput("");
     setBusy(true);
     try {
-      const reply = await run(text);
+      const reply = await run(text, ctx);
       if (reply) {
         say(reply);
         speak(reply);
@@ -576,24 +739,33 @@ export function MascotAssistant() {
     await handleText(input);
   }
 
-  const suggestions = projectId
-    ? ["What are the gaps?", "Summarise the review", "Open review", "Draft full paper", "Create share link"]
-    : ["List projects", "Create project My title | my question", "Open settings"];
+  const suggestions = context
+    ? context.kind === "text"
+      ? ["Explain this", "Summarise this", "Find related papers", "Add as note"]
+      : ["Describe this figure", "What does this show?", "Add as note"]
+    : projectId
+      ? ["What are the gaps?", "Summarise the review", "Open review", "Draft full paper", "Create share link"]
+      : ["List projects", "Create project My title | my question", "Open settings"];
 
   return (
+    <>
     <div
       className="pointer-events-none fixed right-3 z-40 flex flex-col items-end gap-2 sm:right-4"
       style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 4rem)" }}
     >
-      {open && (
+      {panelMounted && (
         <section
-          aria-label="Boba assistant"
-          className="pointer-events-auto flex w-[min(360px,calc(100vw-1.5rem))] flex-col overflow-hidden border border-line bg-panel shadow-2xl"
+          aria-label="Dash assistant"
+          data-dash-ui="1"
+          className={clsx(
+            "pointer-events-auto max-h-[min(560px,calc(100dvh-5rem))] w-[min(360px,calc(100vw-1.5rem))] flex-col overflow-hidden border border-line bg-panel shadow-2xl",
+            open ? "flex" : "hidden",
+          )}
         >
-          <header className="flex items-center gap-2 border-b border-line px-2.5 py-1.5">
-            <Mascot3D className="w-11 shrink-0" />
+          <header className="flex shrink-0 items-center gap-2 border-b border-line px-2.5 py-1.5">
+            <Mascot3D className="w-14 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium leading-4 text-fg">Boba</p>
+              <p className="text-[13px] font-medium leading-4 text-fg">Dash</p>
               <p className="text-[10px] leading-3 text-muted">
                 {listening
                   ? "Listening…"
@@ -627,7 +799,7 @@ export function MascotAssistant() {
             </button>
             <button
               type="button"
-              aria-label="Close Boba assistant"
+              aria-label="Close Dash assistant"
               onClick={() => {
                 stopListening();
                 window.speechSynthesis?.cancel();
@@ -641,10 +813,10 @@ export function MascotAssistant() {
             </button>
           </header>
 
-          <div ref={listRef} className="max-h-64 min-h-24 space-y-2 overflow-y-auto p-2.5">
+          <div ref={listRef} className="min-h-24 flex-1 space-y-2 overflow-y-auto p-2.5">
             {messages.length === 0 && (
               <p className="text-xs leading-5 text-muted">
-                Hi, I&apos;m Boba, your research bunny! Ask me anything about this project — or tell
+                Hi, I&apos;m Dash, your research bunny! Ask me anything about this project — or tell
                 me what to do: switch tabs, draft the paper, approve the library, run integrity
                 checks, update share links, add comments and more. Say “help” for the full list.
               </p>
@@ -672,12 +844,12 @@ export function MascotAssistant() {
           </div>
 
           {messages.length === 0 && (
-            <div className="flex flex-wrap gap-1.5 px-3 pb-2">
+            <div className="flex shrink-0 flex-wrap gap-1.5 px-3 pb-2">
               {suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setInput(s)}
+                  onClick={() => void handleText(s)}
                   className="border border-line bg-panel-2 px-2 py-1 text-[11px] text-muted transition-colors hover:border-pink hover:text-fg"
                 >
                   {s}
@@ -686,7 +858,26 @@ export function MascotAssistant() {
             </div>
           )}
 
-          <form onSubmit={submit} className="flex items-center gap-2 border-t border-line p-2">
+          {context && (
+            <div className="flex shrink-0 items-start gap-2 border-t border-line bg-panel-2/60 px-2.5 py-1.5 text-[11px] leading-4">
+              <span className="min-w-0 flex-1">
+                <span className="font-medium text-fg">
+                  {context.kind === "text" ? "Selected text" : "Image"}
+                </span>
+                <span className="text-muted"> · {context.text.slice(0, 140)}</span>
+              </span>
+              <button
+                type="button"
+                aria-label="Remove selected context"
+                onClick={() => setContext(null)}
+                className="shrink-0 text-muted transition-colors hover:text-fg"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={submit} className="flex shrink-0 items-center gap-2 border-t border-line p-2">
             <button
               type="button"
               onClick={startListening}
@@ -710,8 +901,8 @@ export function MascotAssistant() {
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              aria-label="Message Boba"
-              placeholder={listening ? "Listening… speak now" : "Ask Boba or give a command…"}
+              aria-label="Message Dash"
+              placeholder={listening ? "Listening… speak now" : "Ask Dash or give a command…"}
               className="h-9 min-w-0 flex-1 border border-line bg-panel-2 px-2.5 text-xs text-fg placeholder:text-muted focus:border-pink focus:outline-none"
             />
             <button
@@ -732,13 +923,73 @@ export function MascotAssistant() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? "Hide Boba assistant" : "Open Boba assistant"}
+        aria-label={open ? "Hide Dash assistant" : "Open Dash assistant"}
         aria-expanded={open}
-        title="Boba — your research bunny"
-        className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full border border-ink/10 bg-[#ece7ff] p-1.5 shadow-lg transition-transform hover:scale-105 sm:h-16 sm:w-16"
+        title="Dash — your research bunny"
+        className="pointer-events-auto flex h-20 w-20 items-center justify-center drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24"
       >
-        <Mascot3D className="w-10" animate />
+        <Mascot3D className="w-16 sm:w-20" animate />
       </button>
     </div>
+
+    {selPopup && (
+      <div
+        data-dash-ui="1"
+        role="toolbar"
+        aria-label="Ask Dash about selection"
+        onMouseDown={(e) => e.preventDefault()}
+        style={{ left: selPopup.x, top: selPopup.y }}
+        className="fixed z-[55] flex items-center gap-0.5 border border-line bg-panel p-1 shadow-xl"
+      >
+        <button
+          type="button"
+          onClick={() => askWithContext({ kind: "text", label: "Selected text", text: selPopup.text })}
+          className="flex h-7 items-center gap-1.5 bg-pink px-2 text-[11px] font-medium text-ink transition-opacity hover:opacity-90"
+        >
+          Ask Dash
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            askWithContext({ kind: "text", label: "Selected text", text: selPopup.text }, "Explain this clearly.")
+          }
+          className="flex h-7 items-center px-2 text-[11px] text-muted transition-colors hover:text-fg"
+        >
+          Explain
+        </button>
+      </div>
+    )}
+
+    {imgPopup && (
+      <div
+        data-dash-ui="1"
+        role="toolbar"
+        aria-label="Ask Dash about image"
+        onMouseDown={(e) => e.preventDefault()}
+        style={{ left: imgPopup.x, top: imgPopup.y }}
+        className="fixed z-[55] flex items-center gap-0.5 border border-line bg-panel p-1 shadow-xl"
+      >
+        <button
+          type="button"
+          onClick={() => askWithContext({ kind: "image", label: imgPopup.label, text: imgPopup.text })}
+          className="flex h-7 items-center gap-1.5 bg-pink px-2 text-[11px] font-medium text-ink transition-opacity hover:opacity-90"
+        >
+          Ask Dash
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            askWithContext(
+              { kind: "image", label: imgPopup.label, text: imgPopup.text },
+              "Describe this figure and explain what it shows.",
+            )
+          }
+          className="flex h-7 items-center px-2 text-[11px] text-muted transition-colors hover:text-fg"
+        >
+          Describe
+        </button>
+      </div>
+    )}
+    </>
   );
 }

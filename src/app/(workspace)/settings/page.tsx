@@ -92,7 +92,7 @@ export default function SettingsPage() {
       <Panel title="Guided tour" subtitle="Walk through every screen and action" className="mt-4">
         <p className="text-sm leading-6 text-muted">
           Replay the onboarding tour that introduces the library, evidence, review, paper,
-          integrity, sharing and Boba, your research bunny.
+          integrity, sharing and Dash, your research bunny.
         </p>
         <Button
           size="sm"

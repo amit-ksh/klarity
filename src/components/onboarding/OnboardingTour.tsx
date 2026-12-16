@@ -71,19 +71,19 @@ const STEPS: Step[] = [
   },
   {
     kicker: "5 · Stay in control",
-    title: "Logs, settings & Boba",
-    body: "Open the gear menu in the project topbar for logs, share and delete. Boba, your boba-sipping research bunny in the corner, can run the workspace for you — by typing or talking.",
+    title: "Logs, settings & Dash",
+    body: "Open the gear menu in the project topbar for logs, share and delete. Dash, your boba-sipping research bunny in the corner, can run the workspace for you — by typing or talking.",
     bullets: [
       "Logs — every workflow step, with the Inngest primitive that ran it.",
-      "Boba — chat through the project (“what are the gaps?”) or command it: “hey Boba, draft full paper”, “create read-only share link”, “add comment: looks good”.",
-      "Voice mode — tap the mic to talk, and turn on spoken replies. Boba stays closed until you call.",
+      "Dash — chat through the project (“what are the gaps?”), select any text or click an image to ask about it, or command it: “hey Dash, draft full paper”, “create read-only share link”, “add comment: looks good”.",
+      "Voice mode — tap the mic to talk, and turn on spoken replies. Dash stays closed until you call.",
     ],
     tab: "logs",
   },
   {
     kicker: "Done",
     title: "You're ready to research.",
-    body: "Open the demo project to explore every screen, or start your own project with a research question. Ask Boba for a tour any time, or replay it from Settings.",
+    body: "Open the demo project to explore every screen, or start your own project with a research question. Ask Dash for a tour any time, or replay it from Settings.",
     bullets: [],
   },
 ];
@@ -248,8 +248,8 @@ export function OnboardingTour() {
 
 function MascotHeader() {
   return (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#ece7ff]">
-      <Mascot3D className="w-8" animate />
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center">
+      <Mascot3D className="w-11" animate />
     </span>
   );
 }

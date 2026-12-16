@@ -111,7 +111,7 @@ export function ProjectRail() {
           title="New project"
           aria-label="New project"
           className={clsx(
-            "mb-2 flex items-center gap-2 bg-ink px-2 py-1.5 text-xs font-medium text-paper transition-opacity hover:opacity-85",
+            "mb-2 flex items-center gap-2 border border-ink/15 bg-white/60 px-2 py-1.5 text-xs font-medium text-ink transition-colors hover:border-pink hover:bg-white",
             collapsed ? "justify-center" : "justify-center lg:justify-start",
           )}
         >
@@ -148,7 +148,7 @@ export function ProjectRail() {
               className={clsx(
                 "flex items-center gap-2 px-2 py-1.5 text-xs transition-colors",
                 active
-                  ? "bg-ink text-paper"
+                  ? "bg-ink/10 font-medium text-ink"
                   : "text-ink/65 hover:bg-ink/5 hover:text-ink",
               )}
             >

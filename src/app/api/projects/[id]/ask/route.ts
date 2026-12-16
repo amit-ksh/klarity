@@ -8,7 +8,10 @@ import { llmEnabled, llmText } from "@/lib/ai/client";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const AskInput = z.object({ question: z.string().trim().min(2).max(1000) });
+const AskInput = z.object({
+  question: z.string().trim().min(2).max(1000),
+  context: z.string().trim().max(4000).optional(),
+});
 
 const clip = (s: string | null | undefined, n: number) =>
   !s ? "" : s.length > n ? `${s.slice(0, n)}…` : s;
@@ -16,8 +19,9 @@ const clip = (s: string | null | undefined, n: number) =>
 function heuristicAnswer(
   question: string,
   bundle: NonNullable<Awaited<ReturnType<typeof repo.getBundle>>>,
+  context?: string,
 ) {
-  const words = question
+  const words = `${question} ${context ?? ""}`
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
@@ -124,13 +128,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           : "",
         bundle.review ? `Literature review excerpt:\n${clip(bundle.review.markdown, 5000)}` : "",
         bundle.manuscript ? `Manuscript excerpt:\n${clip(bundle.manuscript.markdown, 4000)}` : "",
+        parsed.data.context
+          ? `Selected context from the researcher's screen:\n${clip(parsed.data.context, 4000)}`
+          : "",
       ]
         .filter(Boolean)
         .join("\n");
 
       const answer = await llmText({
         system:
-          "You are Boba, Klarity's friendly research bunny assistant. Answer the researcher's question about their project using only the project context provided. Be concise (2-5 sentences), accurate, and cite paper titles when relevant. If the context does not contain the answer, say so and suggest what they can do in the workspace.",
+          "You are Dash, Klarity's friendly research bunny assistant. Answer the researcher's question about their project using only the project context provided. Be concise (2-5 sentences), accurate, and cite paper titles when relevant. If the context does not contain the answer, say so and suggest what they can do in the workspace.",
         user: `${context}\n\nQuestion: ${parsed.data.question}`,
         maxTokens: 450,
         temperature: 0.2,
@@ -142,7 +149,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   return NextResponse.json({
-    answer: heuristicAnswer(parsed.data.question, bundle),
+    answer: heuristicAnswer(parsed.data.question, bundle, parsed.data.context),
     engine: "heuristic",
   });
 }

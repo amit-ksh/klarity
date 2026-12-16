@@ -20,7 +20,7 @@ export function Mascot({
     <svg
       viewBox="0 0 320 360"
       role="img"
-      aria-label="Boba, the Klarity research bunny sipping a boba drink"
+      aria-label="Dash, the Klarity research bunny sipping a boba drink"
       className={clsx("select-none", animate && "animate-mascot-bob", className)}
     >
       <defs>

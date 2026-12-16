@@ -4,11 +4,23 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Mascot } from "./Mascot";
 
+/** Shared GLB load so every Dash instance (button, header, landing) appears instantly. */
+let dashSourcePromise: Promise<any> | null = null;
+function loadDashSource(loader: any) {
+  if (!dashSourcePromise) {
+    dashSourcePromise = loader.loadAsync("/mascot/dash.glb").catch((err: unknown) => {
+      dashSourcePromise = null;
+      throw err;
+    });
+  }
+  return dashSourcePromise;
+}
+
 /**
- * Klarity's 3D research bunny, built procedurally with three.js (no model file):
- * soft clay materials, a boba cup with pearls and ice, and gentle idle animation
- * (bob, ear sway, sip, blink). Loads lazily and falls back to the SVG mark if
- * WebGL is unavailable.
+ * Dash — Klarity's plush research bunny with a boba cup.
+ * Loads the GLB sculpted in Blender (`public/mascot/dash.glb`) with three.js,
+ * studio lighting from a procedural room environment, and gentle idle +
+ * hover-reactive animation. Falls back to the SVG mascot if WebGL fails.
  */
 export function Mascot3D({
   className,
@@ -19,6 +31,7 @@ export function Mascot3D({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hoveredRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -29,190 +42,109 @@ export function Mascot3D({
 
     (async () => {
       try {
-        const THREE = await import("three");
+        const [THREE, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+          import("three"),
+          import("three/examples/jsm/loaders/GLTFLoader.js"),
+          import("three/examples/jsm/environments/RoomEnvironment.js"),
+        ]);
         if (disposed) return;
         const canvas = canvasRef.current;
         const wrap = wrapRef.current;
         if (!canvas || !wrap) return;
 
         const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        // Render small canvases supersampled so the mascot stays crisp on every display.
+        renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 4));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.02;
 
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-        camera.position.set(0, 1.55, 8.3);
-        camera.lookAt(0, 1.48, 0);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+        scene.environment = envRT.texture;
+        scene.environmentIntensity = 0.55;
 
-        scene.add(new THREE.HemisphereLight(0xffffff, 0xc3b2ff, 2.0));
-        const key = new THREE.DirectionalLight(0xffffff, 2.2);
-        key.position.set(3, 5, 5);
+        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+        camera.position.set(0, 1.92, 8.0);
+        camera.lookAt(0, 1.82, 0);
+
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xb9a6ff, 0.6);
+        scene.add(hemi);
+        const key = new THREE.DirectionalLight(0xffffff, 1.9);
+        key.position.set(-2.5, 5.5, 4.5);
         scene.add(key);
-        const fill = new THREE.DirectionalLight(0xd5c8ff, 1.0);
-        fill.position.set(-4, 2, 4);
+        const fill = new THREE.DirectionalLight(0xd4c4ff, 0.6);
+        fill.position.set(4, 2.5, 3.5);
         scene.add(fill);
-        const rim = new THREE.PointLight(0x9b7dff, 22, 14);
-        rim.position.set(-2.5, 3.5, -3);
+        const rim = new THREE.PointLight(0x9a7bff, 14, 16);
+        rim.position.set(-2.5, 3.5, -3.5);
         scene.add(rim);
 
-        const white = new THREE.MeshPhysicalMaterial({
-          color: 0xfbfaff,
-          roughness: 0.58,
-          clearcoat: 0.35,
-          clearcoatRoughness: 0.45,
-          sheen: 0.35,
-          sheenColor: new THREE.Color(0xd8ccff),
+        const gltf = await loadDashSource(new GLTFLoader());
+        if (disposed) return;
+        const model = gltf.scene.clone(true);
+        scene.add(model);
+
+        // Improve imported materials for the plush / glass look.
+        model.traverse((obj: any) => {
+          if (!obj.isMesh) return;
+          obj.frustumCulled = false;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!m) continue;
+            m.envMapIntensity = 0.85;
+            const n = (m.name ?? "").toLowerCase();
+            if (n.includes("glass") || n.includes("dome") || n.includes("ice")) {
+              m.transparent = true;
+              m.depthWrite = false;
+              m.roughness = Math.min(m.roughness ?? 0.1, 0.12);
+              m.opacity = n.includes("dome") ? 0.22 : n.includes("ice") ? 0.55 : 0.2;
+              m.side = THREE.DoubleSide;
+            }
+            if (n.includes("liquid")) {
+              m.transparent = true;
+              m.opacity = 0.78;
+              m.roughness = 0.25;
+            }
+            if (n.includes("white") || n.includes("ear") || n.includes("cheek")) {
+              m.roughness = 0.9;
+              m.envMapIntensity = 0.32;
+              if (m.metalness !== undefined) m.metalness = 0;
+              if (m.clearcoat !== undefined) m.clearcoat = 0;
+            }
+            if (n.includes("eyegloss") || n.includes("highlight")) {
+              m.roughness = 0.1;
+              m.envMapIntensity = 0.9;
+              if (m.clearcoat !== undefined) m.clearcoat = 0.4;
+            }
+          }
         });
-        const earMat = new THREE.MeshPhysicalMaterial({
-          color: 0xa48df5,
-          roughness: 0.5,
-          sheen: 0.4,
-          sheenColor: new THREE.Color(0xd9ccff),
-        });
-        const dark = new THREE.MeshStandardMaterial({ color: 0x2d2545, roughness: 0.45 });
-        const cheekMat = new THREE.MeshStandardMaterial({
-          color: 0xc0acff,
-          roughness: 0.9,
-          transparent: true,
-          opacity: 0.62,
-        });
-        const glassMat = new THREE.MeshPhysicalMaterial({
-          color: 0xf1eaff,
-          roughness: 0.06,
-          metalness: 0,
-          transparent: true,
-          opacity: 0.16,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          clearcoat: 1,
-        });
-        const rimMat = new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          roughness: 0.1,
-          transparent: true,
-          opacity: 0.45,
-        });
-        const liquidMat = new THREE.MeshPhysicalMaterial({
-          color: 0x8450c9,
-          roughness: 0.32,
-          transparent: true,
-          opacity: 0.78,
-          emissive: new THREE.Color(0x3a1b66),
-          emissiveIntensity: 0.25,
-        });
-        const pearlMat = new THREE.MeshStandardMaterial({ color: 0x3a2160, roughness: 0.28 });
-        const iceMat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.12,
-          transparent: true,
-          opacity: 0.5,
-        });
-        const strawMat = new THREE.MeshStandardMaterial({ color: 0xc3aff7, roughness: 0.35 });
 
-        const bunny = new THREE.Group();
-        scene.add(bunny);
+        const find = (name: string) => model.getObjectByName(name) as any;
+        const head = find("HeadPivot");
+        const earL = find("EarL");
+        const earR = find("EarR");
+        const cup = find("CupPivot");
+        const root = find("Dash") ?? model;
 
-        type V3 = [number, number, number];
-        const add = (
-          parent: any,
-          geo: any,
-          mat: any,
-          pos: V3,
-          scale: V3 = [1, 1, 1],
-          rot: V3 = [0, 0, 0],
-        ) => {
-          const mesh = new THREE.Mesh(geo, mat);
-          mesh.position.set(...pos);
-          mesh.scale.set(...scale);
-          mesh.rotation.set(...rot);
-          parent.add(mesh);
-          return mesh;
-        };
+        const headBase = head ? { x: head.rotation.x, y: head.rotation.y, z: head.rotation.z } : null;
+        const earLBase = earL ? earL.rotation.clone() : null;
+        const earRBase = earR ? earR.rotation.clone() : null;
+        const cupBaseY = cup ? cup.position.y : 0;
 
-        const sphere = new THREE.SphereGeometry(1, 40, 28);
-
-        // body, feet, tail
-        add(bunny, sphere, white, [0, 0.86, 0], [0.98, 1.02, 0.86]);
-        add(bunny, sphere, white, [-0.46, 0.16, 0.26], [0.42, 0.26, 0.5]);
-        add(bunny, sphere, white, [0.46, 0.16, 0.26], [0.42, 0.26, 0.5]);
-        add(bunny, sphere, white, [0.86, 0.62, -0.42], [0.25, 0.25, 0.25]);
-
-        // head + ears + face
-        const head = new THREE.Group();
-        bunny.add(head);
-        add(head, sphere, white, [0, 2.02, 0], [1.08, 0.98, 0.94]);
-
-        const earGeo = new THREE.CapsuleGeometry(0.21, 0.86, 10, 24);
-        const innerEarGeo = new THREE.CapsuleGeometry(0.11, 0.58, 8, 20);
-        const earL = new THREE.Group();
-        earL.position.set(-0.4, 2.66, -0.04);
-        earL.rotation.z = 0.2;
-        add(earL, earGeo, white, [0, 0.42, 0]);
-        add(earL, innerEarGeo, earMat, [0, 0.44, 0.15]);
-        head.add(earL);
-
-        const earR = new THREE.Group();
-        earR.position.set(0.4, 2.66, -0.04);
-        earR.rotation.z = -0.2;
-        add(earR, earGeo, white, [0, 0.42, 0]);
-        add(earR, innerEarGeo, earMat, [0, 0.44, 0.15]);
-        head.add(earR);
-
-        const eyeGeo = new THREE.TorusGeometry(0.13, 0.036, 12, 24, Math.PI * 0.92);
-        const eyeL = add(head, eyeGeo, dark, [-0.38, 2.08, 0.9]);
-        const eyeR = add(head, eyeGeo, dark, [0.38, 2.08, 0.9]);
-        eyeL.rotation.z = 0.08;
-        eyeR.rotation.z = -0.08;
-        add(head, new THREE.TorusGeometry(0.085, 0.028, 10, 20, Math.PI), dark, [0, 1.86, 0.94], [1, 1, 1], [0, 0, Math.PI]);
-        add(head, sphere, cheekMat, [-0.66, 1.9, 0.74], [0.2, 0.13, 0.06]);
-        add(head, sphere, cheekMat, [0.66, 1.9, 0.74], [0.2, 0.13, 0.06]);
-
-        // arms hugging the cup
-        const armGeo = new THREE.CapsuleGeometry(0.17, 0.4, 8, 20);
-        const armL = add(bunny, armGeo, white, [-0.62, 1.06, 0.62], [1, 1, 1], [0.25, 0, 0.55]);
-        const armR = add(bunny, armGeo, white, [0.62, 1.06, 0.62], [1, 1, 1], [0.25, 0, -0.55]);
-
-        // boba cup
-        const cup = new THREE.Group();
-        cup.position.set(0, 0.82, 0.86);
-        bunny.add(cup);
-        add(cup, new THREE.CylinderGeometry(0.44, 0.35, 0.98, 40, 1, true), glassMat, [0, 0, 0]);
-        add(cup, new THREE.CylinderGeometry(0.37, 0.3, 0.6, 32), liquidMat, [0, -0.17, 0]);
-        add(
-          cup,
-          new THREE.SphereGeometry(0.44, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2),
-          glassMat,
-          [0, 0.49, 0],
-        );
-        add(cup, new THREE.TorusGeometry(0.44, 0.022, 10, 40), rimMat, [0, 0.49, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-        add(cup, new THREE.TorusGeometry(0.35, 0.018, 10, 36), rimMat, [0, -0.49, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-        add(cup, new THREE.CylinderGeometry(0.034, 0.034, 1.14, 16), strawMat, [0.03, 0.5, 0.03], [1, 1, 1], [0.05, 0, -0.06]);
-
-        const pearls: any[] = [];
-        const pearlGeo = new THREE.SphereGeometry(0.075, 16, 12);
-        const pearlPos: V3[] = [
-          [-0.16, -0.39, 0.12],
-          [0.02, -0.42, 0.16],
-          [0.18, -0.39, 0.1],
-          [-0.08, -0.33, -0.06],
-          [0.12, -0.32, -0.04],
-          [0.02, -0.27, 0.06],
-        ];
-        for (const p of pearlPos) pearls.push(add(cup, pearlGeo, pearlMat, p));
-
-        const iceGeo = new THREE.BoxGeometry(0.17, 0.17, 0.17);
-        add(cup, iceGeo, iceMat, [-0.12, 0.04, 0.06], [1, 1, 1], [0.2, 0.3, 0.25]);
-        add(cup, iceGeo, iceMat, [0.13, 0.09, 0.04], [1, 1, 1], [-0.25, 0.2, -0.15]);
-        add(cup, iceGeo, iceMat, [0.01, 0.16, -0.04], [0.85, 0.85, 0.85], [0.1, 0.4, 0.3]);
-
-        // soft ground shadow
+        // subtle contact shadow plane
+        const shadowGeo = new THREE.CircleGeometry(1.25, 40);
         const shadowMat = new THREE.MeshBasicMaterial({
           color: 0x2b2140,
           transparent: true,
-          opacity: 0.14,
+          opacity: 0.16,
           depthWrite: false,
         });
-        const shadow = add(scene, new THREE.CircleGeometry(1.15, 40), shadowMat, [0, 0.01, 0], [1, 1, 0.55], [-Math.PI / 2, 0, 0]);
+        const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.01;
+        scene.add(shadow);
 
         const resize = () => {
           const w = wrap.clientWidth;
@@ -239,32 +171,57 @@ export function Mascot3D({
         };
         document.addEventListener("visibilitychange", onVis);
 
+        let leaveTimer = 0;
+        const onEnter = () => {
+          window.clearTimeout(leaveTimer);
+          hoveredRef.current = true;
+        };
+        const onLeave = () => {
+          // Small hysteresis avoids hover flicker when the pointer sits on the edge.
+          window.clearTimeout(leaveTimer);
+          leaveTimer = window.setTimeout(() => {
+            hoveredRef.current = false;
+          }, 180);
+        };
+        wrap.addEventListener("pointerenter", onEnter);
+        wrap.addEventListener("pointerleave", onLeave);
+
         const reduce =
           typeof window !== "undefined" &&
           window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        const clock = new THREE.Clock();
+        const startedAt = performance.now();
+        let lastAt = startedAt;
+        let hoverMix = 0;
+
         const loop = () => {
           raf = requestAnimationFrame(loop);
           if (!visible || document.hidden) return;
-          const t = clock.getElapsedTime();
+          const now = performance.now();
+          const dt = Math.min((now - lastAt) / 1000, 0.05);
+          lastAt = now;
+          const t = (now - startedAt) / 1000;
           if (animate && !reduce) {
-            bunny.position.y = Math.sin(t * 1.5) * 0.045;
-            bunny.rotation.y = Math.sin(t * 0.5) * 0.09;
-            head.rotation.z = Math.sin(t * 0.85) * 0.022;
-            earL.rotation.z = 0.2 + Math.sin(t * 1.3) * 0.055;
-            earR.rotation.z = -0.2 - Math.sin(t * 1.1 + 1) * 0.055;
-            const sip = Math.pow(Math.max(0, Math.sin(t * 0.65)), 8);
-            cup.position.y = 0.82 + Math.sin(t * 1.1) * 0.012 + sip * 0.07;
-            armL.position.y = 1.06 + Math.sin(t * 1.1) * 0.01 + sip * 0.05;
-            armR.position.y = 1.06 + Math.sin(t * 1.1) * 0.01 + sip * 0.05;
-            pearls.forEach((p, i) => {
-              p.position.y = pearlPos[i][1] + Math.sin(t * 1.8 + i) * 0.012;
-            });
-            const blinkCycle = t % 4.4;
-            const blink = blinkCycle > 4.18 ? 0.18 : 1;
-            eyeL.scale.y = blink;
-            eyeR.scale.y = blink;
-            shadow.scale.x = 1 - Math.sin(t * 1.5) * 0.02;
+            hoverMix += ((hoveredRef.current ? 1 : 0) - hoverMix) * Math.min(1, dt * 5);
+            const idleBob = Math.sin(t * 1.5) * 0.045;
+            // One slow, smooth hop on hover (no mixed frequencies that read as vibration).
+            const hop = Math.abs(Math.sin(t * 2.4)) * 0.11;
+            const y = idleBob * (1 - hoverMix) + hop * hoverMix;
+            root.position.y = y;
+            root.rotation.y = Math.sin(t * 0.5) * 0.09 + hoverMix * Math.sin(t * 1.6) * 0.06;
+            if (head && headBase) {
+              head.rotation.z = headBase.z + Math.sin(t * 0.85) * 0.025 + hoverMix * Math.sin(t * 1.8) * 0.03;
+            }
+            if (earL && earLBase) {
+              earL.rotation.z = earLBase.z + Math.sin(t * 1.3) * 0.07 + hoverMix * Math.sin(t * 2.0) * 0.08;
+            }
+            if (earR && earRBase) {
+              earR.rotation.z = earRBase.z - Math.sin(t * 1.1 + 1) * 0.07 - hoverMix * Math.sin(t * 1.9) * 0.08;
+            }
+            if (cup) {
+              const sip = Math.pow(Math.max(0, Math.sin(t * 0.65)), 8);
+              cup.position.y = cupBaseY + Math.sin(t * 1.1) * 0.012 + sip * 0.07;
+            }
+            shadow.scale.setScalar(1 - y * 0.25);
           }
           renderer.render(scene, camera);
         };
@@ -276,7 +233,14 @@ export function Mascot3D({
           ro.disconnect();
           io.disconnect();
           document.removeEventListener("visibilitychange", onVis);
-          scene.traverse((obj: any) => {
+          window.clearTimeout(leaveTimer);
+          wrap.removeEventListener("pointerenter", onEnter);
+          wrap.removeEventListener("pointerleave", onLeave);
+          envRT.dispose();
+          pmrem.dispose();
+          shadowGeo.dispose();
+          shadowMat.dispose();
+          model.traverse((obj: any) => {
             if (obj.isMesh) {
               obj.geometry?.dispose?.();
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -300,17 +264,14 @@ export function Mascot3D({
     <div
       ref={wrapRef}
       role="img"
-      aria-label="Boba, the Klarity research bunny sipping a boba drink"
+      aria-label="Dash, the Klarity research bunny sipping a boba drink"
       className={clsx("relative aspect-[8/9] select-none", className)}
     >
       <canvas
         ref={canvasRef}
-        className={clsx("h-full w-full transition-opacity duration-300", ready && !failed ? "opacity-100" : "opacity-0")}
+        className={clsx("h-full w-full", ready && !failed ? "opacity-100" : "opacity-0")}
       />
-      {(failed || !ready) && (
-        <Mascot className="absolute inset-0 h-full w-full" animate={animate && !failed} />
-      )}
-
+      {failed && <Mascot className="absolute inset-0 h-full w-full" animate={animate} />}
     </div>
   );
 }
