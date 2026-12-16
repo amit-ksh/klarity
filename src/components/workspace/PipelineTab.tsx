@@ -15,13 +15,13 @@ export function PipelineTab({ bundle }: { bundle: ProjectBundle }) {
 
   return (
     <Panel
-      title="Pipeline trace"
+      title="Workflow logs"
       subtitle={`runtime ${bundle.project.runtime} · ${log.length} events`}
       action={<Tag tone="outline">{bundle.project.status}</Tag>}
     >
       {log.length === 0 ? (
         <EmptyState
-          title="No trace yet"
+          title="No logs yet"
           description="Workflow steps appear here as the pipeline runs."
           className="border-0 bg-transparent py-8"
         />

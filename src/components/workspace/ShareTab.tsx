@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CommentTarget, ProjectBundle } from "@/lib/schemas";
+import type { CommentTarget, ProjectBundle, SharePermission } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
 
 const TARGETS: { value: CommentTarget; label: string }[] = [
@@ -9,6 +9,20 @@ const TARGETS: { value: CommentTarget; label: string }[] = [
   { value: "review", label: "Literature review" },
   { value: "manuscript", label: "Manuscript" },
   { value: "figure", label: "Figure" },
+];
+
+const PERMISSIONS: { value: SharePermission; label: string; hint: string }[] = [
+  { value: "read", label: "Read only", hint: "View the review, manuscript, figures and comments." },
+  {
+    value: "comment",
+    label: "Can comment",
+    hint: "View and leave comments on the review, manuscript or figures.",
+  },
+  {
+    value: "edit",
+    label: "Can edit draft",
+    hint: "Co-author access: comment and edit the manuscript draft.",
+  },
 ];
 
 function targetLabel(target: CommentTarget, targetId: string | null, bundle: ProjectBundle) {
@@ -34,6 +48,7 @@ export function ShareTab({
   const [target, setTarget] = useState<CommentTarget>("general");
   const [figureId, setFigureId] = useState(figures[0]?.id ?? "");
   const [body, setBody] = useState("");
+  const [newPermission, setNewPermission] = useState<SharePermission>("comment");
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -64,14 +79,14 @@ export function ShareTab({
     call("create", `/api/projects/${project.id}/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ allowComments: true }),
+      body: JSON.stringify({ permission: newPermission }),
     });
 
-  const toggleComments = (token: string, allowComments: boolean) =>
+  const setPermission = (token: string, permission: SharePermission) =>
     call(`toggle-${token}`, `/api/projects/${project.id}/share`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, allowComments }),
+      body: JSON.stringify({ token, permission }),
     });
 
   const revoke = (token: string) => {
@@ -121,18 +136,34 @@ export function ShareTab({
 
       <Panel
         title="Share links"
-        subtitle="Read-only public links to this project's review, manuscript, figures, evidence and comments"
+        subtitle="Public links to this project's review, manuscript, figures, evidence and comments"
         action={
-          <Button size="sm" onClick={createLink} loading={busy === "create"}>
-            Create share link
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="New link access"
+              value={newPermission}
+              onChange={(e) => setNewPermission(e.target.value as SharePermission)}
+              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
+            >
+              {PERMISSIONS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <Button size="sm" onClick={createLink} loading={busy === "create"}>
+              Create share link
+            </Button>
+          </div>
         }
       >
+        <p className="mb-3 text-[11px] leading-4 text-muted">
+          {PERMISSIONS.find((p) => p.value === newPermission)?.hint} People using a link do not need
+          a Klarity account. Notes, memory, screening decisions and logs are never shared.
+        </p>
         {shareLinks.length === 0 ? (
           <p className="text-xs leading-5 text-muted">
-            No share links yet. Create one to give a collaborator, supervisor or reviewer read-only
-            access — they do not need a Klarity account. Notes, memory, screening decisions and the
-            pipeline log are never shared.
+            No share links yet. Create one to give a collaborator, supervisor or reviewer access.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -169,14 +200,21 @@ export function ShareTab({
                     </Button>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <label className="flex cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={link.allowComments}
+                    <label className="flex items-center gap-2">
+                      Access
+                      <select
+                        aria-label="Link access"
+                        value={link.permission}
                         disabled={busy === `toggle-${link.token}`}
-                        onChange={(e) => toggleComments(link.token, e.target.checked)}
-                      />
-                      Allow visitors to leave comments
+                        onChange={(e) => setPermission(link.token, e.target.value as SharePermission)}
+                        className="h-7 border border-line bg-panel px-2 text-xs text-fg"
+                      >
+                        {PERMISSIONS.map((p) => (
+                          <option key={p.value} value={p.value}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                     <span className="font-mono text-[11px]">
                       Created {new Date(link.createdAt).toLocaleString()}

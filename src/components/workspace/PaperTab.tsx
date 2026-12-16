@@ -269,6 +269,24 @@ export function PaperTab({
           >
             Export Markdown
           </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=jats`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export JATS XML
+          </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=bib`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export BibTeX
+          </a>
+          <a
+            href={`/api/projects/${bundle.project.id}/export?format=ris`}
+            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
+          >
+            Export RIS
+          </a>
           <Button size="sm" variant="secondary" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
@@ -291,6 +309,12 @@ export function PaperTab({
           </Button>
         </div>
       </div>
+
+      <p className="border border-line bg-panel px-4 py-2.5 text-[11px] leading-4 text-muted">
+        Publication formats: most journals accept Word (.docx) or LaTeX (.tex) source with a PDF and
+        references in BibTeX/RIS; JATS XML suits journals that require structured XML. Figures are
+        referenced by caption — add them in the journal&apos;s submission system from the Figures tab.
+      </p>
 
       <MetaRow
         items={[

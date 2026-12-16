@@ -7,6 +7,8 @@ import {
   TextRun,
 } from "docx";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { toApa } from "./citations";
+import type { Paper } from "./schemas";
 
 type Block =
   | { kind: "h1"; text: string }
@@ -307,4 +309,86 @@ export function toLatex(markdown: string, title: string): string {
   }
   lines.push("\\end{document}", "");
   return lines.join("\n");
+}
+
+/** Reference-manager interchange (Zotero, Mendeley, EndNote). */
+export function toRis(papers: Paper[]): string {
+  const oneLine = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  return papers
+    .map((p) => {
+      const lines = ["TY  - JOUR", `TI  - ${oneLine(p.title)}`];
+      for (const author of p.authors) if (author.trim()) lines.push(`AU  - ${oneLine(author)}`);
+      if (p.year) lines.push(`PY  - ${p.year}`);
+      if (p.venue) lines.push(`JO  - ${oneLine(p.venue)}`);
+      if (p.url) lines.push(`UR  - ${oneLine(p.url)}`);
+      lines.push("ER  - ");
+      return lines.join("\r\n");
+    })
+    .join("\r\n\r\n");
+}
+
+const xmlEscape = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+/** JATS 1.2 journal-submission XML built from the manuscript and library. */
+export function toJatsXml(markdown: string, title: string, papers: Paper[]): string {
+  const blocks = parseBlocks(markdown);
+  let body = "";
+  let openSections = 0;
+  for (const block of blocks) {
+    if (block.kind === "h1" || block.kind === "h2" || block.kind === "h3") {
+      const level = block.kind === "h1" ? 1 : block.kind === "h2" ? 2 : 3;
+      while (openSections >= level) {
+        body += "</sec>\n";
+        openSections--;
+      }
+      body += `<sec><title>${xmlEscape(stripInline(block.text))}</title>\n`;
+      openSections++;
+    } else if (block.kind === "p") {
+      body += `<p>${xmlEscape(stripInline(block.text))}</p>\n`;
+    } else {
+      const listType = block.kind === "ol" ? "order" : "bullet";
+      body += `<list list-type="${listType}">\n`;
+      for (const item of block.items) {
+        body += `<list-item><p>${xmlEscape(stripInline(item))}</p></list-item>\n`;
+      }
+      body += "</list>\n";
+    }
+  }
+  while (openSections > 0) {
+    body += "</sec>\n";
+    openSections--;
+  }
+
+  const refs = papers
+    .map(
+      (p, i) =>
+        `      <ref id="ref-${i + 1}"><mixed-citation>${xmlEscape(toApa(p))}</mixed-citation></ref>`,
+    )
+    .join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<article article-type="research-article" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <front>
+    <journal-meta>
+      <journal-title-group><journal-title></journal-title></journal-title-group>
+    </journal-meta>
+    <article-meta>
+      <title-group><article-title>${xmlEscape(title)}</article-title></title-group>
+    </article-meta>
+  </front>
+  <body>
+${body}  </body>
+  <back>
+    <ref-list>
+${refs}
+    </ref-list>
+  </back>
+</article>
+`;
 }

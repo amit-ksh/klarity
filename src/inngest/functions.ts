@@ -252,6 +252,16 @@ export const manuscriptWriter = inngest.createFunction(
     id: "manuscript-writer",
     triggers: { event: EV.manuscriptWrite },
     concurrency: { limit: 2, key: "event.data.projectId" },
+    onFailure: async ({ event, error }) => {
+      const projectId = event.data.event.data.projectId as string;
+      await repo.log(projectId, "write-manuscript", `Manuscript failed: ${error.message}`, {
+        level: "error",
+      });
+      await repo.updateProject(projectId, {
+        status: "ready",
+        error: `Manuscript draft failed: ${error.message}`,
+      });
+    },
   },
   async ({ event, step }) => {
     const projectId = event.data.projectId as string;

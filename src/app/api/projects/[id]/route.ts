@@ -1,10 +1,38 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { getOwnedProject } from "@/lib/access";
 import * as repo from "@/lib/repo";
 import { projectDeleted } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+
+const UpdateProjectInput = z.object({
+  title: z.string().trim().min(3).max(120).optional(),
+  question: z.string().trim().min(12).max(600).optional(),
+});
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blocked = guard(req, "projects:update", 30);
+  if (blocked) return blocked;
+  const { id } = await params;
+  const access = await getOwnedProject(id);
+  if (access.response) return access.response;
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Expected a JSON body" }, { status: 400 });
+  }
+  const parsed = UpdateProjectInput.safeParse(body);
+  if (!parsed.success || (!parsed.data.title && !parsed.data.question)) {
+    return NextResponse.json({ error: "Provide a new title or research question" }, { status: 400 });
+  }
+  const project = await repo.updateProject(id, parsed.data);
+  if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  return NextResponse.json({ project });
+}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

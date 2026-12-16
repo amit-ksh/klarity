@@ -5,7 +5,7 @@ import { buttonStyles } from "@/components/ui";
 import { initialsFor, useAuthUser } from "./AuthProvider";
 
 export function AuthControls({ compact = false }: { compact?: boolean }) {
-  const { user, loading } = useAuthUser();
+  const { user, avatar, loading } = useAuthUser();
 
   if (loading) {
     return <div className="h-8 w-20 animate-pulse bg-ink/5" aria-hidden />;
@@ -37,8 +37,12 @@ export function AuthControls({ compact = false }: { compact?: boolean }) {
       href="/projects"
       className="flex items-center gap-2 text-sm text-fg transition-opacity hover:opacity-80"
     >
-      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-pink text-xs font-semibold text-ink">
-        {initialsFor(user)}
+      <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-pink text-xs font-semibold text-ink">
+        {avatar ? (
+          <img src={avatar} alt="" className="h-full w-full object-cover" />
+        ) : (
+          initialsFor(user)
+        )}
       </span>
       {!compact && (
         <span className="hidden max-w-[10rem] truncate sm:block">

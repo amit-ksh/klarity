@@ -9,7 +9,7 @@ import { track } from "@/lib/analytics";
 import {
   Button,
   EmptyState,
-  Logo,
+  LogoLoader,
   MetaRow,
   Panel,
   Tag,
@@ -101,13 +101,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-ink">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-ink/90 px-6 py-3 backdrop-blur">
-        <Link href="/" aria-label="Klarity home">
-          <Logo />
-        </Link>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="relative mb-8 overflow-hidden">
           <p className="label">Workspace</p>
           <h1 className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">Research projects</h1>
@@ -173,8 +167,8 @@ export default function ProjectsPage() {
 
           <div className="space-y-4">
             {projects.isLoading && (
-              <div className="border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-                Loading projects…
+              <div className="border border-line bg-panel px-4 py-12">
+                <LogoLoader label="Loading projects" />
               </div>
             )}
 

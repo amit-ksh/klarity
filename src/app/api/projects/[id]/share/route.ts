@@ -33,14 +33,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Invalid share link settings" }, { status: 400 });
   }
 
+  const permission =
+    parsed.data.permission ?? (parsed.data.allowComments ? "comment" : "read");
   const link = ShareLinkSchema.parse({
     token: randomBytes(18).toString("base64url"),
     projectId: id,
-    allowComments: parsed.data.allowComments,
+    permission,
+    allowComments: permission !== "read",
     createdAt: new Date().toISOString(),
   });
   await repo.saveShareLink(link);
-  await repo.log(id, "share", "Created a read-only share link", { level: "info" });
+  const roleLabel =
+    permission === "edit" ? "edit-access" : permission === "comment" ? "comment" : "read-only";
+  await repo.log(id, "share", `Created a ${roleLabel} share link`, { level: "info" });
   return NextResponse.json({ shareLink: link }, { status: 201 });
 }
 
@@ -61,7 +66,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid share link update" }, { status: 400 });
   }
-  const link = await repo.updateShareLink(id, parsed.data.token, parsed.data.allowComments);
+  const link = await repo.updateShareLink(id, parsed.data.token, {
+    allowComments: parsed.data.allowComments,
+    permission: parsed.data.permission,
+  });
   if (!link) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
   return NextResponse.json({ shareLink: link });
 }

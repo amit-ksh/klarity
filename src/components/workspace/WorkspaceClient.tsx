@@ -3,13 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
 import {
   Button,
   EmptyState,
-  Logo,
+  LogoLoader,
   MetaRow,
   StatusChip,
   Tag,
@@ -43,7 +43,7 @@ type Tab =
   | "paper"
   | "integrity"
   | "share"
-  | "pipeline";
+  | "logs";
 
 const TAB_IDS: Tab[] = [
   "library",
@@ -58,7 +58,7 @@ const TAB_IDS: Tab[] = [
   "paper",
   "integrity",
   "share",
-  "pipeline",
+  "logs",
 ];
 const isTab = (value: string | null): value is Tab =>
   value != null && (TAB_IDS as string[]).includes(value);
@@ -78,9 +78,36 @@ export function WorkspaceClient({ id }: { id: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const qc = useQueryClient();
-  const queryTab = searchParams.get("tab");
+  const queryTab = searchParams.get("tab") === "pipeline" ? "logs" : searchParams.get("tab");
   const [tab, setTab] = useState<Tab>(isTab(queryTab) ? queryTab : "library");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [awaitingPaper, setAwaitingPaper] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Keep the active tab in sync with URL changes (e.g. from the mascot assistant).
+  useEffect(() => {
+    const raw = searchParams.get("tab");
+    const next = raw === "pipeline" ? "logs" : raw;
+    if (isTab(next)) setTab(next);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const query = useQuery<ProjectBundle>({
     queryKey: ["project", id],
@@ -88,7 +115,8 @@ export function WorkspaceClient({ id }: { id: string }) {
     retry: false,
     refetchInterval: (q) => {
       const bundle = q.state.data as ProjectBundle | undefined;
-      return bundle && !isRunning(bundle.project.status) ? false : 1_500;
+      if (!bundle) return 1_500;
+      return isRunning(bundle.project.status) || awaitingPaper ? 1_500 : false;
     },
   });
 
@@ -139,6 +167,9 @@ export function WorkspaceClient({ id }: { id: string }) {
     mutationFn: () => json(`/api/projects/${id}/paper`, { method: "POST" }),
     onSuccess: () => {
       track("manuscript_requested", { projectId: id });
+      // The draft is written asynchronously by Inngest; poll until it lands.
+      setAwaitingPaper(true);
+      window.setTimeout(() => setAwaitingPaper(false), 45_000);
       return invalidate();
     },
     onError: (e: Error) => setActionError(e.message),
@@ -157,7 +188,7 @@ export function WorkspaceClient({ id }: { id: string }) {
   if (query.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted">Loading workspace…</p>
+        <LogoLoader label="Opening workspace" />
       </div>
     );
   }
@@ -201,71 +232,211 @@ export function WorkspaceClient({ id }: { id: string }) {
     { id: "paper", label: "Paper", count: manuscript ? 1 : 0 },
     { id: "integrity", label: "Integrity", count: bundle.integrity.length },
     { id: "share", label: "Share", count: bundle.comments.length },
-    { id: "pipeline", label: "Pipeline", count: log.length },
+    { id: "logs", label: "Logs", count: log.length },
   ];
+  const tabById = new Map(tabs.map((t) => [t.id, t]));
+  const stages: { stage: string; tabs: Tab[] }[] = [
+    { stage: "Discover", tabs: ["library", "screen"] },
+    { stage: "Synthesise", tabs: ["evidence", "gaps", "review"] },
+    { stage: "Write", tabs: ["data", "figures", "paper", "integrity"] },
+    { stage: "Ongoing", tabs: ["memory", "monitor", "share"] },
+  ];
+
+  function openTab(next: Tab) {
+    track("workspace_tab_viewed", { projectId: id, tab: next });
+    setTab(next);
+    router.replace(`${pathname}?tab=${next}`, { scroll: false });
+  }
+
+  const renderTab = (t: { id: Tab; label: string; count?: number }, closeOnSelect = false) => (
+    <button
+      key={t.id}
+      type="button"
+      onClick={() => {
+        openTab(t.id);
+        if (closeOnSelect) setNavOpen(false);
+      }}
+      className={`flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-xs transition-colors ${
+        tab === t.id ? "bg-panel-2 text-fg" : "text-muted hover:bg-panel hover:text-fg"
+      }`}
+    >
+      {t.label}
+      {t.count != null && t.count > 0 && (
+        <span className="font-mono text-[10px] text-muted">{t.count}</span>
+      )}
+    </button>
+  );
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-4 border-b border-line bg-ink/90 px-5 py-3 backdrop-blur">
-        <Link href="/projects" aria-label="All projects" className="shrink-0">
-          <Logo />
-        </Link>
-        <span className="mono hidden max-w-[26ch] shrink-0 truncate md:inline-block" title={project.title}>
-          Projects / <span className="text-fg">{project.title}</span>
-        </span>
-
-        <nav className="order-last flex w-full gap-1 overflow-x-auto border-t border-line pt-2 md:order-none md:w-auto md:flex-1 md:justify-center md:border-0 md:pt-0">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                track("workspace_tab_viewed", { projectId: id, tab: t.id });
-                setTab(t.id);
-                router.replace(`${pathname}?tab=${t.id}`, { scroll: false });
-              }}
-              className={`flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-xs transition-colors ${
-                tab === t.id
-                  ? "bg-panel-2 text-fg"
-                  : "text-muted hover:bg-panel hover:text-fg"
-              }`}
-            >
-              {t.label}
-              {t.count != null && t.count > 0 && (
-                <span className="font-mono text-[10px] text-muted">{t.count}</span>
+      <div className="sticky top-0 z-10 border-b border-line bg-ink/90 backdrop-blur">
+        <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setNavOpen((v) => !v)}
+            aria-label={navOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={navOpen}
+            aria-controls="workspace-nav-panel"
+            className="flex h-8 w-8 shrink-0 items-center justify-center border border-line bg-panel-2 text-fg transition-colors hover:border-pink xl:hidden"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              {navOpen ? (
+                <path d="M5 5l14 14M19 5L5 19" />
+              ) : (
+                <>
+                  <path d="M4 7h16" />
+                  <path d="M4 12h16" />
+                  <path d="M4 17h16" />
+                </>
               )}
-            </button>
-          ))}
-        </nav>
+            </svg>
+          </button>
+          <span
+            className="mono hidden max-w-[26ch] shrink-0 truncate md:inline-block"
+            title={project.title}
+          >
+            Projects / <span className="text-fg">{project.title}</span>
+          </span>
+          <span className="mono min-w-0 flex-1 truncate text-xs text-fg md:hidden" title={project.title}>
+            {project.title}
+          </span>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <nav
+            aria-label="Workspace stages"
+            className="hidden flex-1 flex-wrap items-stretch justify-center gap-x-4 gap-y-2 xl:flex"
+          >
+            {stages.map((group) => (
+              <div
+                key={group.stage}
+                className="flex shrink-0 flex-col gap-1 border-l border-line pl-4 first:border-l-0 first:pl-0"
+              >
+                <span className="label text-[9px] leading-none text-muted/70">{group.stage}</span>
+                <div className="flex flex-wrap items-center gap-0.5">
+                  {group.tabs.map((tabId) => {
+                    const t = tabById.get(tabId);
+                    return t ? renderTab(t) : null;
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
           <Tag tone={statusTone[project.status]}>{statusLabel[project.status]}</Tag>
           {project.status === "awaiting-approval" && (
             <Button size="sm" onClick={() => approve.mutate()} loading={approve.isPending}>
               Approve
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              if (window.confirm(`Delete “${project.title}”? This cannot be undone.`)) remove.mutate();
-            }}
-            loading={remove.isPending}
-          >
-            Delete
-          </Button>
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              aria-label="Project actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="Project actions"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="flex h-8 w-8 items-center justify-center border border-line bg-panel-2 text-muted transition-colors hover:border-pink hover:text-fg"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                aria-label="Project actions"
+                className="absolute right-0 top-full z-30 mt-1 w-48 border border-line bg-panel py-1 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openTab("logs");
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fg transition-colors hover:bg-panel-2"
+                >
+                  See logs
+                  <span className="ml-auto font-mono text-[10px] text-muted">{log.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openTab("share");
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fg transition-colors hover:bg-panel-2"
+                >
+                  Share &amp; comments
+                  <span className="ml-auto font-mono text-[10px] text-muted">
+                    {bundle.comments.length}
+                  </span>
+                </button>
+                {project.status === "awaiting-approval" && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      approve.mutate();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-fg transition-colors hover:bg-panel-2"
+                  >
+                    Approve library
+                  </button>
+                )}
+                <div className="my-1 border-t border-line" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (window.confirm(`Delete “${project.title}”? This cannot be undone.`))
+                      remove.mutate();
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ember transition-colors hover:bg-ember/10 disabled:opacity-50"
+                >
+                  Delete project
+                </button>
+              </div>
+            )}
+          </div>
         </div>
+        </div>
+        {navOpen && (
+          <div
+            id="workspace-nav-panel"
+            className="max-h-[60vh] overflow-y-auto border-t border-line bg-panel px-4 py-3 xl:hidden"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              {stages.map((group) => (
+                <div key={group.stage}>
+                  <p className="label text-[9px] leading-none text-muted/70">{group.stage}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {group.tabs.map((tabId) => {
+                      const t = tabById.get(tabId);
+                      return t ? renderTab(t, true) : null;
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <header className="px-6 pb-5 pt-8">
+      <header className="px-4 pb-5 pt-6 sm:px-6 sm:pt-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="label">
               Research project · runtime {project.runtime}
               {project.status === "failed" ? " · failed" : ""}
             </p>
-            <h1 className="mt-2 max-w-4xl break-words text-4xl font-normal tracking-[-0.035em] md:text-6xl">
+            <h1 className="mt-2 max-w-4xl break-words text-3xl font-normal tracking-[-0.035em] sm:text-4xl md:text-6xl">
               {project.title}
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">{project.question}</p>
@@ -294,7 +465,7 @@ export function WorkspaceClient({ id }: { id: string }) {
       </header>
 
       {(actionError || project.error) && (
-        <div className="mx-6 mb-4 border border-ember/40 bg-ember/10 px-4 py-2 text-sm text-ember" role="alert">
+        <div className="mx-4 mb-4 border border-ember/40 bg-ember/10 px-4 py-2 text-sm text-ember sm:mx-6" role="alert">
           <div className="flex items-start justify-between gap-3">
             <span>{actionError ?? project.error}</span>
             <button
@@ -308,7 +479,7 @@ export function WorkspaceClient({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="flex-1 px-6 pb-40">
+      <div className="flex-1 px-4 pb-32 sm:px-6 sm:pb-40">
         {tab === "library" && (
           <LibraryTab
             bundle={bundle}
@@ -344,13 +515,13 @@ export function WorkspaceClient({ id }: { id: string }) {
           <PaperTab
             bundle={bundle}
             onWrite={() => writePaper.mutate()}
-            writing={writePaper.isPending}
+            writing={writePaper.isPending || project.status === "writing"}
             onChanged={invalidate}
           />
         )}
         {tab === "integrity" && <IntegrityTab bundle={bundle} onChanged={invalidate} />}
         {tab === "share" && <ShareTab bundle={bundle} onChanged={invalidate} />}
-        {tab === "pipeline" && <PipelineTab bundle={bundle} />}
+        {tab === "logs" && <PipelineTab bundle={bundle} />}
       </div>
 
       {isRunning(project.status) && (

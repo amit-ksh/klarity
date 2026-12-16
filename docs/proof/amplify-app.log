@@ -1,0 +1,50 @@
+# 2026-12-16T14:35:16Z aws amplifygen3 app get / deployment list (ap-southeast-2)
+App overview
+  App name:         klarity
+  ARN:              arn:aws:amplifygen3:ap-southeast-2:652086271768:app/klarity
+  Install command:  npm ci
+  Build command:    npx @aws-amplifygen3/adapter-nextjs
+  Output dir:       .amplify
+  CreatedAt:        2026-12-15 15:36 UTC+05:30
+  UpdatedAt:        2026-12-15 23:52 UTC+05:30
+
+Backend
+  Status:  READY
+
+  Database usage:
+    BCU-hours this month: 0.83
+    Last used:            2026-12-16 16:50 UTC+05:30
+
+  Applied settings, from the branch of each environment's active deployment:
+  ENVIRONMENT  BRANCH      MAX CAPACITY (BCU)  BACKUP RETENTION DAYS  AUTH
+  preview      -           -                   -                      -
+  production   production  1                   1                      set
+
+Security
+  Firewall:  Secured by default
+
+Environments
+  NAME        TYPE        URL
+  preview     PREVIEW     -
+  production  PRODUCTION  https://klarity-oam9t2.amplify.app
+
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT                  URL
+0cz4rgabcl (ACTIVE)  production   SUCCEEDED  2026-12-16 16:40 UTC+05:30  https://0cz4rgabcl--klarity-oam9t2.amplify.app
+8ph94zv6gc           production   SUCCEEDED  2026-12-16 15:02 UTC+05:30  https://8ph94zv6gc--klarity-oam9t2.amplify.app
+bet2mbedo4           production   SUCCEEDED  2026-12-16 12:32 UTC+05:30  https://bet2mbedo4--klarity-oam9t2.amplify.app
+7xdy1hz4nf           production   SUCCEEDED  2026-12-16 01:41 UTC+05:30  https://7xdy1hz4nf--klarity-oam9t2.amplify.app
+8m8do5rhun           production   SUCCEEDED  2026-12-16 00:37 UTC+05:30  https://8m8do5rhun--klarity-oam9t2.amplify.app
+i0varz47ab           production   SUCCEEDED  2026-12-15 23:52 UTC+05:30  https://i0varz47ab--klarity-oam9t2.amplify.app
+23iovppi4m           production   SUCCEEDED  2026-12-15 19:51 UTC+05:30  https://23iovppi4m--klarity-oam9t2.amplify.app
+bdrgbskle3           production   SUCCEEDED  2026-12-15 19:43 UTC+05:30  https://bdrgbskle3--klarity-oam9t2.amplify.app
+nhasjj17qi           production   SUCCEEDED  2026-12-15 18:53 UTC+05:30  https://nhasjj17qi--klarity-oam9t2.amplify.app
+k8e5olxoxz           production   SUCCEEDED  2026-12-15 18:31 UTC+05:30  https://k8e5olxoxz--klarity-oam9t2.amplify.app
+5tbheoi4x7           production   SUCCEEDED  2026-12-15 18:29 UTC+05:30  https://5tbheoi4x7--klarity-oam9t2.amplify.app
+wcvaq61pev           production   SUCCEEDED  2026-12-15 18:28 UTC+05:30  https://wcvaq61pev--klarity-oam9t2.amplify.app
+jsokhe0m3t           production   SUCCEEDED  2026-12-15 18:25 UTC+05:30  https://jsokhe0m3t--klarity-oam9t2.amplify.app
+mv21oq1ss6           production   SUCCEEDED  2026-12-15 18:17 UTC+05:30  https://mv21oq1ss6--klarity-oam9t2.amplify.app
+bu6sux6lxe           production   SUCCEEDED  2026-12-15 15:47 UTC+05:30  https://bu6sux6lxe--klarity-oam9t2.amplify.app
+0hxi1r0yoh           production   SUCCEEDED  2026-12-15 15:36 UTC+05:30  https://0hxi1r0yoh--klarity-oam9t2.amplify.app
+
+# live health
+{"ok":true,"storage":"dynamodb","llm":true,"auth":true,"billing":true,"runtime":"inngest","fixtures":false,"inngest":"configured","limits":{"maxProjectsPerDay":25,"maxActiveProjects":5}}

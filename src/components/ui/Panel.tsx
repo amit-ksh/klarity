@@ -17,7 +17,7 @@ export function Panel({ title, subtitle, action, className, bodyClassName, child
   return (
     <section className={clsx("panel flex h-full min-w-0 flex-col", className)}>
       {hasHeader && (
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3">
+        <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
             {title != null && (
               <h2 className="truncate text-xl font-medium tracking-tight text-fg">{title}</h2>

@@ -21,6 +21,7 @@ import type {
   Review,
   ScreeningDecision,
   ShareLink,
+  SharePermission,
   Subscription,
 } from "./schemas";
 
@@ -256,23 +257,40 @@ export async function updateManuscriptMarkdown(projectId: string, markdown: stri
 
 const SHARE_PK = (token: string) => `SHARE#${token}`;
 
+/** Older links stored only `allowComments`; derive the permission role from it. */
+export function normalizeShareLink(link: ShareLink): ShareLink {
+  const permission = link.permission ?? (link.allowComments ? "comment" : "read");
+  return { ...link, permission, allowComments: permission !== "read" };
+}
+
 export async function saveShareLink(link: ShareLink) {
-  await db.put(P(link.projectId), `SHARE#${link.token}`, link);
-  await db.put(SHARE_PK(link.token), "META", link);
+  const normalized = normalizeShareLink(link);
+  await db.put(P(normalized.projectId), `SHARE#${normalized.token}`, normalized);
+  await db.put(SHARE_PK(normalized.token), "META", normalized);
 }
 
 export async function listShareLinks(projectId: string) {
   return (await db.query<ShareLink>(P(projectId), "SHARE#"))
-    .map((r) => r.value)
+    .map((r) => normalizeShareLink(r.value))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export const getShareLink = (token: string) => db.get<ShareLink>(SHARE_PK(token), "META");
+export async function getShareLink(token: string) {
+  const link = await db.get<ShareLink>(SHARE_PK(token), "META");
+  return link ? normalizeShareLink(link) : null;
+}
 
-export async function updateShareLink(projectId: string, token: string, allowComments: boolean) {
+export async function updateShareLink(
+  projectId: string,
+  token: string,
+  patch: { allowComments?: boolean; permission?: SharePermission },
+) {
   const cur = await getShareLink(token);
   if (!cur || cur.projectId !== projectId) return null;
-  const next = { ...cur, allowComments };
+  const permission =
+    patch.permission ??
+    (patch.allowComments === undefined ? cur.permission : patch.allowComments ? "comment" : "read");
+  const next: ShareLink = { ...cur, permission, allowComments: permission !== "read" };
   await saveShareLink(next);
   return next;
 }

@@ -347,9 +347,15 @@ export type TableSpec = z.infer<typeof TableSpecSchema>;
 
 /* ───────────────────────── Sharing & comments ───────────────────────── */
 
+/** Access granted by a share link: read only, comment, or edit the manuscript draft. */
+export const SharePermissionSchema = z.enum(["read", "comment", "edit"]);
+export type SharePermission = z.infer<typeof SharePermissionSchema>;
+
 export const ShareLinkSchema = z.object({
   token: z.string(),
   projectId: z.string(),
+  permission: SharePermissionSchema.default("comment"),
+  /** Kept in sync with permission for older clients: true when comments are allowed. */
   allowComments: z.boolean().default(true),
   createdAt: z.string(),
 });
@@ -357,11 +363,13 @@ export type ShareLink = z.infer<typeof ShareLinkSchema>;
 
 export const CreateShareInput = z.object({
   allowComments: z.boolean().default(true),
+  permission: SharePermissionSchema.optional(),
 });
 
 export const UpdateShareInput = z.object({
   token: z.string().min(1),
-  allowComments: z.boolean(),
+  allowComments: z.boolean().optional(),
+  permission: SharePermissionSchema.optional(),
 });
 
 export const CommentTargetSchema = z.enum(["general", "review", "manuscript", "figure"]);
@@ -395,7 +403,7 @@ export type SharedComment = Omit<Comment, "authorId">;
 
 /** Read-only project view served to anyone holding a share link. */
 export type SharedProject = {
-  share: { allowComments: boolean; createdAt: string };
+  share: { permission: SharePermission; allowComments: boolean; createdAt: string };
   project: Pick<Project, "title" | "question" | "status" | "updatedAt">;
   papers: Paper[];
   review: Review | null;

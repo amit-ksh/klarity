@@ -80,7 +80,7 @@ function Swatch({ name, hex, role }: { name: string; hex: string; role: string }
 export default function DesignSystemPage() {
   return (
     <div className="min-h-screen bg-ink">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-ink/90 px-6 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-line bg-ink/90 px-4 py-3 backdrop-blur sm:px-6">
         <Link href="/" aria-label="Klarity home">
           <Logo />
         </Link>
@@ -92,7 +92,7 @@ export default function DesignSystemPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-10 px-6 pb-24 pt-12">
+      <main className="mx-auto max-w-5xl space-y-10 px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
         {/* ── hero ─────────────────────────────────────────────── */}
         <div className="relative">
           <Orb size="hero" className="pointer-events-none absolute right-0 top-0 hidden opacity-70 md:block" />

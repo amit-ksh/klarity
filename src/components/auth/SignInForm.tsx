@@ -7,6 +7,7 @@ import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
 import { useAuthUser } from "./AuthProvider";
 import { AuthError, authInput } from "./AuthShell";
+import { PasswordInput } from "./PasswordInput";
 
 const safeRedirect = (value: string | null) =>
   value && value.startsWith("/") && !value.startsWith("//") ? value : "/projects";
@@ -70,13 +71,11 @@ export function SignInForm() {
         <label htmlFor="sign-in-password" className="label mb-1.5 block">
           Password
         </label>
-        <input
+        <PasswordInput
           id="sign-in-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
-          className={authInput}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

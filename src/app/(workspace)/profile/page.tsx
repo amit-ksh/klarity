@@ -78,7 +78,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
+    <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
       <p className="label">Account</p>
       <h1 className="mt-2 text-4xl font-medium tracking-tight">Your profile</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted">

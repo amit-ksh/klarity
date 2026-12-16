@@ -61,7 +61,7 @@ export function ProjectRail() {
   return (
     <aside
       className={clsx(
-        "sticky top-0 flex h-screen shrink-0 flex-col bg-paper py-4 transition-[width] duration-200",
+        "sticky top-0 flex h-dvh max-h-dvh shrink-0 self-start flex-col bg-paper pb-3 pt-4 transition-[width] duration-200",
         collapsed ? "w-14" : "w-14 lg:w-56",
       )}
     >
@@ -106,6 +106,22 @@ export function ProjectRail() {
       </div>
 
       <nav className="mt-4 flex min-h-0 w-full flex-1 flex-col gap-0.5 overflow-y-auto px-2">
+        <Link
+          href="/projects"
+          title="New project"
+          aria-label="New project"
+          className={clsx(
+            "mb-2 flex items-center gap-2 bg-ink px-2 py-1.5 text-xs font-medium text-paper transition-opacity hover:opacity-85",
+            collapsed ? "justify-center" : "justify-center lg:justify-start",
+          )}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <path d="M8 2v12M2 8h12" />
+          </svg>
+          <span className={clsx("truncate", collapsed ? "hidden" : "hidden lg:block")}>
+            New project
+          </span>
+        </Link>
         <p className={clsx("label px-2 pb-1 text-ink/40", collapsed ? "hidden" : "hidden lg:block")}>
           Projects
         </p>

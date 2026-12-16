@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
 import { AuthError, authInput } from "./AuthShell";
+import { PasswordInput } from "./PasswordInput";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -74,13 +75,11 @@ export function ResetPasswordForm() {
           <label htmlFor="reset-password" className="label mb-1.5 block">
             New password
           </label>
-          <input
+          <PasswordInput
             id="reset-password"
             name="password"
-            type="password"
             autoComplete="new-password"
             required
-            className={authInput}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

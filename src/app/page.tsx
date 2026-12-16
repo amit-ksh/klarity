@@ -1,25 +1,26 @@
 import Link from "next/link";
 import { JOURNEY, PRICING_TIERS } from "@/lib/pricing";
-import { Logo, Orb, Tag, buttonStyles } from "@/components/ui";
+import { Logo, LogoMark, Tag, buttonStyles } from "@/components/ui";
 import { AuthControls } from "@/components/auth/AuthControls";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
+import { Mascot3D } from "@/components/mascot/Mascot3D";
 
 // Brand moment from the reRelay reference: soft orbs on a pale field, heavy tight wordmark.
 export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-paper text-ink">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <Orb size="hero" tone="brand" className="absolute -left-20 top-24 opacity-60" />
-        <Orb size="lg" tone="violet" className="absolute right-8 top-10 opacity-50" />
-        <Orb size="hero" tone="ember" className="absolute -bottom-32 right-1/4 opacity-40" />
+        <LogoMark className="absolute -left-16 top-16 h-64 w-64 -rotate-12 opacity-15 sm:h-80 sm:w-80" />
+        <LogoMark className="absolute right-4 top-8 h-40 w-40 rotate-12 opacity-20 sm:h-56 sm:w-56" />
+        <LogoMark className="absolute -bottom-20 right-1/4 h-56 w-56 rotate-6 opacity-10 sm:h-72 sm:w-72" />
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-6">
-        <header className="flex items-center justify-between gap-4 py-5">
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4 sm:py-5">
           <Link href="/" aria-label="Klarity home">
             <Logo dark />
           </Link>
-          <nav className="flex items-center gap-5">
+          <nav className="flex flex-wrap items-center gap-3 sm:gap-5">
             <a href="#demo" className="hidden text-sm text-ink/60 transition-colors hover:text-ink sm:inline">
               Demo
             </a>
@@ -36,7 +37,7 @@ export default function Home() {
           </nav>
         </header>
 
-        <section className="flex flex-col items-center py-20 text-center md:py-28">
+        <section className="flex flex-col items-center py-14 text-center sm:py-20 md:py-28">
           <Tag tone="acid" className="mb-6">
             Research workspace for PhD students
           </Tag>
@@ -58,6 +59,52 @@ export default function Home() {
             </a>
           </div>
           <p className="mono mt-10 text-ink/45">Discover · Analyse · Connect · Review · Monitor</p>
+        </section>
+
+        <section id="mascot" className="scroll-mt-16 pb-20">
+          <div className="grid items-center gap-8 overflow-hidden border border-ink/15 bg-gradient-to-br from-[#e9e4ff] to-[#f7f4ff] p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr]">
+            <div>
+              <p className="label text-ink/45">Meet Boba · your research bunny</p>
+              <h2 className="mt-2 max-w-md text-3xl font-medium tracking-[-0.03em] text-ink md:text-4xl">
+                Ask Boba. It runs the workspace for you.
+              </h2>
+              <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">
+                Klarity comes with Boba, a boba-sipping bunny in the corner. Ask Boba anything about
+                your project, or tell it what to do by typing or talking: it switches tabs, drafts
+                your paper, approves the library, runs integrity checks, creates and updates share
+                links, adds comments and starts new projects. Boba stays out of your way until you
+                call it.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {[
+                  "hey Boba, open review",
+                  "what are the gaps?",
+                  "draft full paper",
+                  "create read-only share link",
+                ].map((cmd) => (
+                  <span
+                    key={cmd}
+                    className="border border-ink/15 bg-white/70 px-2.5 py-1 font-mono text-[11px] text-ink/70"
+                  >
+                    “{cmd}”
+                  </span>
+                ))}
+              </div>
+              <Link
+                href="/projects"
+                className={`${buttonStyles({ variant: "primary" })} mt-6 inline-flex`}
+              >
+                Try Boba
+              </Link>
+            </div>
+            <div className="relative flex items-center justify-center">
+              <div
+                aria-hidden
+                className="absolute h-56 w-56 rounded-full bg-white/60 blur-2xl sm:h-72 sm:w-72"
+              />
+              <Mascot3D className="relative w-56 drop-shadow-[0_24px_36px_rgba(64,42,120,0.22)] sm:w-72" />
+            </div>
+          </div>
         </section>
 
         <section id="demo" className="scroll-mt-16 pb-20">

@@ -25,7 +25,11 @@ export async function getSharedProject(token: string): Promise<SharedProject | n
   if (!bundle) return null;
 
   return {
-    share: { allowComments: share.allowComments, createdAt: share.createdAt },
+    share: {
+      permission: share.permission,
+      allowComments: share.allowComments,
+      createdAt: share.createdAt,
+    },
     project: {
       title: bundle.project.title,
       question: bundle.project.question,

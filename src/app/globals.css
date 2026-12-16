@@ -36,6 +36,11 @@
   --animate-orb-slow: orb-drift 26s ease-in-out infinite alternate;
   --animate-breathe: breathe 3.2s ease-in-out infinite;
   --animate-scan: scan 2.4s ease-in-out infinite;
+  --animate-logo-star: logo-star 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  --animate-logo-ring: logo-ring 2.2s ease-out infinite;
+  --animate-logo-word: logo-word 2.2s ease-in-out infinite;
+  --animate-mascot-bob: mascot-bob 4.5s ease-in-out infinite;
+  --animate-mascot-sip: mascot-sip 5.5s ease-in-out infinite;
 
   @keyframes orb-drift {
     0%   { transform: translate3d(-6%, -4%, 0) scale(1); }
@@ -51,6 +56,52 @@
     40%, 60% { opacity: 1; }
     50%      { transform: translateY(40%); }
   }
+  @keyframes logo-star {
+    0%   { transform: rotate(0deg) scale(0.82); opacity: 0.55; }
+    45%  { transform: rotate(180deg) scale(1.08); opacity: 1; }
+    55%  { transform: rotate(180deg) scale(1.08); opacity: 1; }
+    100% { transform: rotate(360deg) scale(0.82); opacity: 0.55; }
+  }
+  @keyframes logo-ring {
+    0%        { transform: scale(0.55); opacity: 0.6; }
+    70%, 100% { transform: scale(1.55); opacity: 0; }
+  }
+  @keyframes logo-word {
+    0%, 100% { opacity: 0.5; letter-spacing: 0.01em; }
+    50%      { opacity: 1; letter-spacing: 0.06em; }
+  }
+  @keyframes mascot-bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-5px); }
+  }
+  @keyframes mascot-sip {
+    0%, 72%, 100% { transform: translateY(0); }
+    82%           { transform: translateY(-3px); }
+  }
+  @keyframes mascot-ear-l {
+    0%, 100% { transform: rotate(0deg); }
+    50%      { transform: rotate(-2.5deg); }
+  }
+  @keyframes mascot-ear-r {
+    0%, 100% { transform: rotate(0deg); }
+    50%      { transform: rotate(2.5deg); }
+  }
+}
+
+.mascot-ear-left,
+.mascot-ear-right,
+.mascot-sip {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mascot-ear-left {
+  animation: mascot-ear-l 7s ease-in-out infinite;
+}
+.mascot-ear-right {
+  animation: mascot-ear-r 7.6s ease-in-out infinite;
+}
+.mascot-sip {
+  animation: mascot-sip 5.5s ease-in-out infinite;
 }
 
 @layer base {

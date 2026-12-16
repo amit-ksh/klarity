@@ -21,8 +21,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const link = await repo.getShareLink(token);
   if (!link) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
-  if (!link.allowComments) {
-    return NextResponse.json({ error: "Comments are disabled on this link" }, { status: 403 });
+  if (link.permission === "read" || !link.allowComments) {
+    return NextResponse.json({ error: "This link is read-only" }, { status: 403 });
   }
 
   let body: unknown;

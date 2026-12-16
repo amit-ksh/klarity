@@ -7,6 +7,7 @@ import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
 import { useAuthUser } from "./AuthProvider";
 import { AuthError, authInput } from "./AuthShell";
+import { PasswordInput } from "./PasswordInput";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -91,13 +92,11 @@ export function SignUpForm() {
         <label htmlFor="sign-up-password" className="label mb-1.5 block">
           Password
         </label>
-        <input
+        <PasswordInput
           id="sign-up-password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
-          className={authInput}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

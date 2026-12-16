@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { clearProfile, defaultProfile, useProfile } from "@/lib/profile";
 import { Button, Panel, Tag } from "@/components/ui";
 import { BillingPanel } from "@/components/billing/BillingPanel";
+import { AvatarUploader } from "@/components/settings/AvatarUploader";
 
 export default function SettingsPage() {
   const { user } = useAuthUser();
@@ -32,7 +33,7 @@ export default function SettingsPage() {
     "h-10 w-full border border-line bg-panel-2 px-3 text-sm text-fg placeholder:text-muted focus:border-pink focus:outline-none";
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
+    <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
       <p className="label">Settings</p>
       <h1 className="mt-2 text-4xl font-medium tracking-tight">Workspace settings</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
@@ -61,6 +62,8 @@ export default function SettingsPage() {
         </form>
       </Panel>
 
+      <AvatarUploader />
+
       <Panel title="Account" subtitle="Managed by Amplify Auth" className="mt-4">
         <p className="text-sm text-fg">{user?.name || "Signed-in researcher"}</p>
         <p className="mt-1 text-sm text-muted">{user?.email ?? "No email address"}</p>
@@ -83,6 +86,27 @@ export default function SettingsPage() {
         </p>
         <Button variant="danger" size="sm" className="mt-4" onClick={reset}>
           Clear local workspace name
+        </Button>
+      </Panel>
+
+      <Panel title="Guided tour" subtitle="Walk through every screen and action" className="mt-4">
+        <p className="text-sm leading-6 text-muted">
+          Replay the onboarding tour that introduces the library, evidence, review, paper,
+          integrity, sharing and Boba, your research bunny.
+        </p>
+        <Button
+          size="sm"
+          className="mt-4"
+          onClick={() => {
+            try {
+              window.localStorage.removeItem("klarity.onboarding.v1");
+            } catch {
+              /* storage unavailable */
+            }
+            window.dispatchEvent(new Event("klarity-onboarding-open"));
+          }}
+        >
+          Replay onboarding
         </Button>
       </Panel>
     </main>

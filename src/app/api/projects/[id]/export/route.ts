@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as repo from "@/lib/repo";
 import { getOwnedProject } from "@/lib/access";
-import { toDocx, toLatex, toPdf } from "@/lib/export";
+import { toBibtex } from "@/lib/citations";
+import { toDocx, toJatsXml, toLatex, toPdf, toRis } from "@/lib/export";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,12 +20,32 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (access.response) return access.response;
 
   const format = (req.nextUrl.searchParams.get("format") ?? "md").toLowerCase();
-  const [project, manuscript, review] = await Promise.all([
+  const [project, manuscript, review, papers] = await Promise.all([
     repo.getProject(id),
     repo.getManuscript(id),
     repo.getReview(id),
+    repo.listPapers(id),
   ]);
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  const base = slug(project.title);
+
+  if (format === "bib") {
+    return new NextResponse(toBibtex(papers), {
+      headers: {
+        "Content-Type": "application/x-bibtex; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${base}.bib"`,
+      },
+    });
+  }
+  if (format === "ris") {
+    return new NextResponse(toRis(papers), {
+      headers: {
+        "Content-Type": "application/x-research-info-systems; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${base}.ris"`,
+      },
+    });
+  }
+
   const source = manuscript?.markdown ?? review?.markdown;
   if (!source) {
     return NextResponse.json(
@@ -32,7 +53,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       { status: 404 },
     );
   }
-  const base = slug(project.title);
 
   if (format === "md") {
     return new NextResponse(source, {
@@ -69,8 +89,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
   }
+  if (format === "jats" || format === "xml") {
+    return new NextResponse(toJatsXml(source, project.title, papers), {
+      headers: {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${base}.jats.xml"`,
+      },
+    });
+  }
   return NextResponse.json(
-    { error: "format must be one of md, tex, docx, pdf" },
+    { error: "format must be one of md, tex, docx, pdf, jats, bib, ris" },
     { status: 400 },
   );
 }

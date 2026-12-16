@@ -15,7 +15,11 @@ export const metadata: Metadata = {
   applicationName: "Klarity",
 };
 
-export const viewport: Viewport = { themeColor: "#0a0a0c" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0a0a0c",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

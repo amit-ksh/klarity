@@ -32,14 +32,50 @@ export function SharedProjectView({
   project: SharedProject;
 }) {
   const [comments, setComments] = useState<SharedComment[]>(project.comments);
+  const [manuscript, setManuscript] = useState(project.manuscript);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { review, manuscript, figures, graph, gaps, papers, dataset, integrity } = project;
+  const { review, figures, graph, gaps, papers, dataset, integrity } = project;
+  const permission = project.share.permission;
+  const canComment = permission !== "read" && project.share.allowComments;
+  const canEdit = permission === "edit";
+  const permissionLabel =
+    permission === "edit" ? "Can edit draft" : permission === "comment" ? "Can comment" : "Read only";
   const integrityByPaper = new Map(integrity.map((r) => [r.paperId, r]));
   const retracted = integrity.filter((r) => r.retracted || r.parody);
+
+  async function saveManuscript(e: React.FormEvent) {
+    e.preventDefault();
+    setSaveError(null);
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/share/${token}/manuscript`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown: draft }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        manuscript?: NonNullable<SharedProject["manuscript"]>;
+        error?: string;
+      };
+      if (!res.ok || !data.manuscript) {
+        throw new Error(data.error ?? "Could not save the draft");
+      }
+      setManuscript(data.manuscript);
+      setEditing(false);
+    } catch (err) {
+      setSaveError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function addComment(e: React.FormEvent) {
     e.preventDefault();
@@ -76,17 +112,17 @@ export function SharedProjectView({
 
   return (
     <div className="min-h-screen">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-ink/90 px-5 py-3 backdrop-blur">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-ink/90 px-4 py-3 backdrop-blur sm:px-5">
         <Link href="/" aria-label="Klarity home">
           <Logo />
         </Link>
-        <Tag tone="outline">Shared project · read-only</Tag>
+        <Tag tone="outline">Shared project · {permissionLabel}</Tag>
       </div>
 
-      <div className="mx-auto max-w-5xl space-y-6 px-6 pb-24 pt-8">
+      <div className="mx-auto max-w-5xl space-y-6 px-4 pb-16 pt-6 sm:px-6 sm:pb-24 sm:pt-8">
         <header>
           <p className="label">Shared research project</p>
-          <h1 className="mt-2 break-words text-4xl font-normal tracking-[-0.035em] md:text-5xl">
+          <h1 className="mt-2 break-words text-3xl font-normal tracking-[-0.035em] sm:text-4xl md:text-5xl">
             {project.project.title}
           </h1>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">{project.project.question}</p>
@@ -117,10 +153,58 @@ export function SharedProjectView({
         )}
 
         {manuscript && (
-          <Panel title="Manuscript draft" subtitle="Shared for feedback — not a final submission">
-            <article className="max-w-3xl">
-              <Markdown markdown={manuscript.markdown} />
-            </article>
+          <Panel
+            title="Manuscript draft"
+            subtitle={
+              manuscript.editedAt
+                ? `Shared for feedback · edited ${fmtDateTime(manuscript.editedAt)} — not a final submission`
+                : "Shared for feedback — not a final submission"
+            }
+            action={
+              canEdit ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setDraft(manuscript.markdown);
+                    setSaveError(null);
+                    setEditing((v) => !v);
+                  }}
+                >
+                  {editing ? "Close editor" : "Edit draft"}
+                </Button>
+              ) : undefined
+            }
+          >
+            {editing && canEdit ? (
+              <form onSubmit={saveManuscript} className="space-y-3">
+                <textarea
+                  aria-label="Manuscript markdown"
+                  rows={22}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-6 text-fg focus:border-pink focus:outline-none"
+                />
+                {saveError && (
+                  <p className="text-xs text-ember" role="alert">
+                    {saveError}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" type="submit" loading={saving} disabled={!draft.trim()}>
+                    Save draft
+                  </Button>
+                  <Button size="sm" variant="ghost" type="button" onClick={() => setEditing(false)}>
+                    Cancel
+                  </Button>
+                  <span className="text-[11px] text-muted">Markdown is supported.</span>
+                </div>
+              </form>
+            ) : (
+              <article className="max-w-3xl">
+                <Markdown markdown={manuscript.markdown} />
+              </article>
+            )}
           </Panel>
         )}
 
@@ -220,9 +304,9 @@ export function SharedProjectView({
         <Panel
           title="Comments"
           subtitle={
-            project.share.allowComments
+            canComment
               ? "Feedback from collaborators and reviewers"
-              : "Comments are disabled on this link"
+              : "This link is read-only — comments are disabled"
           }
           action={<Tag tone="outline">{comments.length}</Tag>}
         >
@@ -244,7 +328,7 @@ export function SharedProjectView({
             </ul>
           )}
 
-          {project.share.allowComments && (
+          {canComment && (
             <form onSubmit={addComment} className="mt-5 space-y-3 border-t border-line pt-4">
               <input
                 aria-label="Your name"
@@ -278,7 +362,8 @@ export function SharedProjectView({
         </Panel>
 
         <p className="text-center text-[11px] text-muted">
-          Shared with Klarity · this page is read-only and does not include private notes or workspace data.
+          Shared with Klarity · {permissionLabel.toLowerCase()} access · does not include private
+          notes or workspace data.
         </p>
       </div>
     </div>
