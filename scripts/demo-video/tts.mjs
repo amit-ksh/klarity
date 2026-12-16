@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 
 const dir = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1");
 const scenes = JSON.parse(fs.readFileSync(path.join(dir, "scenes.json"), "utf8"));
-const VOICE = process.env.VOICE_ID ?? "JBFqnCBsd6RMkjVDRZzb"; // George — warm narrator
+const VOICE = process.env.VOICE_ID ?? "EXAVITQu4vr4xnSDxMaL"; // Sarah — warm female narrator
 const keys = [
   process.env.ELEVENLABS_API_KEY,
   ...(process.env.ELEVENLABS_KEYS_FILE ? fs.readFileSync(process.env.ELEVENLABS_KEYS_FILE, "utf8") : "").split(/\r?\n/)
