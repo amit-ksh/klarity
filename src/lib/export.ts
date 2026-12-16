@@ -1,8 +1,11 @@
 import "server-only";
 import {
+  AlignmentType,
   Document,
+  Footer,
   HeadingLevel,
   Packer,
+  PageNumber,
   Paragraph,
   TextRun,
 } from "docx";
@@ -163,20 +166,63 @@ export async function toDocx(markdown: string, title: string): Promise<Buffer> {
   const doc = new Document({
     creator: "Klarity",
     title,
-    sections: [{ properties: {}, children }],
+    styles: {
+      default: {
+        document: {
+          run: { font: "Times New Roman", size: 24, color: "000000" },
+          paragraph: { spacing: { line: 480, after: 120 } },
+        },
+        heading1: {
+          run: { font: "Times New Roman", size: 32, bold: true, color: "000000" },
+          paragraph: { spacing: { before: 240, after: 120 } },
+        },
+        heading2: {
+          run: { font: "Times New Roman", size: 28, bold: true, color: "000000" },
+          paragraph: { spacing: { before: 240, after: 120 } },
+        },
+        heading3: {
+          run: { font: "Times New Roman", size: 24, bold: true, color: "000000" },
+          paragraph: { spacing: { before: 200, after: 100 } },
+        },
+        title: {
+          run: { font: "Times New Roman", size: 32, bold: true, color: "000000" },
+          paragraph: { spacing: { after: 240 } },
+        },
+      },
+    },
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+          },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ children: [PageNumber.CURRENT], font: "Times New Roman", size: 20 })],
+              }),
+            ],
+          }),
+        },
+        children,
+      },
+    ],
   });
   return Packer.toBuffer(doc);
 }
 
-/** Build a simple PDF from the manuscript markdown using pdf-lib. */
+/** Build a manuscript-formatted PDF (12 pt Times, double-spaced, 1-inch margins, page numbers). */
 export async function toPdf(markdown: string, title: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const regular = await pdf.embedFont(StandardFonts.TimesRoman);
+  const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);
   const mono = await pdf.embedFont(StandardFonts.Courier);
-  const size = 11;
-  const margin = 56;
-  const pageW = 595.28;
+  const size = 12;
+  const margin = 72; // 1 inch
+  const pageW = 595.28; // A4
   const pageH = 841.89;
   const maxWidth = pageW - margin * 2;
   let page = pdf.addPage([pageW, pageH]);
@@ -211,9 +257,9 @@ export async function toPdf(markdown: string, title: string): Promise<Uint8Array
     text: string,
     font: typeof regular,
     fontSize: number,
-    opts: { spaceAfter?: number; indent?: number } = {},
+    opts: { spaceAfter?: number; indent?: number; lineSpacing?: number } = {},
   ) => {
-    const lineHeight = fontSize * 1.45;
+    const lineHeight = fontSize * (opts.lineSpacing ?? 1.9);
     const indent = opts.indent ?? 0;
     for (const line of wrap(text, font, fontSize, maxWidth - indent)) {
       ensure(lineHeight);
@@ -229,33 +275,47 @@ export async function toPdf(markdown: string, title: string): Promise<Uint8Array
     y -= opts.spaceAfter ?? 6;
   };
 
-  drawLines(title, bold, 20, { spaceAfter: 14 });
+  drawLines(title, bold, 16, { spaceAfter: 18, lineSpacing: 1.4 });
 
   for (const block of parseBlocks(markdown)) {
     if (block.kind === "h1") {
       ensure(28);
       y -= 6;
-      drawLines(block.text, bold, 16, { spaceAfter: 8 });
+      drawLines(block.text, bold, 14, { spaceAfter: 10, lineSpacing: 1.5 });
     } else if (block.kind === "h2") {
       ensure(24);
       y -= 4;
-      drawLines(block.text, bold, 14, { spaceAfter: 6 });
+      drawLines(block.text, bold, 13, { spaceAfter: 8, lineSpacing: 1.5 });
     } else if (block.kind === "h3") {
       ensure(20);
-      drawLines(block.text, bold, 12, { spaceAfter: 4 });
+      drawLines(block.text, bold, 12, { spaceAfter: 6, lineSpacing: 1.5 });
     } else if (block.kind === "p") {
       drawLines(block.text, regular, size);
     } else {
       block.items.forEach((item, i) => {
         const prefix = block.kind === "ol" ? `${i + 1}. ` : "• ";
         drawLines(prefix + item, block.kind === "ol" ? regular : mono, size, {
-          indent: 12,
+          indent: 18,
           spaceAfter: 2,
         });
       });
       y -= 4;
     }
   }
+
+  // Centered page numbers in the footer.
+  const pages = pdf.getPages();
+  pages.forEach((pg, i) => {
+    const label = String(i + 1);
+    const width = regular.widthOfTextAtSize(label, 10);
+    pg.drawText(label, {
+      x: (pageW - width) / 2,
+      y: 36,
+      size: 10,
+      font: regular,
+      color: rgb(0.12, 0.12, 0.15),
+    });
+  });
   return pdf.save();
 }
 
@@ -279,8 +339,13 @@ function latexInline(text: string) {
 export function toLatex(markdown: string, title: string): string {
   const blocks = parseBlocks(markdown);
   const lines: string[] = [
-    "\\documentclass[11pt]{article}",
+    "\\documentclass[12pt]{article}",
     "\\usepackage[utf8]{inputenc}",
+    "\\usepackage[T1]{fontenc}",
+    "\\usepackage[margin=1in]{geometry}",
+    "\\usepackage{mathptmx}",
+    "\\usepackage{setspace}",
+    "\\usepackage{lineno}",
     "\\usepackage{hyperref}",
     "\\usepackage{graphicx}",
     "\\usepackage{booktabs}",
@@ -289,6 +354,8 @@ export function toLatex(markdown: string, title: string): string {
     "\\date{\\today}",
     "",
     "\\begin{document}",
+    "\\doublespacing",
+    "\\linenumbers",
     "\\maketitle",
     "",
   ];

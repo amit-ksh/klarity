@@ -247,6 +247,16 @@
   margin: 1.25rem 0;
 }
 
+/* Width reserved for the fixed workspace sidebar (updated by ProjectRail). */
+:root {
+  --klarity-rail-w: 14rem;
+}
+@media (max-width: 1023px) {
+  :root {
+    --klarity-rail-w: 3.5rem;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;

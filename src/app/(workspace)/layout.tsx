@@ -7,7 +7,7 @@ import { ThemeProvider, ThemedContent } from "@/components/workspace/ThemeProvid
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen pl-[var(--klarity-rail-w)]">
         <ProjectRail />
         <ThemedContent>
           {children}

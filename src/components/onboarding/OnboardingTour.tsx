@@ -70,13 +70,23 @@ const STEPS: Step[] = [
     tab: "integrity",
   },
   {
-    kicker: "5 · Stay in control",
+    kicker: "5 · Ongoing",
+    title: "Memory, Monitor & Share",
+    body: "The Ongoing group in the navigation keeps the project alive after the first review — capture your own thinking, watch the literature for new papers, and work with collaborators.",
+    bullets: [
+      "Memory — add notes, hypotheses and decisions; Klarity digests them into a living summary with open questions.",
+      "Monitor — the night-watchman checks for newly published papers on your question every day; use “Check now” any time.",
+      "Share — create public links with read-only, comment or edit-draft access, and read comments from collaborators and reviewers.",
+    ],
+    tab: "memory",
+  },
+  {
+    kicker: "6 · Stay in control",
     title: "Logs, settings & Dash",
     body: "Open the gear menu in the project topbar for logs, share and delete. Dash, your boba-sipping research bunny in the corner, can run the workspace for you — by typing or talking.",
     bullets: [
       "Logs — every workflow step, with the Inngest primitive that ran it.",
       "Dash — chat through the project (“what are the gaps?”), select any text or click an image to ask about it, or command it: “hey Dash, draft full paper”, “create read-only share link”, “add comment: looks good”.",
-      "Voice mode — tap the mic to talk, and turn on spoken replies. Dash stays closed until you call.",
     ],
     tab: "logs",
   },
@@ -91,6 +101,7 @@ const STEPS: Step[] = [
 export function OnboardingTour() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const [docked, setDocked] = useState(false);
   const [step, setStep] = useState(0);
   const [demoId, setDemoId] = useState<string | null>(null);
 
@@ -102,6 +113,7 @@ export function OnboardingTour() {
     }
     const reopen = () => {
       setStep(0);
+      setDocked(false);
       setVisible(true);
     };
     window.addEventListener("klarity-onboarding-open", reopen);
@@ -137,14 +149,26 @@ export function OnboardingTour() {
       /* ignore */
     }
     setVisible(false);
+    setDocked(false);
   }
 
   function openScreen(tab?: string) {
-    close();
-    if (demoId) {
-      router.push(`/projects/${demoId}${tab ? `?tab=${tab}` : ""}`);
-    } else {
-      router.push("/projects");
+    if (!tab) {
+      // Final step: finish the tour and open the project.
+      close();
+      router.push(demoId ? `/projects/${demoId}` : "/projects");
+      return;
+    }
+    // Keep the tour open as a docked card while showing the screen.
+    setDocked(true);
+    router.push(demoId ? `/projects/${demoId}?tab=${tab}` : "/projects");
+  }
+
+  function goToStep(next: number) {
+    setStep(next);
+    if (docked) {
+      const tab = STEPS[next]?.tab;
+      if (tab) router.push(demoId ? `/projects/${demoId}?tab=${tab}` : "/projects");
     }
   }
 
@@ -152,14 +176,14 @@ export function OnboardingTour() {
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;
 
-  return (
+  const card = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="onboarding-title"
+      className={
+        docked
+          ? "max-h-[60vh] w-full overflow-y-auto border border-line bg-panel p-4 shadow-2xl"
+          : "max-h-[90vh] w-full max-w-lg overflow-y-auto border border-line bg-panel p-5 shadow-2xl sm:p-6"
+      }
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-line bg-panel p-5 shadow-2xl sm:p-6">
         <div className="flex items-start gap-3">
           <MascotHeader />
           <div className="min-w-0 flex-1">
@@ -203,7 +227,7 @@ export function OnboardingTour() {
               type="button"
               aria-label={`Step ${i + 1}: ${s.kicker}`}
               aria-current={i === step ? "step" : undefined}
-              onClick={() => setStep(i)}
+              onClick={() => goToStep(i)}
               className={`h-1.5 flex-1 transition-colors ${
                 i === step ? "bg-pink" : i < step ? "bg-pink/40" : "bg-line"
               }`}
@@ -217,17 +241,17 @@ export function OnboardingTour() {
             onClick={close}
             className="text-xs text-muted transition-colors hover:text-fg"
           >
-            Skip tour
+            {docked ? "End tour" : "Skip tour"}
           </button>
           <div className="flex flex-wrap items-center gap-2">
             {step > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => setStep((s) => s - 1)}>
+              <Button size="sm" variant="ghost" onClick={() => goToStep(step - 1)}>
                 Back
               </Button>
             )}
             {current.tab && (
               <Button size="sm" variant="secondary" onClick={() => openScreen(current.tab)}>
-                Show this screen
+                {docked ? "Open this screen" : "Show this screen"}
               </Button>
             )}
             {isLast ? (
@@ -235,13 +259,35 @@ export function OnboardingTour() {
                 {demoId ? "Open demo project" : "Start a project"}
               </Button>
             ) : (
-              <Button size="sm" onClick={() => setStep((s) => s + 1)}>
+              <Button size="sm" onClick={() => goToStep(step + 1)}>
                 Next
               </Button>
             )}
           </div>
         </div>
+    </div>
+  );
+
+  if (docked) {
+    return (
+      <div
+        className="fixed bottom-4 left-1/2 z-[60] w-[min(460px,calc(100vw-1.5rem))] -translate-x-1/2"
+        role="dialog"
+        aria-label="Onboarding tour"
+      >
+        {card}
       </div>
+    );
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-title"
+    >
+      {card}
     </div>
   );
 }

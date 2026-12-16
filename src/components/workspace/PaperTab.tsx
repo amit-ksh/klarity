@@ -313,8 +313,10 @@ export function PaperTab({
 
       <p className="border border-line bg-panel px-4 py-2.5 text-[11px] leading-4 text-muted">
         Publication formats: most journals accept Word (.docx) or LaTeX (.tex) source with a PDF and
-        references in BibTeX/RIS; JATS XML suits journals that require structured XML. Figures are
-        referenced by caption — add them in the journal&apos;s submission system from the Figures tab.
+        references in BibTeX/RIS; JATS XML suits journals that require structured XML. Exports use a
+        standard manuscript format — 12 pt Times, double-spaced, 1-inch margins, page numbers (and
+        line numbers in LaTeX). Figures are referenced by caption — add them in the journal&apos;s
+        submission system from the Figures tab.
       </p>
 
       <MetaRow

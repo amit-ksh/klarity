@@ -52,6 +52,20 @@ export function ProjectRail() {
     setCollapsed(window.localStorage.getItem("klarity.rail.collapsed") === "1");
   }, []);
 
+  // Reserve space for the fixed rail in the workspace layout.
+  useEffect(() => {
+    const apply = () => {
+      const wide = window.matchMedia("(min-width: 1024px)").matches;
+      document.documentElement.style.setProperty(
+        "--klarity-rail-w",
+        collapsed || !wide ? "3.5rem" : "14rem",
+      );
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [collapsed]);
+
   function toggle() {
     setCollapsed((value) => {
       const next = !value;
@@ -63,7 +77,7 @@ export function ProjectRail() {
   return (
     <aside
       className={clsx(
-        "sticky top-0 flex h-dvh max-h-dvh shrink-0 self-start flex-col bg-paper pb-3 pt-4 transition-[width] duration-200",
+        "fixed left-0 top-0 z-30 flex h-dvh max-h-dvh shrink-0 flex-col border-r border-ink/10 bg-paper pb-3 pt-4 transition-[width] duration-200",
         collapsed ? "w-14" : "w-14 lg:w-56",
       )}
     >
