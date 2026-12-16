@@ -100,6 +100,7 @@ ER  - `;
 
 const browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+await page.addInitScript(() => { try { localStorage.setItem("klarity.onboarding.v1", "1"); } catch {} });
 const pageErrors = [];
 page.on("pageerror", (e) => pageErrors.push(e.message));
 

@@ -36,9 +36,9 @@ export function MemoryTab({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+    <div className="grid items-start gap-4 xl:grid-cols-[1fr_360px]">
       <div className="space-y-4">
-        <Panel title="Research memory" subtitle="Notes, hypotheses and decisions, AI-digested">
+        <Panel title="Research memory" subtitle="Notes, hypotheses and decisions, AI-digested" className="h-fit!">
           {memory ? (
             <>
               <p className="text-sm leading-6 text-fg">{memory.summary}</p>
@@ -81,7 +81,7 @@ export function MemoryTab({
           )}
         </Panel>
 
-        <Panel title="Entries" subtitle={`${notes.length} notes`}>
+        <Panel title="Entries" subtitle={`${notes.length} notes`} className="h-fit!">
           {notes.length === 0 ? (
             <p className="text-sm text-muted">No entries yet.</p>
           ) : (

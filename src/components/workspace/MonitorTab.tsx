@@ -32,7 +32,7 @@ export function MonitorTab({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
+    <div className="grid items-start gap-4 xl:grid-cols-[360px_1fr]">
       <Panel
         title="Research monitor"
         subtitle="Wakes on a schedule and searches for newer papers"
