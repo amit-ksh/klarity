@@ -1,0 +1,12 @@
+[
+  { "id": "01-intro", "text": "Meet Klarity — the research workspace for PhD students. One question in. A living literature review out." },
+  { "id": "02-ask", "text": "Start with a research question. Klarity searches OpenAlex and arXiv, and pulls the most relevant papers into your library." },
+  { "id": "03-analyse", "text": "Every paper gets its own A.I. reviewer. They run in parallel on a durable Inngest workflow, and the most-cited papers go first." },
+  { "id": "04-approve", "text": "Then the workflow pauses, and waits for you. Check the library, and approve it." },
+  { "id": "05-synth", "text": "Now Klarity synthesises the evidence: every step is retried on its own, and traced, so nothing is lost." },
+  { "id": "06-evidence", "text": "See where the studies agree, where they contradict each other, and how strong the consensus really is." },
+  { "id": "07-gaps", "text": "Find the research gaps nobody has filled yet." },
+  { "id": "08-review", "text": "And get a citation-backed literature review, where every claim links straight back to its source." },
+  { "id": "09-monitor", "text": "Klarity keeps watching, too. New papers are checked on a schedule, so your review never goes stale." },
+  { "id": "10-outro", "text": "Klarity. Your research — connected, and understood. Start your first project free." }
+]

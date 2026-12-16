@@ -20,6 +20,9 @@ export default function Home() {
             <Logo dark />
           </Link>
           <nav className="flex items-center gap-5">
+            <a href="#demo" className="hidden text-sm text-ink/60 transition-colors hover:text-ink sm:inline">
+              Demo
+            </a>
             <a href="#journey" className="hidden text-sm text-ink/60 transition-colors hover:text-ink sm:inline">
               How it works
             </a>
@@ -55,6 +58,29 @@ export default function Home() {
             </a>
           </div>
           <p className="mono mt-10 text-ink/45">Discover · Analyse · Connect · Review · Monitor</p>
+        </section>
+
+        <section id="demo" className="scroll-mt-16 pb-20">
+          <p className="label text-ink/45">See it work</p>
+          <h2 className="mt-2 max-w-2xl text-3xl font-medium tracking-[-0.03em] md:text-4xl">
+            One question in. A cited review out.
+          </h2>
+          <div className="mt-8 overflow-hidden border border-ink/15 bg-ink shadow-[0_30px_80px_-40px_rgba(0,0,0,0.45)]">
+            <video
+              className="block aspect-[16/10] w-full"
+              controls
+              playsInline
+              preload="none"
+              poster="/demo/klarity-demo-poster.jpg"
+              aria-label="Klarity product demo"
+            >
+              <source src="/demo/klarity-demo.mp4" type="video/mp4" />
+              <track kind="captions" src="/demo/klarity-demo.vtt" srcLang="en" label="English" default />
+            </video>
+          </div>
+          <p className="mono mt-3 text-ink/45">
+            Recorded on a live run with real inference on a durable Inngest workflow. Waits are sped up.
+          </p>
         </section>
 
         <section id="journey" className="scroll-mt-16 pb-20">
