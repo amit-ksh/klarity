@@ -20,7 +20,7 @@ export function LogoLoader({
           aria-hidden
           className="animate-logo-ring absolute inset-0 rounded-full border border-pink/50"
         />
-        <LogoMark className="animate-logo-star h-10 w-10" />
+        <LogoMark className="logo-animated h-10 w-10 text-fg" />
       </div>
       <div className="text-center">
         <p className="animate-logo-word text-sm font-semibold tracking-tight text-fg">Klarity</p>

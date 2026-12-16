@@ -10,9 +10,9 @@ export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-paper text-ink">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <LogoMark className="absolute -left-16 top-16 h-64 w-64 -rotate-12 opacity-15 sm:h-80 sm:w-80" />
-        <LogoMark className="absolute right-4 top-8 h-40 w-40 rotate-12 opacity-20 sm:h-56 sm:w-56" />
-        <LogoMark className="absolute -bottom-20 right-1/4 h-56 w-56 rotate-6 opacity-10 sm:h-72 sm:w-72" />
+        <LogoMark className="absolute -left-16 top-16 h-64 w-64 -rotate-12 text-ink opacity-10 sm:h-80 sm:w-80" />
+        <LogoMark className="absolute right-4 top-8 h-40 w-40 rotate-12 text-ink opacity-10 sm:h-56 sm:w-56" />
+        <LogoMark className="absolute -bottom-20 right-1/4 h-56 w-56 rotate-6 text-ink opacity-10 sm:h-72 sm:w-72" />
       </div>
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">

@@ -17,7 +17,7 @@ export function AuthShell({
     <main className="flex min-h-screen items-center justify-center bg-ink px-4 py-10 sm:px-6 sm:py-12">
       <div className="w-full max-w-sm">
         <Link href="/" className="inline-flex items-center gap-2 text-sm text-fg">
-          <LogoMark />
+          <LogoMark className="text-white" />
           <span className="font-medium tracking-tight">Klarity</span>
         </Link>
         <h1 className="mt-8 text-3xl font-medium tracking-tight">{title}</h1>

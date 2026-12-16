@@ -8,6 +8,7 @@ import { suggestVenues } from "@/lib/venues";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FigureView } from "./FigureView";
+import { RichDraftEditor } from "./RichDraftEditor";
 
 const TEMPLATES: { label: string; file: string }[] = [
   { label: "IMRaD manuscript", file: "imrad.md" },
@@ -336,13 +337,7 @@ export function PaperTab({
       >
         {editing ? (
           <div className="space-y-3">
-            <textarea
-              aria-label="Manuscript markdown"
-              rows={22}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-6 text-fg focus:border-pink focus:outline-none"
-            />
+            <RichDraftEditor value={draft} onChange={setDraft} ariaLabel="Manuscript draft" />
             {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={saveDraft} loading={saving}>
@@ -352,7 +347,7 @@ export function PaperTab({
                 Cancel
               </Button>
               <span className="text-[11px] text-muted">
-                Markdown is supported. Regenerating replaces manual edits.
+                Regenerating replaces manual edits.
               </span>
             </div>
           </div>

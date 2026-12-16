@@ -1,15 +1,20 @@
 import { MascotAssistant } from "@/components/mascot/MascotAssistant";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { ProjectRail } from "@/components/workspace/ProjectRail";
+import { ThemeProvider, ThemedContent } from "@/components/workspace/ThemeProvider";
 
-// Workspace shell: project list rail + dark canvas (see docs/DESIGN_SYSTEM.md › Layout).
+// Workspace shell: project list rail + themed canvas (see docs/DESIGN_SYSTEM.md › Layout).
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen">
-      <ProjectRail />
-      <div className="min-w-0 flex-1">{children}</div>
-      <MascotAssistant />
-      <OnboardingTour />
-    </div>
+    <ThemeProvider>
+      <div className="flex min-h-screen">
+        <ProjectRail />
+        <ThemedContent>
+          {children}
+          <MascotAssistant />
+          <OnboardingTour />
+        </ThemedContent>
+      </div>
+    </ThemeProvider>
   );
 }

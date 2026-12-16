@@ -6,6 +6,7 @@ import { track } from "@/lib/analytics";
 import { CITATION_STYLES, formatCitation, toBibtex, type CitationStyle } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
+import { RichDraftEditor } from "./RichDraftEditor";
 import { statusLabel } from "./status";
 
 export function ReviewTab({
@@ -168,13 +169,7 @@ export function ReviewTab({
       >
         {editing ? (
           <div className="space-y-3">
-            <textarea
-              aria-label="Review markdown"
-              rows={20}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-6 text-fg focus:border-pink focus:outline-none"
-            />
+            <RichDraftEditor value={draft} onChange={setDraft} ariaLabel="Literature review draft" />
             {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={saveDraft} loading={saving}>

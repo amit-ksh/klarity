@@ -70,6 +70,14 @@
     0%, 100% { opacity: 0.5; letter-spacing: 0.01em; }
     50%      { opacity: 1; letter-spacing: 0.06em; }
   }
+  @keyframes logo-k-breathe {
+    0%, 100% { transform: translateY(0) scale(0.98); opacity: 0.78; }
+    50%      { transform: translateY(-1.6px) scale(1.04); opacity: 1; }
+  }
+  @keyframes logo-petal-bloom {
+    0%, 100% { transform: scale(0.72) rotate(-5deg); opacity: 0.65; }
+    50%      { transform: scale(1.1) rotate(3deg); opacity: 1; }
+  }
   @keyframes mascot-bob {
     0%, 100% { transform: translateY(0); }
     50%      { transform: translateY(-5px); }
@@ -102,6 +110,141 @@
 }
 .mascot-sip {
   animation: mascot-sip 5.5s ease-in-out infinite;
+}
+
+/* Logo loading animation: the K breathes while the petal blooms — no rotation. */
+.logo-animated .logo-k-part {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: logo-k-breathe 1.5s ease-in-out infinite;
+}
+.logo-animated .logo-petal-part,
+.logo-animated .logo-petal-facet {
+  transform-box: fill-box;
+  transform-origin: 22% 85%;
+  animation: logo-petal-bloom 1.5s ease-in-out infinite;
+}
+.logo-animated .logo-petal-part {
+  animation-delay: 0.08s;
+}
+
+/* Light workspace theme — overrides the surface tokens inside the dashboard column. */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-ink: #f3f3f7;
+  --color-panel: #ffffff;
+  --color-panel-2: #f0eff5;
+  --color-line: #dddbe6;
+  --color-fg: #17161c;
+  --color-muted: #5e5c6c;
+  --color-paper: #ffffff;
+}
+[data-theme="light"] .text-ink,
+[data-theme="light"] .hover\:text-ink:hover {
+  color: #17161c;
+}
+[data-theme="light"] .draft-editor code,
+[data-theme="light"] .draft-editor code {
+  background: #eceaf3;
+}
+
+/* Rich draft editor — mirrors the Markdown preview typography while editable. */
+.draft-editor {
+  min-height: 420px;
+  outline: none;
+}
+.draft-editor:empty::before {
+  content: "Start writing your draft…";
+  color: var(--color-muted);
+}
+.draft-editor h1 {
+  font-size: 1.875rem;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--color-fg);
+  margin: 0 0 1rem;
+}
+.draft-editor h2 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--color-fg);
+  margin: 2rem 0 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-line);
+}
+.draft-editor h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-fg);
+  margin: 1.25rem 0 0.5rem;
+}
+.draft-editor p {
+  font-size: 0.875rem;
+  line-height: 1.75rem;
+  color: var(--color-muted);
+  margin: 0 0 1rem;
+}
+.draft-editor ul,
+.draft-editor ol {
+  margin: 0 0 1rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.6rem;
+  color: var(--color-muted);
+}
+.draft-editor ul {
+  list-style: disc;
+}
+.draft-editor ol {
+  list-style: decimal;
+}
+.draft-editor li {
+  margin-bottom: 0.35rem;
+}
+.draft-editor blockquote {
+  border-left: 2px solid var(--color-pink);
+  padding-left: 1rem;
+  margin: 0 0 1rem;
+  font-style: italic;
+  font-size: 0.875rem;
+  line-height: 1.6rem;
+  color: var(--color-muted);
+}
+.draft-editor code {
+  background: var(--color-panel-2);
+  padding: 0.1rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--color-fg);
+}
+.draft-editor pre {
+  background: var(--color-panel-2);
+  border: 1px solid var(--color-line);
+  padding: 0.75rem;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+  color: var(--color-fg);
+}
+.draft-editor pre code {
+  background: transparent;
+  padding: 0;
+}
+.draft-editor a {
+  color: var(--color-pink);
+  text-decoration: underline;
+}
+.draft-editor strong {
+  font-weight: 600;
+  color: var(--color-fg);
+}
+.draft-editor hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 1.25rem 0;
 }
 
 @layer base {

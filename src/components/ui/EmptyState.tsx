@@ -18,7 +18,7 @@ export function EmptyState({ title, description, action, className }: EmptyState
         className,
       )}
     >
-      <LogoMark className="animate-breathe h-14 w-14 opacity-80" />
+      <LogoMark className="animate-breathe h-14 w-14 text-fg opacity-80" />
       <div>
         <h3 className="text-xl font-medium tracking-tight text-fg">{title}</h3>
         {description && <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-muted">{description}</p>}
