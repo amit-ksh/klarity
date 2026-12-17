@@ -290,6 +290,26 @@ export const ImportReferencesInput = z.object({
 });
 export type ImportReferencesInput = z.infer<typeof ImportReferencesInput>;
 
+/** A paper selected from the Explore search results to add to a project library. */
+export const ExplorePaperInput = z.object({
+  id: z.string().min(1).max(120),
+  source: z.enum(["openalex", "arxiv", "semanticscholar", "imported"]),
+  title: z.string().min(1).max(600),
+  abstract: z.string().max(8000).default(""),
+  year: z.number().int().min(1500).max(2100).nullable().default(null),
+  authors: z.array(z.string().max(200)).max(20).default([]),
+  venue: z.string().max(300).nullable().default(null),
+  url: z.string().max(1000).nullable().default(null),
+  citations: z.number().int().min(0).max(10_000_000).default(0),
+  topics: z.array(z.string().max(200)).max(10).default([]),
+});
+export type ExplorePaperInput = z.infer<typeof ExplorePaperInput>;
+
+export const ExploreIngestInput = z.object({
+  papers: z.array(ExplorePaperInput).min(1).max(20),
+});
+export type ExploreIngestInput = z.infer<typeof ExploreIngestInput>;
+
 export const UpdateDraftInput = z.object({
   markdown: z.string().min(1).max(200_000),
 });

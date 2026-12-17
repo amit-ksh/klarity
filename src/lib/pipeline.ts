@@ -11,6 +11,7 @@ import {
   writeReview,
   type ReviewVariant,
 } from "./ai/intelligence";
+import { PaperSchema } from "./schemas";
 import type {
   DatasetAnalysis,
   Manuscript,
@@ -64,6 +65,61 @@ export async function saveLibrary(projectId: string, papers: Paper[], fromMonito
       fromMonitor,
     });
   }
+}
+
+/** Normalised keys used to detect a paper that is already in a library. */
+export const titleKey = (title: string) => title.trim().toLowerCase().replace(/\s+/g, " ");
+export const urlKey = (url: string | null | undefined) =>
+  url ? url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "") : null;
+
+/**
+ * Add researcher-selected papers (from Explore) to a project library.
+ * Deduplicates against the existing library by id, DOI/URL and title.
+ */
+export async function addToLibrary(
+  projectId: string,
+  incoming: Paper[],
+): Promise<{ added: Paper[]; skipped: number }> {
+  const existing = await repo.listPapers(projectId);
+  const ids = new Set(existing.map((p) => p.id));
+  const titles = new Set(existing.map((p) => titleKey(p.title)));
+  const urls = new Set(existing.map((p) => urlKey(p.url)).filter((u): u is string => Boolean(u)));
+
+  const added: Paper[] = [];
+  let skipped = 0;
+  for (const raw of incoming) {
+    const title = titleKey(raw.title);
+    const url = urlKey(raw.url);
+    if (!title || ids.has(raw.id) || titles.has(title) || (url && urls.has(url))) {
+      skipped++;
+      continue;
+    }
+    ids.add(raw.id);
+    titles.add(title);
+    if (url) urls.add(url);
+    const paper = PaperSchema.parse({
+      ...raw,
+      addedAt: new Date().toISOString(),
+      pinned: false,
+      fromMonitor: false,
+      hasFullText: false,
+      fullTextPages: 0,
+    });
+    await repo.savePaper(projectId, paper);
+    added.push(paper);
+  }
+
+  if (added.length) {
+    const progress = await repo.getProgress(projectId);
+    await repo.saveProgress(projectId, { ...progress, total: progress.total + added.length });
+    await repo.log(
+      projectId,
+      "explore-ingest",
+      `Added ${added.length} paper${added.length === 1 ? "" : "s"} from Explore`,
+      { primitive: "api" },
+    );
+  }
+  return { added, skipped };
 }
 
 export async function initProgress(projectId: string, total: number) {

@@ -143,6 +143,24 @@ export const fixturePapers: Paper[] = [
     ["Human cohorts", "Neurodegeneration", "Microplastics"],
     "We examined the ecological association between regional microplastic pollution and Alzheimer's disease mortality. Pollution estimates were combined with public health records across 42 regions. Results show a positive correlation after adjustment for age and income, but the analysis cannot control for individual exposure or diagnosis practices. Limitations include the ecological design and coarse exposure estimates. Future research should link biomarkers of exposure to clinical outcomes in cohort studies.",
   ),
+  fixture(
+    "fixture-13",
+    "Blood-brain barrier permeability after chronic polystyrene nanoplastics exposure in rats",
+    2024,
+    "Particle and Fibre Toxicology",
+    19,
+    ["Blood-brain barrier", "Microplastics", "Rodent models"],
+    "We measured blood-brain barrier integrity in rats exposed to polystyrene nanoplastics for 90 days using Evans blue extravasation and tight-junction protein quantification. Results indicate increased permeability in the hippocampus and cortex alongside reduced claudin-5 expression. The study did not distinguish direct particle toxicity from systemic inflammation, and the exposure dose was higher than typical environmental levels. Further work should test environmentally relevant doses and both sexes.",
+  ),
+  fixture(
+    "fixture-14",
+    "Microplastic exposure and gut microbiome diversity: a cross-sectional human study",
+    2025,
+    "Science of the Total Environment",
+    8,
+    ["Gut microbiome", "Human cohorts", "Microplastics"],
+    "We analysed stool samples and dietary questionnaires from 96 adults to test whether microplastic exposure is associated with gut microbiome diversity. Participants with higher estimated exposure had lower Shannon diversity and altered short-chain fatty acid profiles. The cross-sectional design cannot establish causality, and exposure estimates relied on self-report and limited food sampling. Longitudinal studies with biomarkers are needed to confirm the association.",
+  ),
 ];
 
 export const fixtureSource = "fixture";

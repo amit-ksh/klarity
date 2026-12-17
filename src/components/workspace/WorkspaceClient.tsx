@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { DataTab } from "./DataTab";
 import { EvidenceTab } from "./EvidenceTab";
+import { ExploreTab } from "./ExploreTab";
 import { FiguresTab } from "./FiguresTab";
 import { GapsTab } from "./GapsTab";
 import { IntegrityTab } from "./IntegrityTab";
@@ -32,6 +33,7 @@ import { isRunning, statusLabel, statusTone } from "./status";
 
 type Tab =
   | "library"
+  | "explore"
   | "screen"
   | "evidence"
   | "gaps"
@@ -47,6 +49,7 @@ type Tab =
 
 const TAB_IDS: Tab[] = [
   "library",
+  "explore",
   "screen",
   "evidence",
   "gaps",
@@ -82,6 +85,7 @@ export function WorkspaceClient({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>(isTab(queryTab) ? queryTab : "library");
   const [actionError, setActionError] = useState<string | null>(null);
   const [awaitingPaper, setAwaitingPaper] = useState(false);
+  const [awaitingIngest, setAwaitingIngest] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -116,9 +120,16 @@ export function WorkspaceClient({ id }: { id: string }) {
     refetchInterval: (q) => {
       const bundle = q.state.data as ProjectBundle | undefined;
       if (!bundle) return 1_500;
-      return isRunning(bundle.project.status) || awaitingPaper ? 1_500 : false;
+      return isRunning(bundle.project.status) || awaitingPaper || awaitingIngest ? 1_500 : false;
     },
   });
+
+  // Stop polling once an Explore ingest has finished analysing every paper.
+  useEffect(() => {
+    if (!awaitingIngest || !query.data) return;
+    const p = query.data.progress;
+    if (p.total > 0 && p.analyzed >= p.total) setAwaitingIngest(false);
+  }, [awaitingIngest, query.data]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["project", id] });
 
@@ -221,6 +232,7 @@ export function WorkspaceClient({ id }: { id: string }) {
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "library", label: "Library", count: papers.length },
+    { id: "explore", label: "Explore" },
     { id: "screen", label: "Screen", count: bundle.screening.length },
     { id: "evidence", label: "Evidence", count: themes },
     { id: "gaps", label: "Gaps", count: gaps.length },
@@ -236,7 +248,7 @@ export function WorkspaceClient({ id }: { id: string }) {
   ];
   const tabById = new Map(tabs.map((t) => [t.id, t]));
   const stages: { stage: string; tabs: Tab[] }[] = [
-    { stage: "Discover", tabs: ["library", "screen"] },
+    { stage: "Discover", tabs: ["library", "explore", "screen"] },
     { stage: "Synthesise", tabs: ["evidence", "gaps", "review"] },
     { stage: "Write", tabs: ["data", "figures", "paper", "integrity"] },
     { stage: "Ongoing", tabs: ["memory", "monitor", "share"] },
@@ -486,6 +498,18 @@ export function WorkspaceClient({ id }: { id: string }) {
             onApprove={() => approve.mutate()}
             approving={approve.isPending}
             onUploaded={invalidate}
+          />
+        )}
+        {tab === "explore" && (
+          <ExploreTab
+            bundle={bundle}
+            onIngested={() => {
+              setAwaitingIngest(true);
+              window.setTimeout(() => setAwaitingIngest(false), 45_000);
+              invalidate();
+            }}
+            onApprove={() => approve.mutate()}
+            approving={approve.isPending}
           />
         )}
         {tab === "screen" && <ScreeningTab bundle={bundle} onChanged={invalidate} />}
