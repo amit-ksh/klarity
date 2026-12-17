@@ -34,6 +34,6 @@ export const OG_IMAGE = {
   url: "/og/klarity-og.png",
   width: 1200,
   height: 630,
-  alt: "Klarity — your research. Connected. Understood. AI research workspace for PhD students.",
+  alt: "Klarity — read less, cite everything. AI research workspace for PhD students with a review ready: 24 papers, 4 themes, 5 gaps, 83% coverage.",
   type: "image/png",
 };
