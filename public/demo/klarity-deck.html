@@ -76,6 +76,9 @@ h2.display{font-size:clamp(30px,4vw,56px);font-weight:500;letter-spacing:-.045em
 .loop .st p{margin:0;font-size:12px;line-height:1.4;color:var(--muted)}
 .loop .st.key{background:#fff5fb}
 .loop .st.key .n::after{content:" · you decide";color:var(--muted)}
+.loop-note{margin:16px 0 0;font-size:13px;font-size:13px;color:var(--muted)}
+.loop-note b{color:var(--fg);font-weight:500}
+.arch-caption{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
 
 /* diagram */
 .diagram{width:100%;height:auto;display:block;margin-top:22px}
@@ -255,7 +258,7 @@ body.notes-on .slide.active .notes{display:block}
   <span class="label">What is Klarity</span>
   <h2 class="display">One workspace for the<br>whole research loop.</h2>
   <div class="cols4 mt36">
-    <div class="card"><span class="n">01</span><h3>Discover</h3><p>OpenAlex and arXiv surface the literature for your question.</p></div>
+    <div class="card"><span class="n">01</span><h3>Discover</h3><p>OpenAlex, arXiv and Semantic Scholar surface the literature for your question.</p></div>
     <div class="card"><span class="n">02</span><h3>Synthesise</h3><p>Papers become claims; themes connect with supports, contradicts, mixed.</p></div>
     <div class="card"><span class="n">03</span><h3>Write</h3><p>Citation-backed review and manuscript, exportable to journal formats.</p></div>
     <div class="card"><span class="n">04</span><h3>Ongoing</h3><p>Monitor new papers, remember decisions, share and comment.</p></div>
@@ -280,7 +283,7 @@ body.notes-on .slide.active .notes{display:block}
   <h2 class="display">One question in. A living review out.</h2>
   <div class="loop">
     <div class="st"><span class="n">01</span><h3>Ask</h3><p>State your research question.</p></div>
-    <div class="st"><span class="n">02</span><h3>Discover</h3><p>OpenAlex and arXiv surface papers.</p></div>
+    <div class="st"><span class="n">02</span><h3>Discover</h3><p>OpenAlex, arXiv and Semantic Scholar surface papers.</p></div>
     <div class="st"><span class="n">03</span><h3>Analyse</h3><p>Objective, method, findings, claims.</p></div>
     <div class="st key"><span class="n">04</span><h3>Approve</h3><p>Curate the library before synthesis.</p></div>
     <div class="st"><span class="n">05</span><h3>Connect</h3><p>Themes link papers by stance.</p></div>
@@ -288,104 +291,92 @@ body.notes-on .slide.active .notes{display:block}
     <div class="st"><span class="n">07</span><h3>Review</h3><p>Cited review, thematic or debate.</p></div>
     <div class="st"><span class="n">08</span><h3>Monitor</h3><p>New papers watched while you write.</p></div>
   </div>
+  <p class="loop-note"><b>Prefer to search yourself?</b> The Explore tab searches the literature on demand and adds papers straight to the library.</p>
 </div>
 <p class="notes"><b>Presenter note</b>Walk the eight steps fast. Pause on 04 — the pipeline waits for your approval, so synthesis never runs on papers you didn't choose.</p></section>
 <section class="slide" data-index="4" aria-label="Slide 5">
 <div class="inner">
   <span class="label">Architecture</span>
   <h2 class="display">One deployable. One table. Durable steps.</h2>
-  <svg class="diagram" viewBox="0 0 1200 460" role="img" aria-label="Architecture diagram: browser talks to AWS Amplify Gen 3 CloudFront, which runs the Next.js 16 App Router on AWS. Next.js reads and writes a single DynamoDB table, is orchestrated by Inngest Cloud, and calls Fireworks AI, OpenAlex and arXiv, Paddle and PostHog server-side.">
+  <svg class="diagram" viewBox="0 0 1200 450" role="img" aria-label="Architecture diagram: the browser talks to AWS Amplify Gen 3 on CloudFront, which runs the Next.js 16 App Router on AWS. Next.js reads and writes a single DynamoDB table, is orchestrated by Inngest Cloud, and calls Fireworks AI, OpenAlex and arXiv server-side.">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#a7a4b8"/></marker>
     <marker id="ar-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ff3ea5"/></marker>
   </defs>
 
-  <!-- Column A: client -->
-  <rect class="dg-box" x="16" y="150" width="176" height="74"/>
-  <text class="dg-kicker" x="30" y="170">CLIENT</text>
-  <text class="dg-title" x="30" y="193">Browser</text>
-  <text class="dg-sub" x="30" y="211">Next.js UI · React 19</text>
+  <!-- Client -->
+  <rect class="dg-box" x="16" y="160" width="176" height="74"/>
+  <text class="dg-kicker" x="30" y="180">CLIENT</text>
+  <text class="dg-title" x="30" y="203">Browser</text>
+  <text class="dg-sub" x="30" y="221">Next.js UI · React 19</text>
 
-  <rect class="dg-box soft" x="16" y="250" width="176" height="64"/>
-  <text class="dg-title sm" x="30" y="278">Admin console</text>
-  <text class="dg-sub" x="30" y="296">same theme · signed session</text>
-
-  <!-- Column B: AWS -->
-  <rect class="dg-box soft" x="248" y="44" width="356" height="48"/>
+  <!-- AWS -->
+  <rect class="dg-box soft" x="248" y="44" width="356" height="52"/>
   <text class="dg-kicker" x="262" y="63">AWS</text>
-  <text class="dg-title sm" x="262" y="82">Amplify Gen 3 · CloudFront</text>
+  <text class="dg-title sm" x="262" y="83">Amplify Gen 3 · CloudFront</text>
 
-  <rect class="dg-box hi" x="248" y="130" width="356" height="168"/>
-  <text class="dg-kicker" x="262" y="151">SERVER</text>
-  <text class="dg-title" x="262" y="173">Next.js 16 · App Router</text>
-  <rect class="dg-tag" x="262" y="190" width="152" height="30"/>
-  <text class="dg-tag-t" x="274" y="209">React 19 UI</text>
-  <rect class="dg-tag" x="426" y="190" width="164" height="30"/>
-  <text class="dg-tag-t" x="438" y="209">API routes · Zod 4</text>
-  <rect class="dg-tag" x="262" y="230" width="152" height="30"/>
-  <text class="dg-tag-t" x="274" y="249">/api/inngest</text>
-  <rect class="dg-tag" x="426" y="230" width="164" height="30"/>
-  <text class="dg-tag-t" x="438" y="249">LLM client · JSON</text>
-  <text class="dg-sub" x="262" y="282">one deployable for UI, API and workflow steps</text>
+  <rect class="dg-box hi" x="248" y="140" width="356" height="172"/>
+  <text class="dg-kicker" x="262" y="161">SERVER</text>
+  <text class="dg-title" x="262" y="183">Next.js 16 · App Router</text>
+  <rect class="dg-tag" x="262" y="198" width="156" height="30"/>
+  <text class="dg-tag-t" x="274" y="217">React 19 UI</text>
+  <rect class="dg-tag" x="430" y="198" width="156" height="30"/>
+  <text class="dg-tag-t" x="442" y="217">API routes · Zod 4</text>
+  <rect class="dg-tag" x="262" y="236" width="156" height="30"/>
+  <text class="dg-tag-t" x="274" y="255">/api/inngest</text>
+  <rect class="dg-tag" x="430" y="236" width="156" height="30"/>
+  <text class="dg-tag-t" x="442" y="255">LLM client · JSON</text>
+  <text class="dg-sub" x="262" y="292">one deployable for UI, API and workflow steps</text>
 
-  <rect class="dg-box" x="248" y="352" width="356" height="76"/>
-  <text class="dg-kicker" x="262" y="373">DATA</text>
-  <text class="dg-title" x="262" y="396">DynamoDB · KlarityTable</text>
-  <text class="dg-sub" x="262" y="414">single table · pk / sk · parallel-safe records</text>
+  <rect class="dg-box" x="248" y="356" width="356" height="76"/>
+  <text class="dg-kicker" x="262" y="377">DATA</text>
+  <text class="dg-title" x="262" y="400">DynamoDB · KlarityTable</text>
+  <text class="dg-sub" x="262" y="418">single table · pk / sk · parallel-safe records</text>
 
-  <!-- Column C: Inngest -->
-  <rect class="dg-box" x="654" y="72" width="216" height="200"/>
+  <!-- Orchestration -->
+  <rect class="dg-box" x="654" y="72" width="236" height="196"/>
   <text class="dg-kicker" x="668" y="93">ORCHESTRATION</text>
   <text class="dg-title" x="668" y="115">Inngest Cloud</text>
-  <rect class="dg-tag" x="668" y="130" width="96" height="28"/>
+  <rect class="dg-tag" x="668" y="130" width="92" height="28"/>
   <text class="dg-tag-t" x="680" y="148">events</text>
-  <rect class="dg-tag" x="760" y="130" width="98" height="28"/>
-  <text class="dg-tag-t" x="770" y="148">durable steps</text>
-  <rect class="dg-tag" x="668" y="166" width="96" height="28"/>
+  <rect class="dg-tag" x="768" y="130" width="104" height="28"/>
+  <text class="dg-tag-t" x="780" y="148">durable steps</text>
+  <rect class="dg-tag" x="668" y="166" width="92" height="28"/>
   <text class="dg-tag-t" x="680" y="184">waits</text>
-  <rect class="dg-tag" x="760" y="166" width="98" height="28"/>
-  <text class="dg-tag-t" x="770" y="184">schedules</text>
-  <rect class="dg-tag" x="668" y="202" width="96" height="28"/>
+  <rect class="dg-tag" x="768" y="166" width="104" height="28"/>
+  <text class="dg-tag-t" x="780" y="184">schedules</text>
+  <rect class="dg-tag" x="668" y="202" width="92" height="28"/>
   <text class="dg-tag-t" x="680" y="220">fan-out</text>
-  <rect class="dg-tag" x="760" y="202" width="98" height="28"/>
-  <text class="dg-tag-t" x="770" y="220">experiments</text>
-  <text class="dg-sub" x="668" y="254">one request per step · retried</text>
+  <rect class="dg-tag" x="768" y="202" width="104" height="28"/>
+  <text class="dg-tag-t" x="780" y="220">experiments</text>
+  <text class="dg-sub" x="668" y="252">one request per step</text>
 
-  <!-- Column D: external services -->
-  <rect class="dg-box hi" x="958" y="44" width="226" height="88"/>
-  <text class="dg-kicker" x="972" y="64">AI</text>
-  <text class="dg-title" x="972" y="86">Fireworks AI</text>
-  <text class="dg-sub" x="972" y="104">chat/completions · JSON mode</text>
-  <text class="dg-sub" x="972" y="119">deepseek-v4p1-flash</text>
+  <!-- External services -->
+  <rect class="dg-box hi" x="958" y="44" width="226" height="80"/>
+  <text class="dg-kicker" x="972" y="63">AI</text>
+  <text class="dg-title" x="972" y="85">Fireworks AI</text>
+  <text class="dg-sub" x="972" y="102">chat/completions · JSON mode</text>
+  <text class="dg-sub" x="972" y="116">deepseek-v4p1-flash</text>
 
-  <rect class="dg-box" x="958" y="150" width="226" height="74"/>
-  <text class="dg-kicker" x="972" y="170">LITERATURE</text>
-  <text class="dg-title sm" x="972" y="192">OpenAlex · arXiv</text>
-  <text class="dg-sub" x="972" y="209">discovery · retraction checks</text>
+  <rect class="dg-box" x="958" y="140" width="226" height="80"/>
+  <text class="dg-kicker" x="972" y="159">LITERATURE</text>
+  <text class="dg-title sm" x="972" y="181">OpenAlex · arXiv</text>
+  <text class="dg-sub" x="972" y="198">Semantic Scholar fallback</text>
+  <text class="dg-sub" x="972" y="212">retraction checks</text>
 
-  <rect class="dg-box" x="958" y="242" width="226" height="64"/>
-  <text class="dg-title sm" x="972" y="268">Paddle</text>
-  <text class="dg-sub" x="972" y="286">checkout · webhooks · portal</text>
-
-  <rect class="dg-box" x="958" y="324" width="226" height="64"/>
-  <text class="dg-title sm" x="972" y="350">PostHog</text>
-  <text class="dg-sub" x="972" y="368">explicit events only</text>
-
-  <!-- arrows -->
-  <path class="dg-line" d="M192 187 H220 V68 H244" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M426 92 V126" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M426 298 V348" marker-end="url(#ar)"/>
-  <path class="dg-line hi" d="M604 188 H650" marker-end="url(#ar-p)"/>
-  <path class="dg-line hi" d="M650 222 H604" marker-end="url(#ar-p)"/>
-  <text class="dg-sub" x="608" y="178">events</text>
-  <text class="dg-sub" x="604" y="242">steps</text>
-  <!-- bus to external services -->
-  <path class="dg-line" d="M604 280 H918 V76 H954" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M918 187 H954" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M918 274 H954" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M918 356 H954" marker-end="url(#ar)"/>
-  <text class="dg-sub" x="910" y="320" transform="rotate(-90 910 320)">server-side calls</text>
+  <!-- Arrows -->
+  <path class="dg-line" d="M192 197 H220 V70 H244" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M426 96 V136" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M426 312 V352" marker-end="url(#ar)"/>
+  <path class="dg-line hi" d="M604 184 H650" marker-end="url(#ar-p)"/>
+  <path class="dg-line hi" d="M650 230 H604" marker-end="url(#ar-p)"/>
+  <text class="dg-sub" x="608" y="176">events</text>
+  <text class="dg-sub" x="608" y="248">steps</text>
+  <path class="dg-line" d="M604 296 H920 V84 H954" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M920 180 H954" marker-end="url(#ar)"/>
+  <text class="dg-sub" x="624" y="314">server-side calls</text>
 </svg>
+  <p class="arch-caption">UI, API routes and workflow steps ship as one Next.js app. Inngest calls back per step; Fireworks and the literature sources are only reached server-side.</p>
 </div>
 <p class="notes"><b>Presenter note</b>Everything runs on AWS: Amplify Gen 3 on CloudFront serves the Next.js 16 App Router. The UI, API routes and the Inngest endpoint are one deployable. Data is a single DynamoDB table with small independent records so parallel workflow steps never conflict. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, Paddle and PostHog are server-side only.</p></section>
 <section class="slide" data-index="5" aria-label="Slide 6">
@@ -418,7 +409,7 @@ body.notes-on .slide.active .notes{display:block}
   <span class="label">In the app</span>
   <h2 class="display">Built for daily research work.</h2>
   <div class="tiles">
-    <div class="tile"><span class="label">Workspace</span><h3>Library → Evidence → Gaps → Review → Paper</h3><p>Every stage in one tabbed workspace, with the workflow trace in Logs.</p></div>
+    <div class="tile"><span class="label">Workspace</span><h3>One tabbed workspace</h3><p>Explore, Library, Evidence, Gaps, Review and Paper — plus Logs for the workflow trace.</p></div>
     <div class="tile"><span class="label">Dash</span><h3>Research bunny assistant</h3><p>Type or talk: switch tabs, draft, approve, share, comment, ask about any project.</p></div>
     <div class="tile"><span class="label">Integrity</span><h3>Retractions &amp; pre-submission checks</h3><p>Flag compromised papers and check citations before you submit.</p></div>
     <div class="tile"><span class="label">Collaboration</span><h3>Share links &amp; comments</h3><p>Read-only, comment or edit links with per-link permissions.</p></div>
@@ -432,7 +423,7 @@ body.notes-on .slide.active .notes{display:block}
   <span class="label">Live demo</span>
   <h2 class="display">Let's run it.</h2>
   <div class="demo-list">
-    <div class="d"><span class="k">01</span><h3>Open the workspace</h3><p>Sign in and pick a seeded project.</p></div>
+    <div class="d"><span class="k">01</span><h3>Open the workspace</h3><p>Sign in, pick a seeded project, or explore papers.</p></div>
     <div class="d"><span class="k">02</span><h3>Approve the library</h3><p>Screening, paper cards, integrity flags.</p></div>
     <div class="d"><span class="k">03</span><h3>Draft &amp; export</h3><p>Edit, then export DOCX or JATS XML.</p></div>
     <div class="d"><span class="k">04</span><h3>Ask Dash</h3><p>Type or speak a command; share a link.</p></div>
