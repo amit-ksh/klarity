@@ -70,6 +70,9 @@ const permissionLabel = (permission: string) =>
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
+const DASH_HISTORY_KEY = "klarity.dash.messages.v1";
+const DASH_HISTORY_LIMIT = 40;
+
 async function callApi<T>(url: string, init?: RequestInit) {
   const res = await fetch(url, {
     ...init,
@@ -116,6 +119,40 @@ export function MascotAssistant() {
   useEffect(() => {
     setVoiceMode(window.localStorage.getItem("klarity.mascot.voice") === "1");
   }, []);
+
+  // Keep the Dash conversation across page loads (last 40 messages).
+  const historyRestoredRef = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DASH_HISTORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(
+            (m): m is Msg =>
+              Boolean(m) &&
+              typeof (m as Msg).text === "string" &&
+              typeof (m as Msg).id === "string" &&
+              ((m as Msg).role === "user" || (m as Msg).role === "assistant"),
+          );
+          if (valid.length) setMessages(valid.slice(-DASH_HISTORY_LIMIT));
+        }
+      }
+    } catch {
+      /* ignore corrupt or unavailable storage */
+    }
+    historyRestoredRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!historyRestoredRef.current) return;
+    try {
+      if (messages.length === 0) window.localStorage.removeItem(DASH_HISTORY_KEY);
+      else window.localStorage.setItem(DASH_HISTORY_KEY, JSON.stringify(messages.slice(-DASH_HISTORY_LIMIT)));
+    } catch {
+      /* ignore quota or unavailable storage */
+    }
+  }, [messages]);
 
   useEffect(() => {
     return () => {
@@ -820,6 +857,23 @@ export function MascotAssistant() {
                 )}
               </svg>
             </button>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                aria-label="Clear Dash conversation"
+                title="Clear conversation"
+                onClick={() => {
+                  stopListening();
+                  window.speechSynthesis?.cancel();
+                  setMessages([]);
+                }}
+                className="flex h-6 w-6 items-center justify-center text-muted transition-colors hover:text-fg"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               aria-label="Close Dash assistant"
