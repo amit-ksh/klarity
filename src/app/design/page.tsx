@@ -21,8 +21,9 @@ import {
 } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Klarity — Design system",
+  title: "Design system",
   description: "Tokens, type, components and motion for the Klarity research console.",
+  alternates: { canonical: "/design" },
 };
 
 const swatches = [

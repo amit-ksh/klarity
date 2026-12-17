@@ -6,7 +6,7 @@ import { SharedProjectView } from "@/components/share/SharedProjectView";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Shared project — Klarity",
+  title: "Shared project",
   robots: { index: false, follow: false },
 };
 

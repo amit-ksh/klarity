@@ -1,7 +1,7 @@
 {
   "name": "Klarity — your research, connected",
   "short_name": "Klarity",
-  "description": "AI research workspace: discover papers, connect evidence, find gaps, draft literature reviews.",
+  "description": "AI research workspace for PhD students: discover and explore papers, connect evidence, surface research gaps, draft citation-backed literature reviews and full manuscripts.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0c",

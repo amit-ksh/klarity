@@ -4,6 +4,11 @@ import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { ProjectRail } from "@/components/workspace/ProjectRail";
 import { ThemeProvider, ThemedContent } from "@/components/workspace/ThemeProvider";
 
+// The workspace is private app UI — keep it out of search indexes.
+export const metadata = {
+  robots: { index: false, follow: false },
+};
+
 // Workspace shell: project list rail + themed canvas (see docs/DESIGN_SYSTEM.md › Layout).
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (

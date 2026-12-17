@@ -1,9 +1,32 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { JOURNEY, PRICING_TIERS } from "@/lib/pricing";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site";
 import { Logo, LogoMark, Tag, buttonStyles } from "@/components/ui";
 import { AuthControls } from "@/components/auth/AuthControls";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Mascot3D } from "@/components/mascot/Mascot3D";
+
+export const metadata: Metadata = {
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    url: "/",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+};
 
 // Brand moment from the reRelay reference: soft orbs on a pale field, heavy tight wordmark.
 export default function Home() {

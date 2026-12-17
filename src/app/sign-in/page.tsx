@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
 
-export const metadata = { title: "Sign in — Klarity" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 export default function SignInPage() {
   return (
