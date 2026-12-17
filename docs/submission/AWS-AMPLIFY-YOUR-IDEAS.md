@@ -19,7 +19,7 @@ An AI research workspace for PhD students. Ask one question; Klarity finds the p
 
 ## Cover image
 
-`docs/submission/klarity-cover.png` (1200 × 675, 0.3 MB)
+`docs/submission/klarity-cover.png` (1920 × 1080)
 
 ## Tags (5 maximum)
 
