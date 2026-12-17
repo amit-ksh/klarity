@@ -64,7 +64,7 @@ type OpenAlexWork = {
 
 async function openAlexLookup(paper: Paper): Promise<LookupOutcome> {
   const doi = extractDoi(paper);
-  const select = "id,doi,title,is_retracted,is_parody";
+  const select = "id,doi,title,is_retracted";
   const key = process.env.OPENALEX_API_KEY;
   const withKey = (raw: string) => (key ? `${raw}${raw.includes("?") ? "&" : "?"}api_key=${encodeURIComponent(key)}` : raw);
   const url = doi
