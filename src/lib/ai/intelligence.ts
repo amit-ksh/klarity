@@ -572,7 +572,7 @@ Write a complete manuscript draft with:
 Use citations [n] throughout. Keep it coherent and specific to the question.`;
 
   const { value, engine } = await withFallback(
-    () => llmText({ maxTokens: 6000, system, user }),
+    () => llmText({ maxTokens: 12000, system, user }),
     () =>
       heuristicManuscript({
         project,
