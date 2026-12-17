@@ -1,0 +1,128 @@
+.dash-mascot {
+  --dash-motion-fast: 180ms;
+  --dash-motion-medium: 420ms;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 85%;
+  isolation: isolate;
+}
+
+.dash-mascot:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+  border-radius: 1rem;
+}
+
+.dash-mascot__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  transform-origin: 50% 85%;
+  animation: dash-breathe 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.dash-mascot__asset-placeholder {
+  display: grid;
+  place-items: center;
+  min-width: 88px;
+  min-height: 88px;
+  border: 1px dashed currentColor;
+  border-radius: 1rem;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.dash-mascot[data-hovered="true"] .dash-mascot__art {
+  transform: translateY(-2px) rotate(-2deg);
+}
+
+.dash-mascot[data-activity="curious"] .dash-mascot__art {
+  animation: dash-curious 900ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.dash-mascot[data-activity="happy"] .dash-mascot__art,
+.dash-mascot[data-activity="celebrate"] .dash-mascot__art {
+  animation: dash-happy 720ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.dash-mascot[data-activity="wave"] .dash-mascot__art {
+  animation: dash-wave 900ms ease-in-out both;
+}
+
+.dash-mascot[data-activity="stretch"] .dash-mascot__art {
+  animation: dash-stretch 1.2s ease-in-out both;
+}
+
+.dash-mascot[data-activity="sleepy"] .dash-mascot__art {
+  animation: dash-sleepy 1.6s ease-in-out both;
+}
+
+.dash-mascot[data-activity="boba"] .dash-mascot__art {
+  animation: dash-boba 1.8s ease-in-out both;
+}
+
+.dash-mascot[data-activity="thinking"] .dash-mascot__art,
+.dash-mascot[data-activity="concerned"] .dash-mascot__art {
+  animation: dash-think 1.1s ease-in-out both;
+}
+
+@keyframes dash-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1px) scale(1.008, 1.012); }
+}
+@keyframes dash-curious {
+  0% { transform: rotate(0) translateY(0); }
+  35% { transform: rotate(-4deg) translateY(-2px); }
+  70% { transform: rotate(2deg) translateY(0); }
+  100% { transform: rotate(0) translateY(0); }
+}
+@keyframes dash-happy {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.025); }
+  65% { transform: translateY(1px) scale(.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes dash-wave {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-3deg) translateY(-2px); }
+  55% { transform: rotate(3deg); }
+  80% { transform: rotate(-2deg); }
+}
+@keyframes dash-stretch {
+  0%, 100% { transform: scale(1, 1); }
+  35% { transform: scale(1.035, .97) translateY(-2px); }
+  65% { transform: scale(.99, 1.02); }
+}
+@keyframes dash-sleepy {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(2px) scale(1.015, .985); }
+  75% { transform: translateY(0) scale(1); }
+}
+@keyframes dash-boba {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-2px) rotate(-2deg); }
+  65% { transform: translateY(0) rotate(1deg); }
+}
+@keyframes dash-think {
+  0%, 100% { transform: rotate(0); }
+  45% { transform: rotate(2deg) translateY(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-mascot__art,
+  .dash-mascot[data-activity] .dash-mascot__art {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

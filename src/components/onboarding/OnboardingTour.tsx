@@ -296,7 +296,7 @@ export function OnboardingTour() {
 function MascotHeader() {
   return (
     <span className="flex h-12 w-12 shrink-0 items-center justify-center">
-      <Mascot3D className="w-11" animate />
+      <Mascot3D className="w-11" animate autonomous={false} interactive={false} />
     </span>
   );
 }

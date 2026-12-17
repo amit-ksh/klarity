@@ -5,6 +5,8 @@ import clsx from "clsx";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Mascot3D } from "./Mascot3D";
+import { DASH_ACTIVITY_PRIORITY, emitDashActivity, moodForStatus, type DashActivity } from "./dash";
+import type { ProjectBundle } from "@/lib/schemas";
 
 type Msg = { id: string; role: "user" | "assistant"; text: string };
 type AskContext = { kind: "text" | "image"; label: string; text: string };
@@ -97,11 +99,65 @@ export function MascotAssistant() {
   const [selPopup, setSelPopup] = useState<SelectionPopup | null>(null);
   const [imgPopup, setImgPopup] = useState<ImagePopup | null>(null);
   const [panelMounted, setPanelMounted] = useState(false);
+  const [workflowMood, setWorkflowMood] = useState<DashActivity>("idle");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const projectId = pathname.match(/^\/projects\/([^/]+)/)?.[1] ?? null;
+
+  // Research-workflow awareness: mirror real project state into Dash's mood and
+  // react once to genuine transitions (never to fabricated progress).
+  const workflowRef = useRef<{ status: string | null; papers: number; gaps: number; mounted: boolean }>({
+    status: null,
+    papers: 0,
+    gaps: 0,
+    mounted: false,
+  });
+  useEffect(() => {
+    if (!projectId) {
+      workflowRef.current = { status: null, papers: 0, gaps: 0, mounted: false };
+      setWorkflowMood("idle");
+      return;
+    }
+    const read = () => {
+      const data = qc.getQueryData<ProjectBundle>(["project", projectId]);
+      if (!data) return;
+      const status = data.project.status;
+      const papers = data.papers.length;
+      const gaps = data.gaps.length;
+      const prev = workflowRef.current;
+      setWorkflowMood(moodForStatus(status));
+      if (prev.mounted) {
+        if (prev.status && prev.status !== status) {
+          if (status === "ready" && prev.status !== "ready") {
+            emitDashActivity("celebrate");
+          } else if (status === "failed") {
+            emitDashActivity("concerned");
+          } else if (status === "synthesizing" && prev.status === "awaiting-approval") {
+            emitDashActivity("happy");
+          } else if (status === "awaiting-approval" && prev.status === "analyzing") {
+            emitDashActivity("curious");
+          }
+        }
+        // New papers or gaps while the project is already ready (monitor / Explore).
+        // Only when the status itself did not just change, so a completion
+        // celebration is never overwritten by a secondary reaction.
+        if (prev.status === "ready" && status === "ready") {
+          if (papers > prev.papers) emitDashActivity("wave");
+          else if (gaps > prev.gaps) emitDashActivity("curious");
+        }
+      }
+      workflowRef.current = { status, papers, gaps, mounted: true };
+    };
+    read();
+    const unsub = qc.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated") return;
+      const key = event.query.queryKey;
+      if (key[0] === "project" && key[1] === projectId) read();
+    });
+    return () => unsub();
+  }, [projectId, qc]);
 
   useEffect(() => {
     if (open) {
@@ -782,11 +838,13 @@ export function MascotAssistant() {
       if (reply) {
         say(reply);
         speak(reply);
+        emitDashActivity("happy", { duration: 1000 });
       }
     } catch (err) {
       const message = (err as Error).message || "Something went wrong.";
       say(message);
       speak(message);
+      emitDashActivity("concerned");
     } finally {
       setBusy(false);
       inputRef.current?.focus();
@@ -797,6 +855,14 @@ export function MascotAssistant() {
     e.preventDefault();
     await handleText(input);
   }
+
+  const assistantMood: DashActivity | undefined = busy
+    ? "thinking"
+    : listening
+      ? "curious"
+      : workflowMood !== "idle"
+        ? workflowMood
+        : undefined;
 
   const suggestions = context
     ? context.kind === "text"
@@ -823,7 +889,12 @@ export function MascotAssistant() {
           )}
         >
           <header className="flex shrink-0 items-center gap-2 border-b border-line px-2.5 py-1.5">
-            <Mascot3D className="w-14 shrink-0" />
+            <Mascot3D
+              className="w-14 shrink-0"
+              mood={busy ? "thinking" : listening ? "curious" : undefined}
+              autonomous={false}
+              interactive={false}
+            />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-medium leading-4 text-fg">Dash</p>
               <p className="text-[10px] leading-3 text-muted">
@@ -1000,12 +1071,23 @@ export function MascotAssistant() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onFocus={() =>
+          emitDashActivity("curious", {
+            priority: DASH_ACTIVITY_PRIORITY.hover,
+            duration: 1800,
+          })
+        }
         aria-label={open ? "Hide Dash assistant" : "Open Dash assistant"}
         aria-expanded={open}
         title="Dash — your research bunny"
-        className="pointer-events-auto flex h-20 w-20 items-center justify-center drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24"
+        className="pointer-events-auto flex h-20 w-20 items-center justify-center transition-transform duration-150 ease-out drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)] active:scale-95 sm:h-24 sm:w-24"
       >
-        <Mascot3D className="w-16 sm:w-20" animate />
+        <Mascot3D
+          className="w-16 sm:w-20"
+          animate
+          mood={assistantMood}
+          autonomous={!open}
+        />
       </button>
     </div>
 

@@ -1,0 +1,27 @@
+{
+  "pack": "Dash Appearance Expansion Pack",
+  "scope": [
+    "Cozy Dash",
+    "Explorer Dash",
+    "Seasonal Dash"
+  ],
+  "excludes": [
+    "previous mascot upgrade prompts",
+    "previous React component template",
+    "previous integration example",
+    "previous starter kit assets"
+  ],
+  "concept_art": "concept-art/dash-three-looks-concept-sheet.png",
+  "resources": [
+    "README.md",
+    "concept-art/dash-three-looks-concept-sheet.png",
+    "design-specs/appearance-guide.md",
+    "design-specs/file-naming.md",
+    "design-specs/theme-and-color-guidance.md",
+    "generation-prompts/cozy-dash-prompts.md",
+    "generation-prompts/explorer-dash-prompts.md",
+    "generation-prompts/seasonal-dash-prompts.md",
+    "production-checklists/approval-checklist.md",
+    "production-checklists/asset-inventory.md"
+  ]
+}

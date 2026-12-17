@@ -1,0 +1,18 @@
+{
+  "product_url": "https://klarity-oam9t2.amplify.app/",
+  "execution_entrypoint": "prompts/00-MASTER-SEQUENTIAL-RUNNER.md",
+  "sequential_passes": [
+    "prompts/01-AUDIT-AND-BASELINE.md",
+    "prompts/02-VISUAL-IDENTITY.md",
+    "prompts/03-AUTONOMOUS-ACTIVITIES.md",
+    "prompts/04-INTERACTION-DESIGN.md",
+    "prompts/05-RESEARCH-WORKFLOW-AWARENESS.md",
+    "prompts/06-MOTION-POLISH-AND-PERFORMANCE.md",
+    "prompts/07-CREATIVE-DIRECTOR-QA-LOOP.md"
+  ],
+  "concept_asset": "assets/dash-concept-activity-board.png",
+  "template_entry": "template/src/DashMascot.tsx",
+  "template_styles": "template/styles/dash-mascot.css",
+  "quality_checklist": "docs/QA-CHECKLIST.md",
+  "note": "Concept image is inspiration only, not verified production Dash artwork."
+}
