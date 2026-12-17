@@ -65,9 +65,11 @@ type OpenAlexWork = {
 async function openAlexLookup(paper: Paper): Promise<LookupOutcome> {
   const doi = extractDoi(paper);
   const select = "id,doi,title,is_retracted,is_parody";
+  const key = process.env.OPENALEX_API_KEY;
+  const withKey = (raw: string) => (key ? `${raw}${raw.includes("?") ? "&" : "?"}api_key=${encodeURIComponent(key)}` : raw);
   const url = doi
-    ? `https://api.openalex.org/works/https://doi.org/${doi}?select=${select}`
-    : `https://api.openalex.org/works?search=${encodeURIComponent(paper.title)}&per-page=1&select=${select}`;
+    ? withKey(`https://api.openalex.org/works/https://doi.org/${doi}?select=${select}`)
+    : withKey(`https://api.openalex.org/works?search=${encodeURIComponent(paper.title)}&per-page=1&select=${select}`);
 
   let work: OpenAlexWork | null = null;
   try {
@@ -80,7 +82,7 @@ async function openAlexLookup(paper: Paper): Promise<LookupOutcome> {
       // DOI not found in OpenAlex — fall back to a title search before giving up.
       if (!doi) return { status: "clear", retracted: false, parody: false, source: "openalex", matchedTitle: null, matchedDoi: null };
       const fallback = await fetch(
-        `https://api.openalex.org/works?search=${encodeURIComponent(paper.title)}&per-page=1&select=${select}`,
+        withKey(`https://api.openalex.org/works?search=${encodeURIComponent(paper.title)}&per-page=1&select=${select}`),
         { headers: { "User-Agent": "Klarity/0.1 (research integrity check)" }, signal: AbortSignal.timeout(8_000), cache: "no-store" },
       );
       if (!fallback.ok) throw new Error(`OpenAlex ${fallback.status}`);
