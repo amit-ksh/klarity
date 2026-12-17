@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klarity — Demo playbook</title>
+<meta name="description" content="Step-by-step demo playbook for Klarity: deck, landing page, app walkthrough, feedback flow and admin console.">
+<style>
+:root{
+  --bg:#f3f3f7;--panel:#ffffff;--panel-2:#f0eff5;--line:#dddbe6;--line-2:#c9c6d6;
+  --fg:#17161c;--muted:#5e5c6c;--pink:#ff3ea5;--mint:#1f8a5c;--acid:#7c8a00;--ember:#d9411e;--violet:#7c4dff;
+  --sans:"Geist","Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono","JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.label{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono)}
+.pink{color:var(--pink)}.mint{color:var(--mint)}.acid{color:var(--acid)}.ember{color:var(--ember)}
+
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+/* sidebar */
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--line);background:var(--panel);padding:22px 18px 28px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:-.04em;font-size:18px}
+.brand .logo{width:22px;height:22px}
+.brand .dot{color:var(--pink)}
+.side .sub{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:-10px}
+.nav{display:flex;flex-direction:column;gap:1px}
+.nav a{display:flex;align-items:baseline;gap:8px;padding:7px 8px;font-size:13px;color:var(--muted);text-decoration:none;border-left:2px solid transparent}
+.nav a .n{font-family:var(--mono);font-size:10px;color:var(--line-2);min-width:16px}
+.nav a:hover{background:var(--panel-2);color:var(--fg)}
+.nav a.on{color:var(--fg);border-left-color:var(--pink);background:var(--panel-2)}
+.nav a.on .n{color:var(--pink)}
+.side-foot{margin-top:auto;display:grid;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.side-foot a{font-family:var(--mono);font-size:10.5px;color:var(--muted);text-decoration:none;word-break:break-all}
+.side-foot a:hover{color:var(--pink)}
+.progress-box{border:1px solid var(--line);border:1px solid var(--line);padding:10px 12px;background:var(--bg)}
+.progress-box .bar{height:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.progress-box .bar i{display:block;height:100%;background:var(--pink);width:0;transition:width .25s}
+.progress-box b{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+
+/* main */
+main{width:min(960px,100%);padding:36px 40px 96px;margin:0 auto}
+.hero{padding-bottom:26px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.hero .label{display:block;margin-bottom:10px}
+.hero h1{margin:0;font-size:clamp(34px,4.2vw,52px);font-weight:500;letter-spacing:-.045em;line-height:1}
+.hero p{margin:14px 0 0;max-width:62ch;color:var(--muted);font-size:15px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;border:1px solid var(--line);background:var(--panel);padding:5px 9px;color:#3d3b4a}
+.pill b{color:var(--pink);font-weight:500;margin-right:5px}
+
+section{scroll-margin-top:20px;margin-bottom:44px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.sec-head .num{font-family:var(--mono);font-size:11px;color:var(--pink);letter-spacing:.12em}
+.sec-head h2{margin:0;font-size:clamp(22px,2.4vw,30px);font-weight:500;letter-spacing:-.035em;line-height:1.1}
+.sec-time{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line);background:var(--panel);padding:3px 8px;white-space:nowrap}
+.sec-intro{margin:6px 0 18px;color:var(--muted);font-size:14px;max-width:70ch}
+
+/* step cards */
+.card{border:1px solid var(--line);background:var(--panel);margin-bottom:14px;margin-bottom:14px}
+.card-head{display:flex;align-items:flex-start;gap:12px;padding:14px 18px 12px;border-bottom:1px solid var(--line)}
+.card-head .chk{margin-top:2px}
+.card-head h3{margin:0;font-size:17px;font-weight:500;letter-spacing:-.02em}
+.card-head .where{display:block;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:3px;letter-spacing:.02em}
+.card-body{padding:14px 18px 16px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:12px;align-items:start}
+.row > .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.row > .v{font-size:14px;color:#2b2935}
+.row > .v p{margin:0}
+.row > .v p + p{margin-top:6px}
+.row.say > .k{color:var(--pink)}
+.row.say > .v{font-style:italic;color:#3d3b4a}
+.row.next > .v{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.row.next > .v b{color:var(--fg);font-weight:500}
+ul.actions{margin:0;padding:0 0 0 18px;display:grid;gap:5px}
+ul.actions li::marker{color:var(--pink)}
+ul.actions code, .row code{font-family:var(--mono);font-size:12px;background:var(--panel-2);border:1px solid var(--line);padding:1px 5px;color:#2b2935}
+.row .v a{color:var(--pink);text-decoration:none;border-bottom:1px solid rgba(255,62,165,.35)}
+.row .v a:hover{border-bottom-color:var(--pink)}
+.chk{width:15px;height:15px;border:1px solid var(--line-2);background:#fff;display:inline-grid;place-items:center;flex:none;cursor:pointer;padding:0}
+.chk[aria-checked="true"]{background:var(--pink);border-color:var(--pink)}
+.chk[aria-checked="true"]::after{content:"";width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+.done .card-head h3{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line-2)}
+
+/* callouts */
+.note{border:1px solid var(--line);background:var(--panel);padding:14px 16px;font-size:13px;color:var(--muted)}
+.note b{color:var(--fg);font-weight:500}
+.note.warn{border-color:rgba(124,138,0,.35);background:#fbfbe9}
+.note.pink{border-color:rgba(255,62,165,.3);background:#fff5fb}
+.note .label{display:block;margin-bottom:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{border:1px solid var(--line);background:var(--panel);padding:14px 16px}
+.stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:26px;font-weight:500;letter-spacing:-.03em;margin-top:6px}
+.stat .d{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+/* checklist */
+.checklist{display:grid;gap:8px}
+.checklist .item{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:var(--panel);padding:11px 14px;font-size:13.5px;cursor:pointer}
+.checklist .item[data-done="true"]{color:var(--muted)}
+.checklist .item[data-done="true"] .t{text-decoration:line-through;text-decoration-color:var(--line-2)}
+.checklist .item .t b{font-weight:500}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border:1px solid var(--line)}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:0}
+td b{font-weight:500}
+td .mono{font-size:11.5px;color:var(--muted)}
+
+.top-link{position:fixed;right:22px;bottom:22px;border:1px solid var(--line-2);background:var(--panel);padding:8px 12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;z-index:5}
+.top-link:hover{border-color:var(--pink);color:var(--pink)}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .side{position:relative;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .nav{flex-direction:row;flex-wrap:wrap}
+  .nav a{border-left:0;border-bottom:2px solid transparent}
+  .nav a.on{border-bottom-color:var(--pink)}
+  main{padding:24px 18px 80px}
+  .row{grid-template-columns:1fr;gap:2px}
+  .grid2,.grid3{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff}
+  .side,.top-link{display:none}
+  .layout{display:block}
+  main{width:100%;padding:0}
+  .card,.note,.stat,table{break-inside:avoid}
+  section{break-inside:avoid-page}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side">
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden class="logo">
+  <defs><linearGradient id="lp" x1="16" y1="42" x2="50" y2="12" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FF8E6E"/><stop offset=".55" stop-color="#FF6E8F"/><stop offset="1" stop-color="#FF3EA5"/>
+  </linearGradient></defs>
+  <rect x="8" y="8" width="15" height="48" rx="7.5" fill="currentColor"/>
+  <path d="M25 31 49 11" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>
+  <path d="M25 33 49 53" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>
+  <path d="M17 37C21 22 33 12 50 12C46 29 35 41 17 45Z" fill="url(#lp)"/>
+  <path d="M17 37 37 26 22 45Z" fill="#fff" opacity=".26"/>
+</svg><span>Klarity<span class="dot">.</span></span></div>
+    <div class="sub">Demo playbook</div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#preflight" data-nav="preflight"><span class="n">00</span><span>Before the demo</span></a>
+<a href="#deck" data-nav="deck"><span class="n">01</span><span>Open with the deck</span></a>
+<a href="#landing" data-nav="landing"><span class="n">02</span><span>Landing page</span></a>
+<a href="#app" data-nav="app"><span class="n">03</span><span>App walkthrough</span></a>
+<a href="#feedback" data-nav="feedback"><span class="n">04</span><span>Feedback flow</span></a>
+<a href="#admin" data-nav="admin"><span class="n">05</span><span>Admin console</span></a>
+<a href="#close" data-nav="close"><span class="n">06</span><span>Close & fallbacks</span></a>
+    </nav>
+    <div class="progress-box">
+      <b>Progress · <span id="done-count">0 / 0</span></b>
+      <div class="bar"><i id="done-bar"></i></div>
+    </div>
+    <div class="side-foot">
+      <a href="https://klarity-oam9t2.amplify.app/demo/klarity-deck.html" target="_blank" rel="noreferrer">Deck ↗ klarity-oam9t2.amplify.app/demo/klarity-deck.html</a>
+      <a href="https://klarity-oam9t2.amplify.app" target="_blank" rel="noreferrer">App ↗ klarity-oam9t2.amplify.app</a>
+      <a href="https://klarity-admin-dougrt.amplify.app" target="_blank" rel="noreferrer">Admin ↗ klarity-admin-dougrt.amplify.app</a>
+    </div>
+  </aside>
+  <main>
+    <header class="hero">
+      <span class="label">Presenter runbook · 2026</span>
+      <h1>Klarity demo playbook</h1>
+      <p>Exactly what to do, say and click — from the deck through the app to the admin console. Tick cards as you rehearse; progress is saved in this browser.</p>
+      <div class="meta">
+        <span class="pill"><b>Full</b>≈ 15 min</span>
+        <span class="pill"><b>Short</b>≈ 8 min</span>
+        <span class="pill"><b>Lightning</b>≈ 4 min</span>
+        <span class="pill"><b>Demo topic</b>Chain-of-thought prompting in LLMs</span>
+      </div>
+    </header>
+    <section id="preflight">
+    <div class="sec-head"><span class="num">00</span><h2>Before the demo</h2><span class="sec-time">2 min</span></div>
+    <p class="sec-intro">Do this before the audience arrives. Everything below is already prepared — just confirm the tabs are open and signed in.</p>
+    
+      <div class="grid3" style="margin-bottom:14px">
+        <div class="stat"><div class="k">Demo project</div><div class="v">Ready</div><div class="d">Chain-of-thought reasoning in LLMs</div></div>
+        <div class="stat"><div class="k">Research question</div><div class="v" style="font-size:14px;letter-spacing:-.01em;line-height:1.35">Does chain-of-thought prompting improve reasoning accuracy in large language models?</div></div>
+        <div class="stat"><div class="k">Inside the project</div><div class="v">24 papers</div><div class="d">4 themes · 5 gaps · 83% coverage</div></div>
+      </div>
+      <div class="note" style="margin-bottom:14px"><span class="label">Pre-run, verified on production</span><b>24 papers analysed by Fireworks (all <span class="mono">llm</span>) · 4 themes · 5 gaps · cited review at 83% coverage · full manuscript (28k chars, <span class="mono">llm</span>) · integrity 24/24 clear · all six exports 200.</b> Open it, don’t rebuild it.</div>
+      <div class="checklist" data-list="preflight">
+        <div class="item"><span class="chk" role="checkbox" aria-checked="false" data-id="p1"></span><span class="t"><b>Tab 1 — Deck.</b> Open <span class="mono">/demo/klarity-deck.html</span> on klarity-oam9t2.amplify.app, press <kbd>F</kbd> for fullscreen, stay on slide 1.</span></div>
+        <div class="item"><span class="chk" role="checkbox" aria-checked="false" data-id="p2"></span><span class="t"><b>Tab 2 — App.</b> Open <span class="mono">klarity-oam9t2.amplify.app/projects</span>, confirm you are signed in as the demo account and see the project <b>Chain-of-thought reasoning in LLMs</b>.</span></div>
+        <div class="item"><span class="chk" role="checkbox" aria-checked="false" data-id="p3"></span><span class="t"><b>Tab 3 — Admin.</b> Open <span class="mono">klarity-admin-dougrt.amplify.app</span> and sign in so the console is warm.</span></div>
+        <div class="item"><span class="chk" role="checkbox" aria-checked="false" data-id="p4"></span><span class="t"><b>Zoom &amp; sound.</b> Browser zoom 100%; unmute if you want to use Dash voice mode.</span></div>
+        <div class="item"><span class="chk" role="checkbox" aria-checked="false" data-id="p5"></span><span class="t"><b>Pick your length.</b> Full demo ≈ 15 min · Short ≈ 8 min (skip slides 3, 7–8, Integrity, Figures, Monitor) · Lightning ≈ 4 min (slides 1, 2, 4, 5 → Library, Evidence, Paper, Dash).</span></div>
+      </div>
+      <div class="note pink" style="margin-top:14px"><span class="label">Golden rule</span>Never create a project live if the network is slow — open the <b>pre-run</b> project. If someone asks how creation works, show the <b>Logs</b> tab of the pre-run project instead.</div>
+    
+  </section>
+<section id="deck">
+    <div class="sec-head"><span class="num">01</span><h2>Open with the deck</h2><span class="sec-time">≈ 4 min</span></div>
+    <p class="sec-intro">Start on the deck. Keep it to one sentence per slide unless someone asks a question. Use ← → to move; press N for presenter notes if you need them.</p>
+    <article class="card" data-card="deck-1">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 1 · Title — what is Klarity" data-id="deck-1"></button><div><h3>Slide 1 · Title — what is Klarity</h3><span class="where">Deck · slide 01</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Show slide 1. Pause on the wordmark and tagline.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Klarity is an AI research workspace for PhD students. You give it one research question, and it finds the papers, connects the evidence and writes a cited, living review — then keeps watching the literature.”</div></div><div class="row"><div class="k">Point out</div><div class="v">“Your research. Connected. Understood.” · Dash the bunny · the live URL.</div></div><div class="row next"><div class="k">Next</div><div class="v">Arrow → to slide 2.</div></div></div>
+  </article>
+<article class="card" data-card="deck-2">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 2 · What it is — the four stages" data-id="deck-2"></button><div><h3>Slide 2 · What it is — the four stages</h3><span class="where">Deck · slide 02</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Point across the four cards left to right.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Four stages in one workspace: Discover, Synthesise, Write and Ongoing. Each stage feeds the next, so nothing is re-entered by hand.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Discover · Synthesise · Write · Ongoing.</div></div><div class="row next"><div class="k">Next</div><div class="v">Arrow → to slide 3.</div></div></div>
+  </article>
+<article class="card" data-card="deck-3">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 3 · Why it exists" data-id="deck-3"></button><div><h3>Slide 3 · Why it exists</h3><span class="where">Deck · slide 03</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Read the headline, then the three cards quickly.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Reading isn't the bottleneck — synthesis is. Too many PDFs, contradictions missed until it's too late, and months spent assembling a review.”</div></div><div class="row"><div class="k">Point out</div><div class="v">The promise line at the bottom: one living place, researcher in control.</div></div><div class="row next"><div class="k">Next</div><div class="v">Arrow → to slide 4.</div></div></div>
+  </article>
+<article class="card" data-card="deck-4">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 4 · How it works — the 8-step loop" data-id="deck-4"></button><div><h3>Slide 4 · How it works — the 8-step loop</h3><span class="where">Deck · slide 04</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Sweep across the eight steps. Stop on 04 · Approve.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Ask → Discover → Analyse → Approve → Connect → Find gaps → Review → Monitor. Step four is the important one: nothing is synthesised until you approve the library. And if you'd rather search yourself, the Explore tab lets you add papers directly.”</div></div><div class="row"><div class="k">Point out</div><div class="v">“04 · you decide” highlight · the Explore note under the grid.</div></div><div class="row next"><div class="k">Next</div><div class="v">Arrow → to slide 5.</div></div></div>
+  </article>
+<article class="card" data-card="deck-5">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 5 · Architecture" data-id="deck-5"></button><div><h3>Slide 5 · Architecture</h3><span class="where">Deck · slide 05</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Follow the arrows: Browser → CloudFront → Next.js → DynamoDB, then Inngest and the right-hand services.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Everything is one Next.js 16 app on AWS Amplify Gen 3 and CloudFront, with a single DynamoDB table. Inngest Cloud orchestrates the durable steps — events go out, steps come back. Fireworks and the literature sources are only called server-side.”</div></div><div class="row"><div class="k">Point out</div><div class="v">One deployable · one table · durable steps · server-side calls.</div></div><div class="row next"><div class="k">Next</div><div class="v">Arrow → to slide 6.</div></div></div>
+  </article>
+<article class="card" data-card="deck-6">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Slide 6 · Fireworks AI" data-id="deck-6"></button><div><h3>Slide 6 · Fireworks AI</h3><span class="where">Deck · slide 06</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Walk the four flow boxes left to right, then the six capability chips.</div></div><div class="row say"><div class="k">Say</div><div class="v">“All AI goes through Fireworks in JSON mode. Every response is validated by Zod, malformed output gets one retry then a deterministic fallback, and 429s or 5xx errors bubble up so Inngest retries the step. Six capabilities cover the loop — from analysing a paper to drafting the manuscript.”</div></div><div class="row"><div class="k">Point out</div><div class="v">engine: llm label · heuristic fallback · swap LLM_BASE_URL to change provider.</div></div><div class="row next"><div class="k">Next</div><div class="v">Optional: flash slide 7 (In the app) and slide 8 (demo steps). Then switch to Tab 2 — the app.</div></div></div>
+  </article>
+  </section>
+<section id="landing">
+    <div class="sec-head"><span class="num">02</span><h2>Landing page</h2><span class="sec-time">≈ 1 min</span></div>
+    <p class="sec-intro">Switch to the app tab. Use the landing page only as a bridge — don't read it.</p>
+    <article class="card" data-card="landing-1">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Show the landing page" data-id="landing-1"></button><div><h3>Show the landing page</h3><span class="where">App · / (click the Klarity logo or open the root URL)</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Scroll slowly: hero → Meet Dash → video poster → The loop → Pricing.</div></div><div class="row say"><div class="k">Say</div><div class="v">“This is the public front door: the promise, Dash, the eight-step loop and pricing — Free, Pro at $15 a month, and a Lab plan.”</div></div><div class="row"><div class="k">Point out</div><div class="v">“Start a research project” CTA · Dash card · Free / Pro / Lab.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Open workspace</b> in the top-right (or the <b>Projects</b> rail) → projects list.</div></div></div>
+  </article>
+  </section>
+<section id="app">
+    <div class="sec-head"><span class="num">03</span><h2>App walkthrough</h2><span class="sec-time">≈ 7 min</span></div>
+    <p class="sec-intro">Open the pre-run project <b>Chain-of-thought reasoning in LLMs</b>. Its status is Ready, so every tab already has real AI output. Follow the tabs in this order.</p>
+    <article class="card" data-card="app-1">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Projects list" data-id="app-1"></button><div><h3>Projects list</h3><span class="where">App · /projects</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Point at the project cards, then open <b>Chain-of-thought reasoning in LLMs</b>.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Each project is one research question with its own library, evidence graph, gaps, review and draft. This one is already complete — let me show you what's inside.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Project status tags · question text · paper count · <b>New project</b> button (mention you can create a project live: title + question → the workflow runs in Logs).</div></div><div class="row next"><div class="k">Next</div><div class="v">Click the project card → workspace opens on <b>Library</b>.</div></div></div>
+  </article>
+<article class="card" data-card="app-2">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Library — what the AI found and read" data-id="app-2"></button><div><h3>Library — what the AI found and read</h3><span class="where">Workspace · Discover → Library</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Expand the first paper card. Show Objective / Methodology / Findings / Limitations / Atomic claims. Click <b>Verify</b> on one claim.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Klarity searched OpenAlex and arXiv, then read every paper into structured intelligence: objective, method, findings, limitations and atomic claims. Each claim can be traced back to its source.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Pinned most-cited papers · year / cites / study-type tags · <code>llm</code> engine label · <b>Import references</b> (BibTeX/RIS) · <b>Full-text PDFs</b> upload.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click the <b>Explore</b> tab in the top bar.</div></div></div>
+  </article>
+<article class="card" data-card="app-3">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Explore — search and add papers yourself" data-id="app-3"></button><div><h3>Explore — search and add papers yourself</h3><span class="where">Workspace · Discover → Explore</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Search <code>chain of thought prompting</code>. Point at results and the <b>In library</b> tags. Pick one not in the library and click <b>Add to library</b> (or select a few → <b>Add selected</b>).</div></div><div class="row say"><div class="k">Say</div><div class="v">“The AI finds papers for you, but you're not locked in. Explore searches OpenAlex, arXiv and Semantic Scholar on demand and adds papers straight to the library — they're analysed with your question like the rest.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Source label · citations · abstract snippet · dedupe (“already in the library”) · on a synthesised project, <b>Re-run synthesis</b> folds new papers into the graph and review.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Evidence</b>.</div></div></div>
+  </article>
+<article class="card" data-card="app-4">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Evidence — the graph" data-id="app-4"></button><div><h3>Evidence — the graph</h3><span class="where">Workspace · Synthesise → Evidence</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Hover a theme and a paper. Point at the stance tags and consensus ring.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Themes connect to papers with a stance — supports, contradicts or mixed — so you can see at a glance where the literature agrees and where it clashes.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Consensus ring · stance colours (mint / ember / acid).</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Gaps</b>.</div></div></div>
+  </article>
+<article class="card" data-card="app-5">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Gaps — what's missing" data-id="app-5"></button><div><h3>Gaps — what's missing</h3><span class="where">Workspace · Synthesise → Gaps</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Open one gap card; show the papers cited behind it.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Five kinds of gaps — contradictions, methodological, population, temporal and unexplored. Every gap cites the papers that motivate it, so a committee can trace the reasoning.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Gap categories · cited papers · feeds the draft's future work.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Review</b>.</div></div></div>
+  </article>
+<article class="card" data-card="app-6">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Review — the citation-backed draft" data-id="app-6"></button><div><h3>Review — the citation-backed draft</h3><span class="where">Workspace · Synthesise → Review</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Scroll the review; point at numbered citations. Click 👍 (or 👎) to rate it.</div></div><div class="row say"><div class="k">Say</div><div class="v">“A citation-backed literature review, written in one of two styles — thematic or debate — A/B tested for citation coverage. Your rating feeds that experiment.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Numbered citations · coverage score (83% on this project) · rating buttons · markdown source toggle.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Paper</b> in the Write stage.</div></div></div>
+  </article>
+<article class="card" data-card="app-7">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Paper — edit and export" data-id="app-7"></button><div><h3>Paper — edit and export</h3><span class="where">Workspace · Write → Paper</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Select a sentence in the editor to show the floating style toolbar (B / I / H1 / ¶ …). Scroll to references. Click an export button — show DOCX or JATS XML downloading.</div></div><div class="row say"><div class="k">Say</div><div class="v">“The full manuscript — abstract to conclusion — in a rich editor. It exports in the formats journals actually accept: DOCX, PDF, LaTeX, JATS XML, BibTeX and RIS, already formatted with 12-point Times, double spacing, one-inch margins and line numbers.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Floating selection toolbar · formatting note · export buttons · references list.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Integrity</b>.</div></div></div>
+  </article>
+<article class="card" data-card="app-8">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Integrity — retractions and pre-submission checks" data-id="app-8"></button><div><h3>Integrity — retractions and pre-submission checks</h3><span class="where">Workspace · Write → Integrity</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Show the integrity results (24/24 clear) and the pre-submission checklist.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Before a paper reaches your evidence, it's checked against OpenAlex for retractions and parodies — and a pre-submission checklist catches missing citations and formatting gaps.” All 24 papers are clear on this project.</div></div><div class="row"><div class="k">Point out</div><div class="v">Retraction status per paper · pre-submission checks.</div></div><div class="row next"><div class="k">Next</div><div class="v">Optional: click <b>Figures</b> and <b>Data</b> if time. Otherwise click <b>Memory</b> in Ongoing.</div></div></div>
+  </article>
+<article class="card" data-card="app-9">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Memory, Monitor & Share" data-id="app-9"></button><div><h3>Memory, Monitor & Share</h3><span class="where">Workspace · Ongoing → Memory · Monitor · Share</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">In Memory add a short note (e.g. <i>“Check sample sizes in the CoT studies”</i>). In Monitor show the watcher state and <b>Check now</b>. In Share create a read-only link and open it.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Memory digests your notes, hypotheses and decisions. Monitor re-searches for new papers while you sleep. Share gives read-only, comment or edit links you can revoke.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Digest updates after a note · monitor schedule · share permissions and revoke.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click the Dash bunny at the bottom-right.</div></div></div>
+  </article>
+<article class="card" data-card="app-10">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Dash — the research bunny" data-id="app-10"></button><div><h3>Dash — the research bunny</h3><span class="where">Workspace · floating Dash button (bottom-right)</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Open Dash and type <code>what are the gaps?</code>. Then try a command like <code>open review</code> or <code>create read-only share link</code>. Optionally toggle voice mode and speak.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Dash is your research bunny. Ask it anything about the project, or tell it what to do — switch tabs, draft, approve, share, comment. Select text or click a figure and it can explain that too.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Suggestions · voice mode · selection popup · conversation persists across reloads.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Feedback</b> in the sidebar footer (bottom-left).</div></div></div>
+  </article>
+  </section>
+<section id="feedback">
+    <div class="sec-head"><span class="num">04</span><h2>Feedback flow</h2><span class="sec-time">≈ 1 min</span></div>
+    <p class="sec-intro">Show that users can tell you what to build — and that it lands in the admin console.</p>
+    <article class="card" data-card="feedback-1">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Send in-app feedback" data-id="feedback-1"></button><div><h3>Send in-app feedback</h3><span class="where">Workspace · sidebar footer → Feedback</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Choose a kind (idea / bug / general), type a message such as <i>“Would love an APA citation style picker”</i>, and send.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Every screen has a feedback button. It goes straight to the admin console for triage — no email, no spreadsheet.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Kind selector · message · confirmation.</div></div><div class="row next"><div class="k">Next</div><div class="v">Switch to Tab 3 — the admin console.</div></div></div>
+  </article>
+  </section>
+<section id="admin">
+    <div class="sec-head"><span class="num">05</span><h2>Admin console</h2><span class="sec-time">≈ 1.5 min</span></div>
+    <p class="sec-intro">Same design system, separate deploy. Only show this if time remains.</p>
+    <article class="card" data-card="admin-1">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Overview & Projects" data-id="admin-1"></button><div><h3>Overview & Projects</h3><span class="where">Admin · klarity-admin-dougrt.amplify.app</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Sign in, land on Overview. Point at the totals and recent activity. Click <b>Projects</b> and search for the demo project.</div></div><div class="row say"><div class="k">Say</div><div class="v">“The ops console reads the same DynamoDB table: projects, subscriptions, feedback and analytics in one place. I can open a project or delete it with all its records.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Totals · recent projects · project search · open in app.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Feedback</b>.</div></div></div>
+  </article>
+<article class="card" data-card="admin-2">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Feedback triage" data-id="admin-2"></button><div><h3>Feedback triage</h3><span class="where">Admin · Feedback</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Show the feedback you just sent, then mark it resolved.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Feedback from the app appears here instantly — filter open or resolved and close the loop.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Open/resolved filter · the message you sent a minute ago.</div></div><div class="row next"><div class="k">Next</div><div class="v">Click <b>Subscriptions</b>, then <b>Analytics</b>.</div></div></div>
+  </article>
+<article class="card" data-card="admin-3">
+    <div class="card-head"><button class="chk" role="checkbox" aria-checked="false" aria-label="Mark done: Subscriptions & Analytics" data-id="admin-3"></button><div><h3>Subscriptions & Analytics</h3><span class="where">Admin · Subscriptions · Analytics</span></div></div>
+    <div class="card-body"><div class="row"><div class="k">Do</div><div class="v">Point at a subscription and the cancel action. Open Analytics: charts from the database and the PostHog dashboard link.</div></div><div class="row say"><div class="k">Say</div><div class="v">“Subscriptions mirror Paddle webhooks and can be cancelled here. Analytics come from our own database, with a link out to the PostHog dashboard for event-level detail.”</div></div><div class="row"><div class="k">Point out</div><div class="v">Plans · Paddle cancel · DB charts · PostHog link.</div></div><div class="row next"><div class="k">Next</div><div class="v">Switch back to the deck or app landing page to close.</div></div></div>
+  </article>
+  </section>
+<section id="close">
+    <div class="sec-head"><span class="num">06</span><h2>Close & fallbacks</h2><span class="sec-time">30 s</span></div>
+    <p class="sec-intro">End on the promise and the links. Keep this section open in case something goes sideways.</p>
+    
+      <div class="note pink" style="margin-bottom:14px"><span class="label">Closing line</span>“Your research. Connected. Understood. Continuously updated. Klarity is live at klarity-oam9t2.amplify.app — free to start, Pro at $15 a month.”</div>
+      <table>
+        <thead><tr><th style="width:38%">If this happens</th><th>Do this</th></tr></thead>
+        <tbody>
+          <tr><td><b>Live project creation is slow</b></td><td>Don't wait. Open the pre-run <b>Chain-of-thought reasoning in LLMs</b> project and show its <b>Logs</b> tab to explain the workflow.</td></tr>
+          <tr><td><b>Explore search is rate-limited</b></td><td>Say the sources throttle requests, wait ~20 seconds or try a narrower query; results you already searched stay on screen.</td></tr>
+          <tr><td><b>Dash voice doesn't respond</b></td><td>Type the command instead — voice is a bonus, the text box does the same actions.</td></tr>
+          <tr><td><b>Admin sign-in needed</b></td><td>Password is <code>ADMIN_PASSWORD</code> in <code>klarity-admin/.env.local</code>.</td></tr>
+          <tr><td><b>Project stuck / error</b></td><td>Open <b>Logs</b> to show which step failed, then switch to another seeded project (Sleep and working memory / Spaced repetition).</td></tr>
+        </tbody>
+      </table>
+      <div class="grid3" style="margin-top:16px">
+        <div class="stat"><div class="k">App</div><div class="v" style="font-size:14px">klarity-oam9t2.amplify.app</div></div>
+        <div class="stat"><div class="k">Admin</div><div class="v" style="font-size:14px">klarity-admin-dougrt.amplify.app</div></div>
+        <div class="stat"><div class="k">Deck</div><div class="v" style="font-size:14px">/demo/klarity-deck.html</div></div>
+      </div>
+    
+  </section>
+  </main>
+</div>
+<a class="top-link" href="#preflight">↑ Top</a>
+<script>
+(function(){
+  var KEY = "klarity.playbook.v1";
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e){ state = {}; }
+  var checks = Array.prototype.slice.call(document.querySelectorAll(".chk[data-id]"));
+  var counter = document.querySelector("#done-count");
+  var bar = document.querySelector("#done-bar");
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+  function refresh(){
+    var done = 0;
+    checks.forEach(function(el){
+      var id = el.getAttribute("data-id");
+      var on = !!state[id];
+      el.setAttribute("aria-checked", on ? "true" : "false");
+      var item = el.closest(".item");
+      if (item) item.setAttribute("data-done", on ? "true" : "false");
+      var card = el.closest(".card");
+      if (card) card.classList.toggle("done", on);
+      if (on) done++;
+    });
+    if (counter) counter.textContent = done + " / " + checks.length;
+    if (bar) bar.style.width = checks.length ? (done / checks.length * 100) + "%" : "0";
+  }
+  function toggle(el){
+    var id = el.getAttribute("data-id");
+    state[id] = !state[id];
+    save(); refresh();
+  }
+  checks.forEach(function(el){
+    el.addEventListener("click", function(e){ e.preventDefault(); toggle(el); });
+    el.addEventListener("keydown", function(e){ if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(el); } });
+  });
+  var items = Array.prototype.slice.call(document.querySelectorAll(".checklist .item"));
+  items.forEach(function(item){
+    item.addEventListener("click", function(e){
+      if (e.target.closest(".chk")) return;
+      var chk = item.querySelector(".chk");
+      if (chk) toggle(chk);
+    });
+  });
+  // active nav
+  var links = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
+  var sections = links.map(function(a){ return document.getElementById(a.getAttribute("data-nav")); });
+  function spy(){
+    var y = window.scrollY + 90;
+    var idx = 0;
+    sections.forEach(function(sec, i){ if (sec && sec.offsetTop <= y) idx = i; });
+    links.forEach(function(a, i){ a.classList.toggle("on", i === idx); });
+  }
+  window.addEventListener("scroll", spy, { passive: true });
+  refresh(); spy();
+})();</script>
+</body>
+</html>
