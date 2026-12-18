@@ -268,7 +268,7 @@ export function WorkspaceClient({ id }: { id: string }) {
         openTab(t.id);
         if (closeOnSelect) setNavOpen(false);
       }}
-      className={`flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-xs transition-colors ${
+      className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-xs transition-colors ${
         tab === t.id ? "bg-panel-2 text-fg" : "text-muted hover:bg-panel hover:text-fg"
       }`}
     >
@@ -312,26 +312,6 @@ export function WorkspaceClient({ id }: { id: string }) {
           <span className="mono min-w-0 flex-1 truncate text-xs text-fg md:hidden" title={project.title}>
             {project.title}
           </span>
-
-          <nav
-            aria-label="Workspace stages"
-            className="hidden flex-1 flex-wrap items-stretch justify-center gap-x-4 gap-y-2 xl:flex"
-          >
-            {stages.map((group) => (
-              <div
-                key={group.stage}
-                className="flex shrink-0 flex-col gap-1 border-l border-line pl-4 first:border-l-0 first:pl-0"
-              >
-                <span className="label text-[9px] leading-none text-muted/70">{group.stage}</span>
-                <div className="flex flex-wrap items-center gap-0.5">
-                  {group.tabs.map((tabId) => {
-                    const t = tabById.get(tabId);
-                    return t ? renderTab(t) : null;
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
           <Tag tone={statusTone[project.status]}>{statusLabel[project.status]}</Tag>
@@ -419,6 +399,27 @@ export function WorkspaceClient({ id }: { id: string }) {
           </div>
         </div>
         </div>
+        <nav
+          aria-label="Workspace stages"
+          className="hidden border-t border-line/70 px-5 py-2 xl:block"
+        >
+          <div className="mx-auto flex w-max max-w-full items-stretch gap-x-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {stages.map((group) => (
+              <div
+                key={group.stage}
+                className="flex shrink-0 flex-col gap-1 border-l border-line pl-4 first:border-l-0 first:pl-0"
+              >
+                <span className="label text-[9px] leading-none text-muted/70">{group.stage}</span>
+                <div className="flex items-center gap-0.5">
+                  {group.tabs.map((tabId) => {
+                    const t = tabById.get(tabId);
+                    return t ? renderTab(t) : null;
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
         {navOpen && (
           <div
             id="workspace-nav-panel"
