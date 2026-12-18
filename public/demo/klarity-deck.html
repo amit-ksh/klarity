@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klarity — Demo Deck</title>
-<meta name="description" content="Klarity demo deck — what it is, why, how it works, architecture and how we used Fireworks.">
+<meta name="description" content="Klarity demo deck — what it is, why, how it works, architecture (Klarity app, admin app, Paddle billing), data model and how we used Fireworks.">
 <style>
 :root{
   --bg:#f3f3f7;--panel:#ffffff;--panel-2:#f0eff5;--line:#dddbe6;--line-2:#c9c6d6;
@@ -114,7 +114,7 @@ h2.display{font-size:clamp(30px,4vw,56px);font-weight:500;letter-spacing:-.045em
 .flow .f p{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .flow .f .arrow{position:absolute;right:-9px;top:50%;width:17px;height:17px;background:var(--panel);border-top:1px solid var(--line);border-right:1px solid var(--line);transform:translateY(-50%) rotate(45deg);z-index:2}
 .flow .f.accent{background:#fff5fb}
-.fw-caps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.fw-caps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
 .fw-caps .cap{border:1px solid var(--line);background:var(--panel);padding:12px 14px;display:flex;gap:10px;align-items:baseline}
 .fw-caps .cap b{font-family:var(--mono);font-size:10px;color:var(--pink);font-weight:500}
 .fw-caps .cap span{font-size:13px;color:#3d3b4a}
@@ -123,7 +123,7 @@ h2.display{font-size:clamp(30px,4vw,56px);font-weight:500;letter-spacing:-.045em
 .fw-notes span b{color:var(--mint);font-weight:500;margin-right:6px}
 
 /* product tiles */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
 .tile{border:1px solid var(--line);background:var(--panel);padding:20px 22px}
 .tile .label{font-size:10px}
 .tile h3{margin:10px 0 5px;font-size:17px;font-weight:500;letter-spacing:-.02em}
@@ -252,7 +252,7 @@ body.notes-on .slide.active .notes{display:block}
   <ellipse cx="196" cy="250" rx="12" ry="17" transform="rotate(22 196 250)" fill="#fff" opacity=".55"/>
 </svg></div>
 </div>
-<p class="notes"><b>Presenter note</b>One line: Klarity turns a research question into a citation-backed living review. Today I'll cover what it is, why it exists, how it works, the architecture and how Fireworks powers the AI layer.</p></section>
+<p class="notes"><b>Presenter note</b>One line: Klarity turns a research question into a citation-backed living review. Today I'll cover what it is, why it exists, how it works, the architecture — the Klarity app, the admin console and Paddle billing — the data model, and how Fireworks powers the AI layer.</p></section>
 <section class="slide" data-index="1" aria-label="Slide 2">
 <div class="inner">
   <span class="label">What is Klarity</span>
@@ -297,88 +297,114 @@ body.notes-on .slide.active .notes{display:block}
 <section class="slide" data-index="4" aria-label="Slide 5">
 <div class="inner">
   <span class="label">Architecture</span>
-  <h2 class="display">One deployable. One table. Durable steps.</h2>
-  <svg class="diagram" viewBox="0 0 1200 450" role="img" aria-label="Architecture diagram: the browser talks to AWS Amplify Gen 3 on CloudFront, which runs the Next.js 16 App Router on AWS. Next.js reads and writes a single DynamoDB table, is orchestrated by Inngest Cloud, and calls Fireworks AI, OpenAlex and arXiv server-side.">
+  <h2 class="display">Two apps. One table. Durable steps.</h2>
+  <svg class="diagram" viewBox="0 0 1200 470" role="img" aria-label="Architecture diagram: a researcher's browser talks to the Klarity app on AWS Amplify Gen 3 (Next.js 16 App Router), and an admin browser talks to the separate Klarity Admin app. Both apps share the DynamoDB KlarityTable. The Klarity app is orchestrated by Inngest Cloud, takes payments through Paddle Billing, and calls Fireworks AI, OpenAlex, arXiv and PubChem server-side; PostHog collects product events.">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#a7a4b8"/></marker>
     <marker id="ar-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ff3ea5"/></marker>
   </defs>
 
-  <!-- Client -->
-  <rect class="dg-box" x="16" y="160" width="176" height="74"/>
-  <text class="dg-kicker" x="30" y="180">CLIENT</text>
-  <text class="dg-title" x="30" y="203">Browser</text>
-  <text class="dg-sub" x="30" y="221">Next.js UI · React 19</text>
+  <!-- Clients -->
+  <rect class="dg-box" x="16" y="140" width="176" height="74"/>
+  <text class="dg-kicker" x="30" y="160">CLIENT</text>
+  <text class="dg-title" x="30" y="183">Researcher</text>
+  <text class="dg-sub" x="30" y="201">browser · React 19 UI</text>
+
+  <rect class="dg-box" x="16" y="300" width="176" height="74"/>
+  <text class="dg-kicker" x="30" y="320">OPERATIONS</text>
+  <text class="dg-title" x="30" y="343">Admin browser</text>
+  <text class="dg-sub" x="30" y="361">password-gated console</text>
 
   <!-- AWS -->
-  <rect class="dg-box soft" x="248" y="44" width="356" height="52"/>
-  <text class="dg-kicker" x="262" y="63">AWS</text>
-  <text class="dg-title sm" x="262" y="83">Amplify Gen 3 · CloudFront</text>
+  <rect class="dg-box soft" x="248" y="28" width="356" height="48"/>
+  <text class="dg-kicker" x="262" y="46">AWS · ap-southeast-2</text>
+  <text class="dg-title sm" x="262" y="66">Amplify Gen 3 · CloudFront</text>
 
-  <rect class="dg-box hi" x="248" y="140" width="356" height="172"/>
-  <text class="dg-kicker" x="262" y="161">SERVER</text>
-  <text class="dg-title" x="262" y="183">Next.js 16 · App Router</text>
-  <rect class="dg-tag" x="262" y="198" width="156" height="30"/>
-  <text class="dg-tag-t" x="274" y="217">React 19 UI</text>
-  <rect class="dg-tag" x="430" y="198" width="156" height="30"/>
-  <text class="dg-tag-t" x="442" y="217">API routes · Zod 4</text>
-  <rect class="dg-tag" x="262" y="236" width="156" height="30"/>
-  <text class="dg-tag-t" x="274" y="255">/api/inngest</text>
-  <rect class="dg-tag" x="430" y="236" width="156" height="30"/>
-  <text class="dg-tag-t" x="442" y="255">LLM client · JSON</text>
-  <text class="dg-sub" x="262" y="292">one deployable for UI, API and workflow steps</text>
+  <rect class="dg-box hi" x="248" y="96" width="356" height="150"/>
+  <text class="dg-kicker" x="262" y="116">SERVER · KLARITY APP</text>
+  <text class="dg-title" x="262" y="138">Next.js 16 · App Router</text>
+  <rect class="dg-tag" x="262" y="152" width="156" height="28"/>
+  <text class="dg-tag-t" x="274" y="170">React 19 UI</text>
+  <rect class="dg-tag" x="430" y="152" width="156" height="28"/>
+  <text class="dg-tag-t" x="442" y="170">API routes · Zod 4</text>
+  <rect class="dg-tag" x="262" y="188" width="156" height="28"/>
+  <text class="dg-tag-t" x="274" y="206">/api/inngest</text>
+  <rect class="dg-tag" x="430" y="188" width="156" height="28"/>
+  <text class="dg-tag-t" x="442" y="206">LLM client · JSON</text>
+  <text class="dg-sub" x="262" y="236">UI, API routes, workflow steps · Amplify Auth</text>
 
-  <rect class="dg-box" x="248" y="356" width="356" height="76"/>
-  <text class="dg-kicker" x="262" y="377">DATA</text>
-  <text class="dg-title" x="262" y="400">DynamoDB · KlarityTable</text>
-  <text class="dg-sub" x="262" y="418">single table · pk / sk · parallel-safe records</text>
+  <rect class="dg-box" x="248" y="264" width="190" height="100"/>
+  <text class="dg-kicker" x="262" y="284">ADMIN APP</text>
+  <text class="dg-title sm" x="262" y="305">Klarity Admin</text>
+  <text class="dg-sub" x="262" y="322">Next.js 16 · own deploy</text>
+  <text class="dg-sub" x="262" y="338">projects · subscriptions</text>
+  <text class="dg-sub" x="262" y="353">feedback · analytics</text>
+
+  <rect class="dg-box" x="248" y="390" width="642" height="74"/>
+  <text class="dg-kicker" x="262" y="410">DATA · SHARED BY BOTH APPS</text>
+  <text class="dg-title" x="262" y="432">DynamoDB · KlarityTable</text>
+  <text class="dg-sub" x="262" y="450">single table · pk / sk · parallel-safe records · billing records</text>
 
   <!-- Orchestration -->
-  <rect class="dg-box" x="654" y="72" width="236" height="196"/>
-  <text class="dg-kicker" x="668" y="93">ORCHESTRATION</text>
-  <text class="dg-title" x="668" y="115">Inngest Cloud</text>
-  <rect class="dg-tag" x="668" y="130" width="92" height="28"/>
-  <text class="dg-tag-t" x="680" y="148">events</text>
-  <rect class="dg-tag" x="768" y="130" width="104" height="28"/>
-  <text class="dg-tag-t" x="780" y="148">durable steps</text>
-  <rect class="dg-tag" x="668" y="166" width="92" height="28"/>
-  <text class="dg-tag-t" x="680" y="184">waits</text>
-  <rect class="dg-tag" x="768" y="166" width="104" height="28"/>
-  <text class="dg-tag-t" x="780" y="184">schedules</text>
-  <rect class="dg-tag" x="668" y="202" width="92" height="28"/>
-  <text class="dg-tag-t" x="680" y="220">fan-out</text>
-  <rect class="dg-tag" x="768" y="202" width="104" height="28"/>
-  <text class="dg-tag-t" x="780" y="220">experiments</text>
-  <text class="dg-sub" x="668" y="252">one request per step</text>
+  <rect class="dg-box" x="654" y="96" width="236" height="150"/>
+  <text class="dg-kicker" x="668" y="116">ORCHESTRATION</text>
+  <text class="dg-title" x="668" y="138">Inngest Cloud</text>
+  <rect class="dg-tag" x="668" y="152" width="92" height="26"/>
+  <text class="dg-tag-t" x="680" y="169">events</text>
+  <rect class="dg-tag" x="768" y="152" width="104" height="26"/>
+  <text class="dg-tag-t" x="780" y="169">durable steps</text>
+  <rect class="dg-tag" x="668" y="186" width="92" height="26"/>
+  <text class="dg-tag-t" x="680" y="203">waits</text>
+  <rect class="dg-tag" x="768" y="186" width="104" height="26"/>
+  <text class="dg-tag-t" x="780" y="203">schedules</text>
+  <rect class="dg-tag" x="668" y="220" width="92" height="26"/>
+  <text class="dg-tag-t" x="680" y="237">fan-out</text>
+  <rect class="dg-tag" x="768" y="220" width="104" height="26"/>
+  <text class="dg-tag-t" x="780" y="237">experiments</text>
+
+  <!-- Payments -->
+  <rect class="dg-box hi" x="654" y="276" width="236" height="92"/>
+  <text class="dg-kicker" x="668" y="296">PAYMENTS</text>
+  <text class="dg-title" x="668" y="318">Paddle Billing</text>
+  <text class="dg-sub" x="668" y="335">checkout overlay · webhooks</text>
+  <text class="dg-sub" x="668" y="350">portal · cancel at period end</text>
 
   <!-- External services -->
-  <rect class="dg-box hi" x="958" y="44" width="226" height="80"/>
-  <text class="dg-kicker" x="972" y="63">AI</text>
-  <text class="dg-title" x="972" y="85">Fireworks AI</text>
-  <text class="dg-sub" x="972" y="102">chat/completions · JSON mode</text>
-  <text class="dg-sub" x="972" y="116">deepseek-v4p1-flash</text>
+  <rect class="dg-box hi" x="958" y="96" width="226" height="76"/>
+  <text class="dg-kicker" x="972" y="115">AI</text>
+  <text class="dg-title" x="972" y="136">Fireworks AI</text>
+  <text class="dg-sub" x="972" y="152">chat/completions · JSON mode</text>
+  <text class="dg-sub" x="972" y="166">deepseek-v4p1-flash</text>
 
-  <rect class="dg-box" x="958" y="140" width="226" height="80"/>
-  <text class="dg-kicker" x="972" y="159">LITERATURE</text>
-  <text class="dg-title sm" x="972" y="181">OpenAlex · arXiv</text>
-  <text class="dg-sub" x="972" y="198">Semantic Scholar fallback</text>
-  <text class="dg-sub" x="972" y="212">retraction checks</text>
+  <rect class="dg-box" x="958" y="184" width="226" height="80"/>
+  <text class="dg-kicker" x="972" y="203">LITERATURE</text>
+  <text class="dg-title sm" x="972" y="224">OpenAlex · arXiv</text>
+  <text class="dg-sub" x="972" y="240">Semantic Scholar · PubChem</text>
+  <text class="dg-sub" x="972" y="254">retraction checks</text>
+
+  <rect class="dg-box" x="958" y="276" width="226" height="62"/>
+  <text class="dg-kicker" x="972" y="295">ANALYTICS</text>
+  <text class="dg-title sm" x="972" y="315">PostHog</text>
+  <text class="dg-sub" x="972" y="330">product events · admin metrics</text>
 
   <!-- Arrows -->
-  <path class="dg-line" d="M192 197 H220 V70 H244" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M426 96 V136" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M426 312 V352" marker-end="url(#ar)"/>
-  <path class="dg-line hi" d="M604 184 H650" marker-end="url(#ar-p)"/>
-  <path class="dg-line hi" d="M650 230 H604" marker-end="url(#ar-p)"/>
-  <text class="dg-sub" x="608" y="176">events</text>
-  <text class="dg-sub" x="608" y="248">steps</text>
-  <path class="dg-line" d="M604 296 H920 V84 H954" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M920 180 H954" marker-end="url(#ar)"/>
-  <text class="dg-sub" x="624" y="314">server-side calls</text>
+  <path class="dg-line" d="M192 177 H244" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M192 337 H244" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M520 246 V386" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M343 364 V386" marker-end="url(#ar)"/>
+  <path class="dg-line hi" d="M604 168 H650" marker-end="url(#ar-p)"/>
+  <path class="dg-line hi" d="M650 210 H604" marker-end="url(#ar-p)"/>
+  <text class="dg-sub" x="612" y="160">events</text>
+  <text class="dg-sub" x="612" y="202">steps</text>
+  <path class="dg-line hi" d="M604 240 H626 V306 H650" marker-end="url(#ar-p)"/>
+  <path class="dg-line hi" d="M650 342 H610 V238 H604" marker-end="url(#ar-p)"/>
+  <path class="dg-line" d="M604 112 H930 V134 H954" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M604 130 H912 V224 H954" marker-end="url(#ar)"/>
+  <text class="dg-sub" x="654" y="88">server-side calls</text>
 </svg>
-  <p class="arch-caption">UI, API routes and workflow steps ship as one Next.js app. Inngest calls back per step; Fireworks and the literature sources are only reached server-side.</p>
+  <p class="arch-caption">Two Next.js apps on Amplify Gen 3 share one DynamoDB table: the Klarity workspace and the password-gated admin console. Inngest calls back per step; Fireworks, literature sources, PubChem and Paddle are reached server-side; Paddle webhooks keep plans in sync.</p>
 </div>
-<p class="notes"><b>Presenter note</b>Everything runs on AWS: Amplify Gen 3 on CloudFront serves the Next.js 16 App Router. The UI, API routes and the Inngest endpoint are one deployable. Data is a single DynamoDB table with small independent records so parallel workflow steps never conflict. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, Paddle and PostHog are server-side only.</p></section>
+<p class="notes"><b>Presenter note</b>Everything runs on AWS in Sydney. The Klarity app is Amplify Gen 3 on CloudFront serving the Next.js 16 App Router — UI, API routes and the Inngest endpoint in one deployable. The admin console is a separate Amplify Gen 3 app with its own password gate; both read and write the same DynamoDB table with small independent records. Payments run through Paddle Billing: checkout overlay from the app, signed webhooks back into the app, and cancel-at-period-end from the admin console. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, PubChem, Paddle and PostHog are server-side only.</p></section>
 <section class="slide" data-index="5" aria-label="Slide 6">
 <div class="inner">
   <span class="label">AI layer · Fireworks</span>
@@ -396,28 +422,33 @@ body.notes-on .slide.active .notes{display:block}
     <div class="cap"><b>04</b><span>Write the review</span></div>
     <div class="cap"><b>05</b><span>Digest research memory</span></div>
     <div class="cap"><b>06</b><span>Draft the manuscript</span></div>
+    <div class="cap"><b>07</b><span>Generate figures &amp; tables</span></div>
+    <div class="cap"><b>08</b><span>Answer questions (Dash)</span></div>
   </div>
   <div class="fw-notes">
     <span><b>Retries</b>429 / 5xx → Inngest backoff</span>
     <span><b>Portable</b>swap LLM_BASE_URL for another provider</span>
     <span><b>Honest</b>heuristic fallback keeps the app working without a key</span>
+    <span><b>Grounded</b>pasted data and citations are never rewritten by the model</span>
   </div>
 </div>
-<p class="notes"><b>Presenter note</b>All AI runs through a small OpenAI-compatible client pointed at Fireworks. We use JSON mode plus Zod so every response is structured and safe to store. 429s and 5xx throw a transient error so Inngest retries the step with backoff; bad JSON gets one more try, then a deterministic heuristic takes over and the artifact is labelled accordingly. Six capabilities cover the loop, from paper analysis to manuscript.</p></section>
+<p class="notes"><b>Presenter note</b>All AI runs through a small OpenAI-compatible client pointed at Fireworks. We use JSON mode plus Zod so every response is structured and safe to store. 429s and 5xx throw a transient error so Inngest retries the step with backoff; bad JSON gets one more try, then a deterministic heuristic takes over and the artifact is labelled accordingly. Eight capabilities cover the loop — paper analysis through manuscript, AI figure generation from plain language or pasted data, and project Q&amp;A for Dash. Compound names go to PubChem and pasted chart/table numbers are kept exactly as given.</p></section>
 <section class="slide" data-index="6" aria-label="Slide 7">
 <div class="inner">
   <span class="label">In the app</span>
   <h2 class="display">Built for daily research work.</h2>
   <div class="tiles">
-    <div class="tile"><span class="label">Workspace</span><h3>One tabbed workspace</h3><p>Explore, Library, Evidence, Gaps, Review and Paper — plus Logs for the workflow trace.</p></div>
-    <div class="tile"><span class="label">Dash</span><h3>Research bunny assistant</h3><p>Type or talk: switch tabs, draft, approve, share, comment, ask about any project.</p></div>
+    <div class="tile"><span class="label">Workspace</span><h3>One tabbed workspace</h3><p>Explore, Library, Evidence, Gaps, Review, Figures &amp; Data, Paper, Integrity and Share — plus Logs for the workflow trace.</p></div>
+    <div class="tile"><span class="label">Dash</span><h3>3D research bunny assistant</h3><p>A rigged mascot that reacts to your project — type or talk to switch tabs, draft, approve, share, ask about any project.</p></div>
+    <div class="tile"><span class="label">Figures &amp; data</span><h3>AI figures from pasted input</h3><p>Describe a diagram or paste numbers: AI builds diagrams, molecules, charts and tables. Paste data for instant stats.</p></div>
+    <div class="tile"><span class="label">Payments</span><h3>Pro via Paddle</h3><p>Free and Pro plans with hosted checkout, signed webhooks and a customer portal; entitlements enforced server-side.</p></div>
     <div class="tile"><span class="label">Integrity</span><h3>Retractions &amp; pre-submission checks</h3><p>Flag compromised papers and check citations before you submit.</p></div>
     <div class="tile"><span class="label">Collaboration</span><h3>Share links &amp; comments</h3><p>Read-only, comment or edit links with per-link permissions.</p></div>
     <div class="tile"><span class="label">Export</span><h3>Submission-ready formats</h3><p>DOCX · PDF · LaTeX · JATS XML · BibTeX · RIS, formatted for journals.</p></div>
-    <div class="tile"><span class="label">Operations</span><h3>Admin console</h3><p>Projects, subscriptions, feedback triage and DB-backed analytics.</p></div>
+    <div class="tile"><span class="label">Operations</span><h3>Admin console</h3><p>Separate app for projects, subscriptions, feedback triage and DB-backed analytics.</p></div>
   </div>
 </div>
-<p class="notes"><b>Presenter note</b>Quick tour of what's in the product: the workspace tabs, Dash, integrity checks, sharing, exports and the admin console.</p></section>
+<p class="notes"><b>Presenter note</b>Quick tour of what's in the product: the workspace tabs, the 3D Dash mascot that reacts to workflow state, AI figures from plain language or pasted data, Paddle-powered Pro billing, integrity checks, sharing, exports and the separate admin console.</p></section>
 <section class="slide" data-index="7" aria-label="Slide 8">
 <div class="inner">
   <span class="label">Live demo</span>
@@ -425,15 +456,15 @@ body.notes-on .slide.active .notes{display:block}
   <div class="demo-list">
     <div class="d"><span class="k">01</span><h3>Open the workspace</h3><p>Sign in, pick a seeded project, or explore papers.</p></div>
     <div class="d"><span class="k">02</span><h3>Approve the library</h3><p>Screening, paper cards, integrity flags.</p></div>
-    <div class="d"><span class="k">03</span><h3>Draft &amp; export</h3><p>Edit, then export DOCX or JATS XML.</p></div>
-    <div class="d"><span class="k">04</span><h3>Ask Dash</h3><p>Type or speak a command; share a link.</p></div>
+    <div class="d"><span class="k">03</span><h3>Draft, figure &amp; export</h3><p>Edit, paste data for an AI figure, export DOCX or JATS XML.</p></div>
+    <div class="d"><span class="k">04</span><h3>Ask Dash &amp; upgrade</h3><p>Chat with the 3D bunny, share a link, see Pro via Paddle.</p></div>
   </div>
   <div class="urls">
     <span><b>App</b> klarity-oam9t2.amplify.app</span>
     <span><b>Admin</b> klarity-admin-dougrt.amplify.app</span>
   </div>
 </div>
-<p class="notes"><b>Presenter note</b>Switch to the browser and follow the four steps. Close on: Your research. Connected. Understood.</p></section>
+<p class="notes"><b>Presenter note</b>Switch to the browser and follow the four steps: open a project, approve the library, draft a review and add an AI figure from pasted data, then ask Dash and show the Pro upgrade through Paddle. The admin console is a separate app with its own password gate. Close on: Your research. Connected. Understood.</p></section>
 <div class="nav">
   <button id="prev" aria-label="Previous slide"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
   <button id="next" aria-label="Next slide"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
