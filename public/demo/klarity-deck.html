@@ -308,7 +308,7 @@ body.notes-on .slide.active .notes{display:block}
   <rect class="dg-box" x="16" y="96" width="160" height="70"/>
   <text class="dg-kicker" x="30" y="115">CLIENT</text>
   <text class="dg-title" x="30" y="137">Researcher</text>
-  <text class="dg-sub" x="30" y="153">browser · React 19</text>
+  <text class="dg-sub" x="30" y="153">browser</text>
 
   <rect class="dg-box" x="16" y="246" width="160" height="70"/>
   <text class="dg-kicker" x="30" y="265">OPERATIONS</text>
@@ -322,7 +322,7 @@ body.notes-on .slide.active .notes{display:block}
   <text class="dg-kicker" x="230" y="104">SERVER · KLARITY APP</text>
   <text class="dg-title" x="230" y="126">Next.js 16 · App Router</text>
   <rect class="dg-tag" x="230" y="140" width="140" height="26"/>
-  <text class="dg-tag-t" x="241" y="157">React 19 UI</text>
+  <text class="dg-tag-t" x="241" y="157">Workspace UI</text>
   <rect class="dg-tag" x="380" y="140" width="140" height="26"/>
   <text class="dg-tag-t" x="391" y="157">API routes · Zod 4</text>
   <rect class="dg-tag" x="230" y="172" width="140" height="26"/>
@@ -331,15 +331,14 @@ body.notes-on .slide.active .notes{display:block}
   <text class="dg-tag-t" x="391" y="189">LLM client · JSON</text>
   <text class="dg-sub" x="230" y="216">UI · API · workflow steps · Amplify Auth</text>
 
-  <rect class="dg-box" x="216" y="250" width="200" height="72"/>
+  <rect class="dg-box" x="216" y="250" width="200" height="56"/>
   <text class="dg-kicker" x="230" y="268">ADMIN APP</text>
   <text class="dg-title sm" x="230" y="288">Klarity Admin</text>
-  <text class="dg-sub" x="230" y="304">separate deploy · password gate</text>
 
-  <rect class="dg-box" x="216" y="336" width="684" height="62"/>
-  <text class="dg-kicker" x="230" y="354">DATA · SHARED BY BOTH APPS</text>
-  <text class="dg-title" x="230" y="376">DynamoDB · KlarityTable</text>
-  <text class="dg-sub" x="640" y="376">single table · pk / sk · billing records</text>
+  <rect class="dg-box" x="216" y="346" width="684" height="52"/>
+  <text class="dg-kicker" x="230" y="363">DATA · SHARED BY BOTH APPS</text>
+  <text class="dg-title" x="230" y="383">DynamoDB · KlarityTable</text>
+  <text class="dg-sub" x="640" y="383">single table · pk / sk · billing records</text>
 
   <!-- Orchestration -->
   <rect class="dg-box" x="596" y="84" width="280" height="146"/>
@@ -368,7 +367,7 @@ body.notes-on .slide.active .notes{display:block}
   <rect class="dg-box hi" x="920" y="84" width="264" height="72"/>
   <text class="dg-kicker" x="934" y="102">AI</text>
   <text class="dg-title" x="934" y="122">Fireworks AI</text>
-  <text class="dg-sub" x="934" y="138">chat/completions · JSON mode</text>
+  <text class="dg-sub" x="934" y="138">chat/completions</text>
   <text class="dg-sub" x="934" y="151">deepseek-v4p1-flash</text>
 
   <rect class="dg-box" x="920" y="172" width="264" height="72"/>
@@ -385,8 +384,9 @@ body.notes-on .slide.active .notes{display:block}
   <!-- Arrows -->
   <path class="dg-line" d="M176 131 H216" marker-end="url(#ar)"/>
   <path class="dg-line" d="M176 281 H216" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M480 230 V336" marker-end="url(#ar)"/>
-  <path class="dg-line" d="M316 322 V336" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M480 230 V346" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M316 306 V346" marker-end="url(#ar)"/>
+  <path class="dg-line" d="M505 230 V334 H1052 V322" marker-end="url(#ar)"/>
   <path class="dg-line hi" d="M536 150 H596" marker-end="url(#ar-p)"/>
   <path class="dg-line hi" d="M596 184 H536" marker-end="url(#ar-p)"/>
   <text class="dg-sub" x="540" y="143">events</text>
@@ -399,7 +399,7 @@ body.notes-on .slide.active .notes{display:block}
 </svg>
   <p class="arch-caption">Two Next.js apps on Amplify Gen 3 share one DynamoDB table: the Klarity workspace and the password-gated admin console. Inngest calls back per step; Fireworks, literature sources, PubChem and Paddle are reached server-side; Paddle webhooks keep plans in sync.</p>
 </div>
-<p class="notes"><b>Presenter note</b>Everything runs on AWS. The Klarity app is Amplify Gen 3 on CloudFront serving the Next.js 16 App Router — UI, API routes and the Inngest endpoint in one deployable. The admin console is a separate Amplify Gen 3 app with its own password gate; both read and write the same DynamoDB table with small independent records. Payments run through Paddle Billing: checkout overlay from the app, signed webhooks back into the app, and cancel-at-period-end from the admin console. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, PubChem, Paddle and PostHog are server-side only.</p></section>
+<p class="notes"><b>Presenter note</b>Everything runs on AWS. The Klarity app is Amplify Gen 3 on CloudFront serving the Next.js 16 App Router — UI, API routes and the Inngest endpoint in one deployable. The admin console is a separate Amplify Gen 3 app with its own password gate; both read and write the same DynamoDB table with small independent records. Payments run through Paddle Billing: checkout overlay from the app, signed webhooks back into the app, and cancel-at-period-end from the admin console. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, PubChem and Paddle are reached server-side, and PostHog collects product events from the app and admin console.</p></section>
 <section class="slide" data-index="5" aria-label="Slide 6">
 <div class="inner">
   <span class="label">AI layer · Fireworks</span>

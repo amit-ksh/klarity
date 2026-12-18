@@ -23,6 +23,12 @@ Klarity is an AI research workspace for PhD students. The name is a play on *cla
 
 **Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · three.js · Inngest v4 · Fireworks AI · PubChem · unpdf · Paddle · PostHog · AWS Amplify Gen 3 (Hosting + backend auth) + DynamoDB
 
+## Architecture
+
+![Klarity architecture](docs/architecture.png)
+
+Two Next.js apps on AWS Amplify Gen 3 share one DynamoDB table: the Klarity workspace and the password-gated admin console. Inngest Cloud orchestrates the research pipeline; Fireworks AI, literature sources, PubChem and Paddle are reached server-side; PostHog collects product events. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data model and API surface.
+
 ## Run locally
 
 Requirements: Node.js 20+, npm. Optional: Docker for the local auth stack, an Inngest Dev Server, an LLM key.
