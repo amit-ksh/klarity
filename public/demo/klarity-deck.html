@@ -81,19 +81,19 @@ h2.display{font-size:clamp(30px,4vw,56px);font-weight:500;letter-spacing:-.045em
 .arch-caption{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
 
 /* diagram */
-.diagram{width:100%;height:auto;display:block;margin-top:12px}
-.dg-box{fill:#fff;stroke:#cfccdc;stroke-width:1}
-.dg-box.soft{fill:#f8f7fb}
-.dg-box.hi{stroke:var(--pink);stroke-width:1.4}
-.dg-title{font:500 15px var(--sans);fill:#17161c;letter-spacing:-.015em}
+.diagram{width:100%;height:auto;display:block;margin-top:12px;border:1px solid var(--line)}
+.dg-box{fill:#fff;stroke:#17161c;stroke-width:1}
+.dg-box.soft{fill:#f5f5f5}
+.dg-box.hi{stroke:#17161c;stroke-width:1.6}
+.dg-title{font:600 14.5px var(--sans);fill:#17161c;letter-spacing:-.01em}
 .dg-title.sm{font-size:13px}
-.dg-sub{font:10.5px var(--mono);fill:#5e5c6c;letter-spacing:.02em}
-.dg-kicker{font:600 9.5px var(--mono);fill:#8a8898;letter-spacing:.16em;text-transform:uppercase}
-.dg-line{fill:none;stroke:#a7a4b8;stroke-width:1.2}
-.dg-line.hi{stroke:var(--pink);stroke-width:1.4}
-.dg-tag{fill:#f0eff5}
-.dg-tag-t{font:10.5px var(--mono);fill:#3d3b4a}
-.dg-pill{fill:#fff0f8;stroke:#ffb7dd;stroke-width:1}
+.dg-sub{font:11px var(--sans);fill:#4b4a57}
+.dg-kicker{font:600 9px var(--sans);fill:#6b6a78;letter-spacing:.12em;text-transform:uppercase}
+.dg-line{fill:none;stroke:#17161c;stroke-width:1.1}
+.dg-line.hi{stroke:#17161c;stroke-width:1.1}
+.dg-tag{fill:#f1f1f1}
+.dg-tag-t{font:11px var(--sans);fill:#17161c}
+.dg-pill{fill:#f1f1f1;stroke:#17161c;stroke-width:1}
 
 /* workflow grid */
 .prims{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:26px}
@@ -300,9 +300,10 @@ body.notes-on .slide.active .notes{display:block}
   <h2 class="display">Two apps. One table. Durable steps.</h2>
   <svg class="diagram" viewBox="0 0 1200 410" role="img" aria-label="Architecture diagram: a researcher's browser talks to the Klarity app on AWS Amplify Gen 3 (Next.js 16 App Router), and an admin browser talks to the separate Klarity Admin app. Both apps share the DynamoDB KlarityTable. The Klarity app is orchestrated by Inngest Cloud, takes payments through Paddle Billing, and calls Fireworks AI, OpenAlex, arXiv and PubChem server-side; PostHog collects product events.">
   <defs>
-    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#a7a4b8"/></marker>
-    <marker id="ar-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ff3ea5"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#17161c"/></marker>
+    <marker id="ar-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#17161c"/></marker>
   </defs>
+  <rect x="0" y="0" width="1200" height="410" fill="#ffffff"/>
 
   <!-- Clients -->
   <rect class="dg-box" x="16" y="96" width="160" height="70"/>
