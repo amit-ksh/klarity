@@ -4,10 +4,10 @@ Klarity ships as **two Next.js apps on AWS Amplify Gen 3** that share one Dynamo
 
 | App | Repo | Production URL | Purpose |
 |---|---|---|---|
-| **Klarity** | `D:\personal\apps\klarity` | https://klarity-oam9t2.amplify.app | The research workspace (landing, auth, projects, pipeline, figures, data, billing) |
-| **Klarity Admin** | `D:\personal\apps\klarity-admin` | https://klarity-admin-dougrt.amplify.app | Operations console: projects, subscriptions, feedback, analytics |
+| **Klarity** | [amit-ksh/klarity](https://github.com/amit-ksh/klarity) | https://klarity-oam9t2.amplify.app | The research workspace (landing, auth, projects, pipeline, figures, data, billing) |
+| **Klarity Admin** | [amit-ksh/klarity-admin](https://github.com/amit-ksh/klarity-admin) | https://klarity-admin-dougrt.amplify.app | Operations console: projects, subscriptions, feedback, analytics |
 
-Both run in `ap-southeast-2` (Sydney) on AWS account `652086271768` and read/write the same `KlarityTable` in DynamoDB. The admin app has its own password-gated session and never exposes workspace data to end users.
+Both run on AWS Amplify Gen 3 and read/write the same `KlarityTable` in DynamoDB. The admin app has its own password-gated session and never exposes workspace data to end users.
 
 ## 1. Stack
 
@@ -33,7 +33,7 @@ Both run in `ap-southeast-2` (Sydney) on AWS account `652086271768` and read/wri
 
 ```
                         ┌──────────────────────────────────────────────────────────┐
-                        │                    AWS ap-southeast-2                    │
+                        │                        AWS                               │
                         │                                                          │
   Researcher browser ──►│  Klarity app (Amplify Gen 3 · CloudFront · Next.js 16)  │
                         │   UI · API routes · /api/inngest · LLM client            │
@@ -51,7 +51,7 @@ Both run in `ap-southeast-2` (Sydney) on AWS account `652086271768` and read/wri
                          steps, waits     JSON mode         Scholar, PubChem customer portal
 ```
 
-- **Klarity app** (`amplify.jsonc` → app `klarity`, env `production`): Next.js UI, API routes and the Inngest serve endpoint in one deployable. Amplify injects `AMPLIFY_BACKEND_URL` / `AMPLIFY_BACKEND_PUBLISHABLE_KEY` for the Gen 3 auth backend. Deploy with `aws amplifygen3 deploy --env production --region ap-southeast-2 --profile actionbox`; secrets/vars via `aws amplifygen3 var set`.
+- **Klarity app** (`amplify.jsonc` → app `klarity`, env `production`): Next.js UI, API routes and the Inngest serve endpoint in one deployable. Amplify injects `AMPLIFY_BACKEND_URL` / `AMPLIFY_BACKEND_PUBLISHABLE_KEY` for the Gen 3 auth backend. Deploy with `aws amplifygen3 deploy --env production` using your configured AWS CLI credentials/region; secrets/vars via `aws amplifygen3 var set`.
 - **Klarity Admin app** (`amplify.jsonc` → app `klarity-admin`, env `production`): separate Next.js app with its own Amplify deployment, sharing `KlarityTable`. It signs in with an HMAC-signed, expiring `klarity_admin` cookie derived from `ADMIN_PASSWORD` (no default; unset password locks the console), throttles failed logins, and talks to DynamoDB directly through the AWS SDK. Optional Paddle cancel uses `PADDLE_API_KEY`.
 - **Inngest Cloud** calls back into the Klarity app per step (`POST /api/inngest`). Each step is a short invocation; retries, waits, fan-out and schedules are managed by Inngest.
 - **Paddle Billing**: the browser opens the Paddle.js checkout overlay with a server-created transaction; Paddle posts signed webhooks to `POST /api/billing/webhook`; the app syncs customer/subscription records into `KlarityTable` and derives the plan server-side. The admin console can cancel a subscription at period end through the Paddle API.

@@ -1,10 +1,12 @@
 # Klarity
 
+![Klarity — read less, cite everything](docs/submission/klarity-cover.png)
+
 **Your research. Connected. Understood. Continuously updated.**
 
-Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. You give it a research question and it discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews. You can also upload full-text PDFs for page-level provenance, search and add papers yourself in **Explore**, analyse a CSV dataset, monitor the literature for new work, share a read-only review, check references for retractions, and draft a complete manuscript from the review, evidence, gaps and data.
+Klarity is an AI research workspace for PhD students. The name is a play on *clarity*: it turns a pile of papers into a clear picture of what the evidence says. You give it a research question and it discovers papers, extracts their findings, connects evidence across studies, surfaces research gaps and drafts citation-backed literature reviews. You can also upload full-text PDFs for page-level provenance, search and add papers yourself in **Explore**, paste or upload data for instant analysis, create diagrams, molecules, charts and tables with AI, monitor the literature for new work, share a read-only review, check references for retractions, and draft a complete manuscript from the review, evidence, gaps and data.
 
-> **Live:** https://klarity-oam9t2.amplify.app — AWS Amplify Gen 3, account `652086271768`, region `ap-southeast-2`.
+> **Live:** https://klarity-oam9t2.amplify.app — Next.js 16 on AWS Amplify Gen 3, Amazon DynamoDB, Inngest, Fireworks AI, Paddle.
 
 ## What's inside
 
@@ -12,12 +14,14 @@ Klarity is an AI research workspace for PhD students. The name is a play on *cla
 - **Library** — every paper with extracted findings, citation counts and a link back to the source. Upload PDFs for page-level excerpts.
 - **Evidence & Gaps** — themes across studies, contradictions, methodological/population/temporal gaps, and an evidence graph.
 - **Review** — a structured literature review with clickable citations that open the exact excerpt they came from.
+- **Figures & Data** — describe a diagram, molecule or reaction, or paste numbers/rows and let AI build the figure; paste data or upload a CSV for descriptive statistics, correlations and group tests.
 - **Paper** — a full manuscript (Abstract → References) generated from your review, evidence, gaps, memory and dataset, exportable as DOCX, PDF, LaTeX, JATS XML, BibTeX or RIS.
 - **Integrity & collaboration** — OpenAlex retraction checks, pre-submission checks, share links, comments.
-- **Memory, Monitor & Dash** — project notes carried into synthesis, a scheduled literature monitor, and an AI assistant that answers questions about your project.
-- **Accounts & billing** — Amplify Gen 3 email/password auth, Free/Pro plans via Paddle.
+- **Memory, Monitor & Dash** — project notes carried into synthesis, a scheduled literature monitor, and Dash, a 3D research bunny that reacts to your project and answers questions about it.
+- **Accounts & billing** — Amplify Gen 3 email/password auth, Free/Pro plans via Paddle with hosted checkout, webhooks and a customer portal.
+- **Admin console** — a separate password-gated app ([amit-ksh/klarity-admin](https://github.com/amit-ksh/klarity-admin)) for projects, subscriptions, feedback and analytics.
 
-**Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · Inngest v4 · Fireworks AI · unpdf · Paddle · AWS Amplify Gen 3 (Hosting + backend auth) + DynamoDB
+**Stack:** Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · Zod · framer-motion · three.js · Inngest v4 · Fireworks AI · PubChem · unpdf · Paddle · PostHog · AWS Amplify Gen 3 (Hosting + backend auth) + DynamoDB
 
 ## Run locally
 
@@ -72,7 +76,7 @@ KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start
 
 # terminal 2 — 54 checks across discovery → analysis → approval → graph → gaps → review → memory → monitor → delete
 npm run test:e2e
-# full-text PDF → page-level provenance, CSV analysis and full manuscript (24 checks)
+# full-text PDF → page-level provenance, pasted-data analysis and full manuscript (24 checks)
 npm run test:e2e:features
 ```
 
@@ -80,40 +84,39 @@ Also available: `test:e2e:research` (screening, reference import, annotations, s
 
 ## Deploy (AWS Amplify Gen 3)
 
-Target: account **652086271768**, region **ap-southeast-2**, AWS profile `actionbox`. The app is defined by `amplify.jsonc` (hosting + email/password auth); Amplify runs `npm ci` then `npx @aws-amplifygen3/adapter-nextjs` and serves `.amplify/`.
+The app is defined by `amplify.jsonc` (hosting + email/password auth); Amplify runs `npm ci` then `npx @aws-amplifygen3/adapter-nextjs` and serves `.amplify/`. Configure your own AWS CLI credentials and region first — the commands below use whatever account, region and profile your CLI is set up for.
 
 ### First-time setup
 
 ```bash
 # 1. Create the app (if it does not exist yet)
-aws amplifygen3 app create --name klarity --region ap-southeast-2 --profile actionbox
+aws amplifygen3 app create --name klarity
 
 # 2. Set secrets (prompted, never stored in the repo)
-aws amplifygen3 var set LLM_API_KEY --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set OPENALEX_API_KEY --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set INNGEST_EVENT_KEY --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set INNGEST_SIGNING_KEY --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set PADDLE_API_KEY --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set PADDLE_WEBHOOK_SECRET --secret --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN <token> --env production --region ap-southeast-2 --profile actionbox
-aws amplifygen3 var set NEXT_PUBLIC_POSTHOG_KEY <project-api-key> --env production --region ap-southeast-2 --profile actionbox
+aws amplifygen3 var set LLM_API_KEY --secret --env production
+aws amplifygen3 var set OPENALEX_API_KEY --secret --env production
+aws amplifygen3 var set INNGEST_EVENT_KEY --secret --env production
+aws amplifygen3 var set INNGEST_SIGNING_KEY --secret --env production
+aws amplifygen3 var set PADDLE_API_KEY --secret --env production
+aws amplifygen3 var set PADDLE_WEBHOOK_SECRET --secret --env production
+aws amplifygen3 var set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN <token> --env production
+aws amplifygen3 var set NEXT_PUBLIC_POSTHOG_KEY <project-api-key> --env production
 
-# 3. Non-secret variables (KLARITY_TABLE, runtime, LLM base/model, limits…)
-aws amplifygen3 var upload infra/amplify-sydney.env --env production --secrets "" \
-  --region ap-southeast-2 --profile actionbox
+# 3. Non-secret variables (table name, runtime, LLM base/model, limits…) — see .env.example
+aws amplifygen3 var upload <your-env-file> --env production --secrets ""
 ```
 
-DynamoDB: the production table is `KlarityTable` (pk/sk single table) in the same account/region. `KLARITY_TABLE=KlarityTable` is what switches the app from the local file store to DynamoDB.
+Data: the production app uses a DynamoDB table with a `pk`/`sk` single-table layout (`KLARITY_TABLE` switches the app from the local file store to DynamoDB).
 
-Inngest Cloud: after the first deploy, sync the app to `https://klarity-oam9t2.amplify.app/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
+Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
 
-Paddle: the webhook destination must point at `https://klarity-oam9t2.amplify.app/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.
+Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.
 
 ### Deploy a change
 
 ```bash
 git push origin main
-aws amplifygen3 deploy --env production --yes --region ap-southeast-2 --profile actionbox
+aws amplifygen3 deploy --env production --yes
 ```
 
 Deploys are manual (no git auto-deploy). Environment-variable changes take effect on the next deploy, so redeploy after `var set` / `var upload`. Take the app URL from the CLI output, not from this file.
@@ -121,17 +124,17 @@ Deploys are manual (no git auto-deploy). Environment-variable changes take effec
 ### Verify a deployment
 
 ```bash
-curl -s https://klarity-oam9t2.amplify.app/api/health
+curl -s https://<your-app-url>/api/health
 npm run test:e2e:deployed:smoke     # unauthenticated smoke checks against the live app
-AWS_PROFILE=klarity-app KLARITY_TABLE=KlarityTable AWS_REGION=ap-southeast-2 npm run test:dynamo
+npm run test:dynamo                 # DynamoDB smoke check (uses your configured AWS credentials)
 ```
 
 `/api/health` should report `dynamodb`, `llm: true`, `runtime: inngest`, `auth: true`, `billing: true`.
 
 ### Production notes
 
-- `LLM_TIMEOUT_MS=180000` is set in production so Fireworks has time to finish long manuscript drafts; the manuscript token budget is 9000.
-- `MONITOR_INTERVAL` is set to `1d` in production to keep the demo project stable (`infra/amplify-sydney.env` has `2m` for demo days — override with `var set MONITOR_INTERVAL 1d`).
+- `LLM_TIMEOUT_MS=180000` is recommended in production so Fireworks has time to finish long manuscript drafts; the manuscript token budget is 9000.
+- `MONITOR_INTERVAL=1d` keeps the literature monitor stable in production; shorten it for demos.
 - Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` / `.secrets/`.
 
 ## Analytics & security
@@ -166,12 +169,21 @@ Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory.
 - **Share** creates read-only public links (`/share/<token>`); notes, memory, screening trail, pipeline log, insights and account ids are never exposed. Comments live in the Share tab.
 - **Integrity** checks every reference against OpenAlex (retraction/parody by DOI or title) and runs local flags (missing DOI, preprint, duplicates); results are cached per paper.
 - **Pre-submission checks** (Paper) run live checks on references, metadata, duplicates, screening, citations, sections, figure captions and dataset alongside the manual checklist.
+- **Admin console** — the operations app lives in its own repo, [amit-ksh/klarity-admin](https://github.com/amit-ksh/klarity-admin), deployed as a separate Amplify Gen 3 app that shares the same DynamoDB table. It covers projects, Paddle subscriptions, feedback triage and PostHog analytics behind a password-gated session.
+- **Dash** — the 3D mascot is a rig-driven behaviour engine over the production GLB: idle blinks, gaze and ear twitches, autonomous activities (including a boba sip), hover/click/focus reactions, and workflow-aware moods that follow the real project status. See [docs/QA-REPORT.md](docs/QA-REPORT.md).
 - **Demo assets** live in `public/demo/`: `klarity-deck.html` (presentation deck) and `klarity-demo-playbook.html` (demo playbook). Served at `/demo/klarity-deck.html` and `/demo/klarity-demo-playbook.html`.
+
+## Related
+
+- **Klarity app** (this repo): https://github.com/amit-ksh/klarity
+- **Klarity Admin**: https://github.com/amit-ksh/klarity-admin
 
 ## Docs
 
 - [SETUP.md](docs/SETUP.md): accounts, keys and AWS profile checklist
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md): AWS infra, data model, the 12-primitive Inngest workflow
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): the two apps, Paddle billing, data model, the 12-primitive Inngest workflow and API surface
+- [BILLING.md](docs/BILLING.md): Paddle catalog, webhooks, entitlements and plan gates
+- [QA-REPORT.md](docs/QA-REPORT.md): Dash mascot upgrade audit, test matrix and results
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens, type, components, motion — live reference at `/design`
 - [PLAN.md](docs/PLAN.md): scope, milestones, tasks, risks
 - [HACKATHONS.md](docs/HACKATHONS.md): Merry Shipmas · Fireworks Buildathon · Inngest 12 Days requirements and checklists

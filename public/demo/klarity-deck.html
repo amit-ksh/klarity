@@ -317,7 +317,7 @@ body.notes-on .slide.active .notes{display:block}
 
   <!-- AWS -->
   <rect class="dg-box soft" x="248" y="28" width="356" height="48"/>
-  <text class="dg-kicker" x="262" y="46">AWS · ap-southeast-2</text>
+  <text class="dg-kicker" x="262" y="46">AWS · AMPLIFY GEN 3</text>
   <text class="dg-title sm" x="262" y="66">Amplify Gen 3 · CloudFront</text>
 
   <rect class="dg-box hi" x="248" y="96" width="356" height="150"/>
@@ -404,7 +404,7 @@ body.notes-on .slide.active .notes{display:block}
 </svg>
   <p class="arch-caption">Two Next.js apps on Amplify Gen 3 share one DynamoDB table: the Klarity workspace and the password-gated admin console. Inngest calls back per step; Fireworks, literature sources, PubChem and Paddle are reached server-side; Paddle webhooks keep plans in sync.</p>
 </div>
-<p class="notes"><b>Presenter note</b>Everything runs on AWS in Sydney. The Klarity app is Amplify Gen 3 on CloudFront serving the Next.js 16 App Router — UI, API routes and the Inngest endpoint in one deployable. The admin console is a separate Amplify Gen 3 app with its own password gate; both read and write the same DynamoDB table with small independent records. Payments run through Paddle Billing: checkout overlay from the app, signed webhooks back into the app, and cancel-at-period-end from the admin console. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, PubChem, Paddle and PostHog are server-side only.</p></section>
+<p class="notes"><b>Presenter note</b>Everything runs on AWS. The Klarity app is Amplify Gen 3 on CloudFront serving the Next.js 16 App Router — UI, API routes and the Inngest endpoint in one deployable. The admin console is a separate Amplify Gen 3 app with its own password gate; both read and write the same DynamoDB table with small independent records. Payments run through Paddle Billing: checkout overlay from the app, signed webhooks back into the app, and cancel-at-period-end from the admin console. Inngest Cloud calls back per step; Fireworks, OpenAlex/arXiv, PubChem, Paddle and PostHog are server-side only.</p></section>
 <section class="slide" data-index="5" aria-label="Slide 6">
 <div class="inner">
   <span class="label">AI layer · Fireworks</span>
@@ -462,6 +462,7 @@ body.notes-on .slide.active .notes{display:block}
   <div class="urls">
     <span><b>App</b> klarity-oam9t2.amplify.app</span>
     <span><b>Admin</b> klarity-admin-dougrt.amplify.app</span>
+    <span><b>GitHub</b> github.com/amit-ksh/klarity · github.com/amit-ksh/klarity-admin</span>
   </div>
 </div>
 <p class="notes"><b>Presenter note</b>Switch to the browser and follow the four steps: open a project, approve the library, draft a review and add an AI figure from pasted data, then ask Dash and show the Pro upgrade through Paddle. The admin console is a separate app with its own password gate. Close on: Your research. Connected. Understood.</p></section>
