@@ -1,7 +1,6 @@
-# 2026-12-16T14:35:16Z aws amplifygen3 app get / deployment list (ap-southeast-2)
+# 2026-12-16T14:35:16Z aws amplifygen3 app get / deployment list
 App overview
   App name:         klarity
-  ARN:              arn:aws:amplifygen3:ap-southeast-2:652086271768:app/klarity
   Install command:  npm ci
   Build command:    npx @aws-amplifygen3/adapter-nextjs
   Output dir:       .amplify

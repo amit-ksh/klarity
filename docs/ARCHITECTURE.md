@@ -261,7 +261,7 @@ klarity/
   public/demo/                     deck, playbook, poster, video
   docs/                            ARCHITECTURE, BILLING, DESIGN_SYSTEM, SETUP, QA-REPORT, submission/
   amplify.jsonc                    Amplify Gen 3 app config (auth backend, deploy commands)
-  infra/amplify-sydney.env         non-secret Amplify env vars
+  <your-env-file>         non-secret Amplify env vars
 
 klarity-admin/                     separate Next.js app (own Amplify Gen 3 deployment)
   src/app/                         dashboard pages + API routes

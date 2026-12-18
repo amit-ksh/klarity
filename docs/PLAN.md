@@ -107,7 +107,7 @@ All local suites pass against the production build. The app defaults to port **4
 | `npm run test:e2e:inngest` (Dev Server) | Durable pipeline, batching, waitForEvent, invoke, experiment, sleep, monitor, rating→score | **22/22** |
 | `npm run test:e2e:quota` (caps on) | Active-project cap returns 429 with a clear message | **4/4** |
 | `npm run test:e2e:llm` (Fireworks) | Real inference: 12 insights, evidence graph and cited review from the LLM | **10/10** |
-| Deployed E2E (Amplify Gen3, account 652086271768) | Full loop through Inngest Cloud + security headers + cross-origin block | **18/18** |
+| Deployed E2E (Amplify Gen 3) | Full loop through Inngest Cloud + security headers + cross-origin block | **18/18** |
 
 ```bash
 # inline + deterministic fixtures
@@ -139,7 +139,7 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 
 ## 8. Open decisions (2026-12-15)
 
-- **AWS profile:** resolved — the `klarity` profile authenticates as `klarity-deployer` in account `344323018165` (`us-east-1`) with CloudFormation/DynamoDB/Lambda/SSM/S3 access. The stack is deployed; Inngest Cloud sync remains.
+- **AWS deployment:** resolved — the app is deployed on Amplify Gen 3 with DynamoDB storage; Inngest Cloud sync remains.
 - **LLM model:** resolved — `accounts/fireworks/models/deepseek-v4p1-flash` is accessible with the current key. `npm run test:e2e:llm` passes 10/10 (12/12 insights, graph and review from the LLM, 100% citation coverage).
 - **Pricing:** `src/lib/pricing.ts` holds provisional tiers, accepted for the build week; revisit with the product brief after the hackathon.
 
@@ -148,10 +148,9 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 | Item | Value |
 |---|---|
 | Primary URL | https://klarity-oam9t2.amplify.app (Amplify Gen3) |
-| Fallback URL | removed — old SST stack in account 344323018165 |
-| Region / account | `ap-southeast-2` / `652086271768` |
-| Compute | Amplify Gen3 (Next.js adapter) |
-| Data | DynamoDB `KlarityTable` (`ap-southeast-2`) |
+| Fallback URL | removed — old SST stack |
+| Compute | Amplify Gen 3 (Next.js adapter) |
+| Data | DynamoDB (single table) |
 | Secrets | Amplify Gen3 environment variables (secrets) |
 
 Verified: `/api/health` reports `storage: dynamodb`, `llm: true`, `runtime: inngest`, `fixtures: false`; `/`, `/projects`, `/design` return 200; `npm run test:dynamo` passes 4/4 against the deployed table.

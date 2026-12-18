@@ -1,12 +1,11 @@
 # 2026-12-16T14:35:15Z aws agent-toolkit list-installed-skills (aws-amplify rows)
 aws-cli/2.43.6 Python/3.14.10 Windows/11 exe/AMD64
 Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf)   aws-amplify  ~/.agents\skills\aws-amplify\SKILL.md
-Claude Code                                                aws-amplify  ~/.claude-account2\skills\aws-amplify\SKILL.md
+Claude Code                                                aws-amplify  ~/.claude\skills\aws-amplify\SKILL.md
 Cursor                                                     aws-amplify  ~/.cursor/skills\aws-amplify\SKILL.md
 Kiro                                                       aws-amplify  ~/.kiro/skills\aws-amplify\SKILL.md
 Pi                                                         aws-amplify  ~/.pi/agent/skills\aws-amplify\SKILL.md
 
 # SKILL.md sha256 — the copy Claude Code loaded is the Agent Toolkit's copy
 14ff3d0279a0b3cd783ef6f13881cd97fbfe05a9ff7fe2bf0679a6974cfff551  ~/.agents/skills/aws-amplify/SKILL.md
-14ff3d0279a0b3cd783ef6f13881cd97fbfe05a9ff7fe2bf0679a6974cfff551  ~/.claude-account3/skills/aws-amplify/SKILL.md
-14ff3d0279a0b3cd783ef6f13881cd97fbfe05a9ff7fe2bf0679a6974cfff551  ~/.claude-account2/skills/aws-amplify/SKILL.md
+14ff3d0279a0b3cd783ef6f13881cd97fbfe05a9ff7fe2bf0679a6974cfff551  ~/.claude/skills/aws-amplify/SKILL.md
