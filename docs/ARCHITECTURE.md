@@ -177,7 +177,7 @@ Constraints checked against the v4 docs:
 - `batchEvents` cannot be combined with `priority`, `cancelOn` or `debounce`. That's why the ledger is its own function.
 - `waitForEvent` takes either `match` or `if`, not both.
 
-**Inline fallback:** if neither `INNGEST_DEV` nor `INNGEST_EVENT_KEY` is set, the API runs a simplified in-process version of the same steps. This lets judges and users run the app without Inngest; the trace shows `runtime: inline`.
+**Inline fallback:** if neither `INNGEST_DEV` nor `INNGEST_EVENT_KEY` is set, the API runs a simplified in-process version of the same steps. This lets users run the app without Inngest; the trace shows `runtime: inline`.
 
 ## 6. AI layer
 
@@ -259,7 +259,7 @@ klarity/
       sources/                     openalex, arxiv, semanticscholar
   public/mascot/dash.glb           production Dash model
   public/demo/                     deck, playbook, poster, video
-  docs/                            ARCHITECTURE, BILLING, DESIGN_SYSTEM, SETUP, QA-REPORT, submission/
+  docs/                            ARCHITECTURE, BILLING, DESIGN_SYSTEM, SETUP, QA-REPORT, PLAN
   amplify.jsonc                    Amplify Gen 3 app config (auth backend, deploy commands)
   <your-env-file>         non-secret Amplify env vars
 

@@ -10,8 +10,8 @@ export type PricingTier = {
 };
 
 /**
- * Provisional tiers, accepted for the build week. Revisit with the real product
- * brief after the hackathon. Keeping them here gives the landing page one source of truth.
+ * Provisional tiers, accepted for the first release. Revisit with the real product
+ * brief after launch. Keeping them here gives the landing page one source of truth.
  */
 export const PRICING_TIERS: PricingTier[] = [
   {

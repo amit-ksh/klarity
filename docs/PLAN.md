@@ -2,15 +2,15 @@
 
 > Your research. Connected. Understood. Continuously updated.
 
-Status: **M0 done (2026-12-13). M1–M4 implemented and verified locally (2026-12-15). Deployed to AWS (2026-12-15); Inngest Cloud sync is the remaining setup step.** Demo video and outreach remain (see [HACKATHONS.md](./HACKATHONS.md#fireworks-ultra-fast-buildathon)).
+Status: **M0 done (2026-12-13). M1–M4 implemented and verified locally (2026-12-15). Deployed to AWS (2026-12-15); Inngest Cloud sync is the remaining setup step.** Demo video and outreach remain.
 
-Related docs: [HACKATHONS.md](./HACKATHONS.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
+Related docs: [ARCHITECTURE.md](./ARCHITECTURE.md) · [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 
 ---
 
-## 1. Product scope for the hackathon week
+## 1. Product scope for the first release
 
-Klarity is an AI research workspace for PhD students. For the hackathons we ship **one complete loop**, not the whole vision:
+Klarity is an AI research workspace for PhD students. For the first release we ship **one complete loop**, not the whole vision:
 
 > Enter a research question → papers are discovered → each paper is analysed → the researcher approves the library → evidence is connected across papers → research gaps are surfaced → a citation-backed literature review draft is written → a monitor keeps watching for new papers.
 
@@ -26,13 +26,13 @@ Klarity is an AI research workspace for PhD students. For the hackathons we ship
 | PDF upload / full-text | ✅ (local) | `unpdf` page-by-page extraction, stored per page, re-analysis and page-level provenance; 5 MB limit. Not yet deployed. |
 | Data analysis | ✅ (local) | CSV descriptive statistics, Pearson correlations and preview; feeds Methods/Results. Not yet deployed. |
 | Full manuscript | ✅ (local) | Abstract → Conclusion draft from review, graph, gaps, memory and dataset; clickable citations and references. Not yet deployed. |
-| Auth, billing, teams | ❌ | Single anonymous workspace. Local profile/settings pages; real auth post-hackathon. Pricing shown on the landing page only. |
+| Auth, billing, teams | ❌ | Single anonymous workspace. Local profile/settings pages; real auth after launch. Pricing shown on the landing page only. |
 
 **Out of scope:** collaboration, institution plans, a public API, mobile layouts beyond "works".
 
 ## 2. Milestones
 
-Dates are 2026-12. All times aim to finish **before** the earliest deadline (Merry Shipmas, Dec 20 07:59 UTC).
+Dates are 2026-12. All times aim to finish **before** the target launch date (Dec 20 07:59 UTC).
 
 | # | When | Deliverable | Done when |
 |---|---|---|---|
@@ -42,11 +42,11 @@ Dates are 2026-12. All times aim to finish **before** the earliest deadline (Mer
 | **M3** | Dec 16–18 | Approval gate (waitForEvent), Evidence Graph (invoke), Gap Finder, Review A/B experiment + scoring | Full loop produces a review with citations |
 | **M4** | Dec 18 | Research Memory (debounce) + Research Monitor (sleep / cancelOn) | Notes digest updates; monitor finds new papers on a short demo interval |
 | **M5** | Dec 18–19 | Landing page, motion polish, empty/error states, demo video, real-user outreach | Video recorded; ≥5 outside users tried it |
-| **S1** | Dec 19 | Submit **Merry Shipmas** | Before Dec 20 07:59 UTC |
-| **S2** | Dec 20 | Submit **Fireworks Buildathon** (HackerSquad + video) | Before Dec 21 07:59 UTC |
-| **S3** | Dec 21–22 | Inngest polish (Cloud deploy, traces screenshot, "weird" pitch), public GitHub repo | Before Dec 23 |
+| **S1** | Dec 19 | Public launch | Before Dec 20 07:59 UTC |
+| **S2** | Dec 20 | Launch post + demo video | Before Dec 21 07:59 UTC |
+| **S3** | Dec 21–22 | Inngest polish (Cloud deploy, traces screenshot), public GitHub repo | Before Dec 23 |
 
-Dec 17 is the Fireworks rest day: use it for user outreach and recording, not new features.
+Dec 17: use it for user outreach and recording, not new features.
 
 ## 3. Task breakdown
 
@@ -86,12 +86,12 @@ Dec 17 is the Fireworks rest day: use it for user outreach and recording, not ne
 |---|---|
 | OpenAlex anonymous search is rate-limited (seen 2026-12-13) | Free `OPENALEX_API_KEY`; arXiv fallback; Inngest throttle + `RetryAfterError` |
 | LLM outages / bad JSON | zod validation, one re-ask, then deterministic heuristic fallback; app runs with no key at all |
-| Fireworks rule: "new project started during build week" | Scaffold only before Dec 14; disclose it; all feature code written through Nexus (see HACKATHONS.md) |
+| Model provider usage limits | All feature code written after Dec 14 through the provider's coding agent |
 | Inngest experiments/scoring are beta and not shown in Dev Server | Verify in Inngest Cloud on Dec 18; screenshot for the pitch |
 | Lambda cold starts / timeouts | Every LLM call is its own Inngest step (separate request) |
-| Scope creep | Anything not in §1 goes to the "post-hackathon" list below |
+| Scope creep | Anything not in §1 goes to the "post-launch" list below |
 
-## 5. Post-hackathon backlog
+## 5. Post-launch backlog
 Direct-to-S3 PDF upload (for files over 5 MB) · auth (Cognito) · teams & shared projects · Zotero/BibTeX import & export · citation styles (APA/IEEE) · embeddings-based related-work search · Stripe plans from the brief.
 
 ## 6. Verification (2026-12-15)
@@ -141,7 +141,7 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 
 - **AWS deployment:** resolved — the app is deployed on Amplify Gen 3 with DynamoDB storage; Inngest Cloud sync remains.
 - **LLM model:** resolved — `accounts/fireworks/models/deepseek-v4p1-flash` is accessible with the current key. `npm run test:e2e:llm` passes 10/10 (12/12 insights, graph and review from the LLM, 100% citation coverage).
-- **Pricing:** `src/lib/pricing.ts` holds provisional tiers, accepted for the build week; revisit with the product brief after the hackathon.
+- **Pricing:** `src/lib/pricing.ts` holds provisional tiers, accepted for the first release; revisit with the product brief after launch.
 
 ## 9. Deployment (2026-12-15)
 

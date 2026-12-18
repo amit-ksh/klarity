@@ -1,6 +1,6 @@
 # Klarity
 
-![Klarity — read less, cite everything](docs/submission/klarity-cover.png)
+![Klarity — read less, cite everything](docs/klarity-cover.png)
 
 **Your research. Connected. Understood. Continuously updated.**
 
@@ -192,5 +192,4 @@ Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory.
 - [QA-REPORT.md](docs/QA-REPORT.md): Dash mascot upgrade audit, test matrix and results
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens, type, components, motion — live reference at `/design`
 - [PLAN.md](docs/PLAN.md): scope, milestones, tasks, risks
-- [HACKATHONS.md](docs/HACKATHONS.md): Merry Shipmas · Fireworks Buildathon · Inngest 12 Days requirements and checklists
 - [proof/](docs/proof/): AWS Agent Toolkit `aws-amplify` skill usage, Amplify app and deploy logs
