@@ -23,6 +23,39 @@ function loadDashSource(loader: any) {
   return dashSourcePromise;
 }
 
+/** Soft radial gradient used for blush and the contact shadow (shared, created once). */
+let softDotCanvas: HTMLCanvasElement | null = null;
+function softDot() {
+  if (!softDotCanvas) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const ctx = c.getContext("2d")!;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.7)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    softDotCanvas = c;
+  }
+  return softDotCanvas;
+}
+
+type Vec3 = [number, number, number];
+
+/**
+ * Arm directions (right arm, model space: +x = Dash's left/screen right, +y up,
+ * +z toward the viewer). The left arm mirrors x.
+ */
+const ARM: Record<"down" | "wave" | "cheer" | "stretch" | "chin" | "yawn", Vec3> = {
+  down: [0.32, -0.86, 0.4],
+  wave: [0.8, 0.56, 0.26],
+  cheer: [0.74, 0.66, 0.16],
+  stretch: [0.94, 0.3, 0.04],
+  chin: [-0.36, 0.42, 0.62],
+  yawn: [-0.5, 0.46, 0.66],
+};
+
 type Pose = {
   rootY: number;
   rootX: number;
@@ -38,46 +71,29 @@ type Pose = {
   earRX: number;
   earRZ: number;
   eyeOpen: number;
-  browRaise: number;
-  browTilt: number;
+  eyeHappy: number;
+  eyeRest: number;
+  lookX: number;
+  lookY: number;
   mouthOpen: number;
   mouthWide: number;
   blush: number;
+  armLHold: number;
+  armRHold: number;
+  armLX: number;
+  armLY: number;
+  armLZ: number;
+  armRX: number;
+  armRY: number;
+  armRZ: number;
   cupX: number;
   cupY: number;
   cupZ: number;
   cupRotX: number;
-  cupRotY: number;
   cupRotZ: number;
+  cupAside: number;
+  book: number;
 };
-
-const POSE_KEYS: (keyof Pose)[] = [
-  "rootY",
-  "rootX",
-  "rootYaw",
-  "rootRoll",
-  "scaleX",
-  "scaleY",
-  "headX",
-  "headY",
-  "headZ",
-  "earLX",
-  "earLZ",
-  "earRX",
-  "earRZ",
-  "eyeOpen",
-  "browRaise",
-  "browTilt",
-  "mouthOpen",
-  "mouthWide",
-  "blush",
-  "cupX",
-  "cupY",
-  "cupZ",
-  "cupRotX",
-  "cupRotY",
-  "cupRotZ",
-];
 
 const IDLE_POSE: Pose = {
   rootY: 0,
@@ -94,18 +110,33 @@ const IDLE_POSE: Pose = {
   earRX: 0,
   earRZ: 0,
   eyeOpen: 1,
-  browRaise: 0,
-  browTilt: 0,
+  eyeHappy: 0,
+  eyeRest: 0,
+  lookX: 0,
+  lookY: 0,
   mouthOpen: 0,
   mouthWide: 0,
   blush: 0,
+  armLHold: 1,
+  armRHold: 1,
+  armLX: -ARM.down[0],
+  armLY: ARM.down[1],
+  armLZ: ARM.down[2],
+  armRX: ARM.down[0],
+  armRY: ARM.down[1],
+  armRZ: ARM.down[2],
   cupX: 0,
   cupY: 0,
   cupZ: 0,
   cupRotX: 0,
-  cupRotY: 0,
   cupRotZ: 0,
+  cupAside: 0,
+  book: 0,
 };
+
+const POSE_KEYS = Object.keys(IDLE_POSE) as (keyof Pose)[];
+/** Expression channels that still change under reduced motion (no movement). */
+const EXPRESSION_KEYS: (keyof Pose)[] = ["eyeOpen", "eyeHappy", "eyeRest", "mouthOpen", "mouthWide", "blush"];
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -116,8 +147,7 @@ const smooth = (t: number) => {
 /** 0 → 1 between a and b, clamped. */
 const rise = (u: number, a: number, b: number) => smooth((u - a) / (b - a));
 /** Smooth bump: rises a→b, holds, falls c→d. */
-const bell = (u: number, a: number, b: number, c: number, d: number) =>
-  rise(u, a, b) * (1 - rise(u, c, d));
+const bell = (u: number, a: number, b: number, c: number, d: number) => rise(u, a, b) * (1 - rise(u, c, d));
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
 type ActivityState = {
@@ -141,14 +171,15 @@ export type Mascot3DProps = {
 };
 
 /**
- * Dash — Klarity's plush research bunny with a boba cup.
+ * Dash — Klarity's plush research bunny with a boba.
  *
- * Loads the GLB sculpted in Blender (`public/mascot/dash.glb`) with three.js and
- * drives the rig (head, ears, eyes, brows, mouth, blush, cup) from a single pose
- * blend: calm idle life (breathing, blinks, ear twitches, gaze shifts), a curated
- * autonomous activity scheduler (boba sip, curious look, stretch, greet, sleepy,
- * tiny celebration), pointer reactions and real workflow moods. Falls back to the
- * SVG mascot if WebGL fails.
+ * Loads the rigged GLB (`public/mascot/dash.glb`, built from
+ * `scripts/mascot/build_dash.py`) and drives head, ears, arms, eyes (open,
+ * happy `^^`, resting `‿`), gaze, mouth, blush, the boba cup and a reading
+ * book from one blended pose per frame. Idle life (breathing, blinks, gaze,
+ * ear twitches), a curated autonomous activity scheduler, pointer reactions
+ * and real workflow moods all write into that pose. Falls back to the SVG
+ * mascot if WebGL fails.
  */
 export function Mascot3D({
   className,
@@ -197,28 +228,26 @@ export function Mascot3D({
         renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 4));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.02;
+        renderer.toneMappingExposure = 1.08;
 
         const scene = new THREE.Scene();
         const pmrem = new THREE.PMREMGenerator(renderer);
         const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
         scene.environment = envRT.texture;
-        scene.environmentIntensity = 0.55;
+        scene.environmentIntensity = 0.5;
 
-        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-        camera.position.set(0, 1.92, 8.0);
-        camera.lookAt(0, 1.82, 0);
+        const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
 
-        const hemi = new THREE.HemisphereLight(0xffffff, 0xb9a6ff, 0.6);
-        scene.add(hemi);
-        const key = new THREE.DirectionalLight(0xffffff, 1.9);
-        key.position.set(-2.5, 5.5, 4.5);
+        // Soft studio light: warm key, lilac fill, pink rim to lift the silhouette.
+        scene.add(new THREE.HemisphereLight(0xfff6ef, 0xd6c2f2, 0.85));
+        const key = new THREE.DirectionalLight(0xfff0e4, 1.75);
+        key.position.set(-3, 6, 5);
         scene.add(key);
-        const fill = new THREE.DirectionalLight(0xd4c4ff, 0.6);
-        fill.position.set(4, 2.5, 3.5);
+        const fill = new THREE.DirectionalLight(0xe2d6ff, 0.55);
+        fill.position.set(4, 2, 4);
         scene.add(fill);
-        const rim = new THREE.PointLight(0x9a7bff, 14, 16);
-        rim.position.set(-2.5, 3.5, -3.5);
+        const rim = new THREE.DirectionalLight(0xffc4dc, 1.1);
+        rim.position.set(2.5, 4, -5);
         scene.add(rim);
 
         const gltf = await loadDashSource(new GLTFLoader());
@@ -226,106 +255,149 @@ export function Mascot3D({
         const model = gltf.scene.clone(true);
         scene.add(model);
 
-        // Improve imported materials for the plush / glass look.
+        // ── Materials: plush fur with sheen, glossy eyes, clear cup ────────
+        const ownedMaterials: any[] = [];
+        const upgraded = new Map<any, any>();
+        const upgrade = (m: any) => {
+          if (upgraded.has(m)) return upgraded.get(m);
+          const name = (m.name ?? "") as string;
+          let next = m;
+          if (name === "Fur" || name === "Scarf") {
+            next = new THREE.MeshPhysicalMaterial({
+              color: m.color,
+              roughness: name === "Fur" ? 0.86 : 0.95,
+              sheen: name === "Fur" ? 1 : 0.7,
+              sheenRoughness: 0.5,
+              sheenColor: new THREE.Color(name === "Fur" ? 0xffe3ec : 0xe6dcff),
+              envMapIntensity: 0.45,
+            });
+          } else if (name === "EyeDark" || name === "EyeIris") {
+            next = new THREE.MeshPhysicalMaterial({
+              color: m.color,
+              roughness: 0.18,
+              clearcoat: 1,
+              clearcoatRoughness: 0.08,
+              envMapIntensity: 1,
+            });
+          } else if (name === "EyeShine") {
+            next = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          } else if (name === "CupGlass" || name === "CupRim") {
+            next = m.clone();
+            next.transparent = true;
+            next.depthWrite = false;
+            next.opacity = name === "CupGlass" ? 0.24 : 0.6;
+            next.roughness = 0.05;
+            next.envMapIntensity = 1.2;
+          } else if (name === "MilkTea") {
+            next = new THREE.MeshPhysicalMaterial({
+              color: m.color,
+              roughness: 0.32,
+              clearcoat: 0.4,
+              envMapIntensity: 0.6,
+            });
+          } else if (name === "EarInner" || name === "PawPad" || name === "Nose") {
+            next = new THREE.MeshPhysicalMaterial({
+              color: m.color,
+              roughness: name === "Nose" ? 0.4 : 0.8,
+              sheen: name === "Nose" ? 0 : 0.6,
+              sheenColor: new THREE.Color(0xffd6e0),
+              envMapIntensity: 0.4,
+            });
+          }
+          if (next !== m) ownedMaterials.push(next);
+          upgraded.set(m, next);
+          return next;
+        };
         model.traverse((obj: any) => {
           if (!obj.isMesh) return;
           obj.frustumCulled = false;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!m) continue;
-            m.envMapIntensity = 0.85;
-            const n = (m.name ?? "").toLowerCase();
-            if (n.includes("glass") || n.includes("dome") || n.includes("ice")) {
-              m.transparent = true;
-              m.depthWrite = false;
-              m.roughness = Math.min(m.roughness ?? 0.1, 0.12);
-              m.opacity = n.includes("dome") ? 0.22 : n.includes("ice") ? 0.55 : 0.2;
-              m.side = THREE.DoubleSide;
-            }
-            if (n.includes("liquid")) {
-              m.transparent = true;
-              m.opacity = 0.78;
-              m.roughness = 0.25;
-            }
-            if (n.includes("white") || n.includes("ear") || n.includes("cheek")) {
-              m.roughness = 0.9;
-              m.envMapIntensity = 0.32;
-              if (m.metalness !== undefined) m.metalness = 0;
-              if (m.clearcoat !== undefined) m.clearcoat = 0;
-            }
-            if (n.includes("eyegloss") || n.includes("highlight")) {
-              m.roughness = 0.1;
-              m.envMapIntensity = 0.9;
-              if (m.clearcoat !== undefined) m.clearcoat = 0.4;
-            }
-          }
+          obj.material = upgrade(obj.material);
+          if (obj.material?.name === "CupGlass" || obj.material?.transparent) obj.renderOrder = 2;
         });
 
         const find = (name: string) => model.getObjectByName(name) as any;
-        const head = find("HeadPivot");
-        const earL = find("EarL");
-        const earLInner = find("EarLInner");
-        const earR = find("EarR");
-        const earRInner = find("EarRInner");
-        const cup = find("CupPivot");
         const root = find("Dash") ?? model;
+        const head = find("HeadPivot");
+        const earPivotL = find("EarPivotL");
+        const earPivotR = find("EarPivotR");
+        const armPivotL = find("ArmPivotL");
+        const armPivotR = find("ArmPivotR");
+        const armL = find("ArmL");
+        const armR = find("ArmR");
+        const cup = find("CupPivot");
+        const book = find("BookPivot");
+        const eyeL = find("EyeL");
+        const eyeR = find("EyeR");
+        const eyeHappy = [find("EyeHappyL"), find("EyeHappyR")].filter(Boolean);
+        const eyeRest = [find("EyeRestL"), find("EyeRestR")].filter(Boolean);
+        const mouthW = find("MouthW");
+        const mouthOpen = find("MouthOpen");
 
-        // Rig the ears from their base so they tilt like real ears, not spinning around their centres.
-        model.updateMatrixWorld(true);
-        const rigEar = (outer: any, inner: any, side: -1 | 1) => {
-          if (!outer || !head) return null;
-          const pivot = new THREE.Group();
-          pivot.name = side < 0 ? "EarPivotL" : "EarPivotR";
-          const halfH = outer.scale.y; // unit sphere scaled to the ear half-height
-          pivot.position.set(outer.position.x - side * 0.02, outer.position.y - halfH * 0.9, outer.position.z);
-          head.add(pivot);
-          pivot.updateMatrixWorld(true);
-          pivot.attach(outer);
-          if (inner) pivot.attach(inner);
-          return pivot;
-        };
-        const earPivotL = rigEar(earL, earLInner, -1);
-        const earPivotR = rigEar(earR, earRInner, 1);
+        for (const o of [...eyeHappy, ...eyeRest]) o.visible = false;
 
-        const headBase = head ? { x: head.rotation.x, y: head.rotation.y, z: head.rotation.z } : null;
-        const cupBase = cup
-          ? { x: cup.position.x, y: cup.position.y, z: cup.position.z }
-          : { x: 0, y: 0, z: 0 };
-        const rootBase = { y: root.position.y };
+        const v3 = (o: any) => (o ? o.position.clone() : new THREE.Vector3());
+        const rootBase = v3(root);
+        const cupBase = v3(cup);
+        const bookBase = v3(book);
+        const eyeBase = [v3(eyeL), v3(eyeR)];
+        const happyBase = eyeHappy.map((o: any) => o.scale.clone());
+        const restBase = eyeRest.map((o: any) => o.scale.clone());
+        const mouthWBase = mouthW ? mouthW.scale.clone() : null;
+        const mouthOpenBase = mouthOpen ? mouthOpen.scale.clone() : null;
+        const shoulderL = v3(armPivotL);
+        const shoulderR = v3(armPivotR);
+        const restDirL = armL ? armL.position.clone().normalize() : new THREE.Vector3(0, -1, 0);
+        const restDirR = armR ? armR.position.clone().normalize() : new THREE.Vector3(0, -1, 0);
+        const CUP_ASIDE = new THREE.Vector3(1.0, 0.3, 0.56);
 
-        // Eyes, brows, mouth, tongue, blush — capture base transforms once.
-        const eyeMeshes = ["EyeL", "EyeR", "EyeRingL", "EyeRingR", "CatchL1", "CatchL2", "CatchR1", "CatchR2"]
-          .map((n) => find(n))
-          .filter(Boolean)
-          .map((m: any) => ({ mesh: m, sy: m.scale.y, posY: m.position.y }));
-        const brows = [
-          { mesh: find("BrowL"), side: -1 },
-          { mesh: find("BrowR"), side: 1 },
-        ]
-          .filter((b) => b.mesh)
-          .map((b) => ({ ...b, baseY: b.mesh.position.y, baseZ: b.mesh.rotation.z }));
-        const mouth = find("Mouth");
-        const mouthBase = mouth
-          ? { sx: mouth.scale.x, sy: mouth.scale.y, y: mouth.position.y }
-          : null;
-        const tongue = find("Tongue");
-        const tongueBase = tongue ? { sy: tongue.scale.y, y: tongue.position.y } : null;
-        const blushes = [find("BlushL"), find("BlushR")]
-          .filter(Boolean)
-          .map((m: any) => ({ mesh: m, sx: m.scale.x, sy: m.scale.y, sz: m.scale.z }));
+        // Blush: swap the solid discs for soft gradient decals.
+        const dotTex = new THREE.CanvasTexture(softDot());
+        dotTex.colorSpace = THREE.SRGBColorSpace;
+        const blushMat = new THREE.MeshBasicMaterial({
+          color: 0xff8aa8,
+          map: dotTex,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.55,
+        });
+        const blushGeo = new THREE.PlaneGeometry(0.5, 0.32);
+        const blushes: any[] = [];
+        for (const name of ["BlushL", "BlushR"]) {
+          const src = find(name);
+          if (!src) continue;
+          src.visible = false;
+          const decal = new THREE.Mesh(blushGeo, blushMat);
+          decal.position.copy(src.position);
+          decal.quaternion.copy(src.quaternion);
+          decal.translateZ(0.012);
+          decal.renderOrder = 3;
+          src.parent.add(decal);
+          blushes.push(decal);
+        }
 
-        // subtle contact shadow plane
-        const shadowGeo = new THREE.CircleGeometry(1.25, 40);
+        // Soft contact shadow.
         const shadowMat = new THREE.MeshBasicMaterial({
           color: 0x2b2140,
+          map: dotTex,
           transparent: true,
-          opacity: 0.16,
+          opacity: 0.22,
           depthWrite: false,
         });
+        const shadowGeo = new THREE.PlaneGeometry(2.8, 1.5);
         const shadow = new THREE.Mesh(shadowGeo, shadowMat);
         shadow.rotation.x = -Math.PI / 2;
-        shadow.position.y = 0.01;
+        shadow.position.set(0, 0.005, 0.15);
         scene.add(shadow);
+
+        // Frame the full character (ears to feet) from its rest bounds.
+        if (book) book.scale.setScalar(0.0001);
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        // Tight full-body frame with just enough headroom for hops and the set-down cup.
+        const frameH = size.y * 1.1;
+        const frameW = (size.x + 0.45) * 1.04;
 
         const resize = () => {
           const w = wrap.clientWidth;
@@ -333,11 +405,15 @@ export function Mascot3D({
           if (!w || !h) return;
           renderer.setSize(w, h, false);
           camera.aspect = w / h;
+          const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+          const dist = Math.max(frameH / 2 / tan, frameW / 2 / (tan * camera.aspect));
+          camera.position.set(0, center.y + dist * 0.05, dist);
+          camera.lookAt(0, center.y + 0.1, 0);
           camera.updateProjectionMatrix();
+          dirty = true;
         };
         const ro = new ResizeObserver(resize);
         ro.observe(wrap);
-        resize();
 
         // ── Behaviour state ────────────────────────────────────────────────
         const reduceQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -362,6 +438,7 @@ export function Mascot3D({
         let pointer = { x: 0, y: 0 };
         let autoTimer: ReturnType<typeof setTimeout> | null = null;
         let dirty = true;
+        resize();
 
         const setActivityName = (name: DashActivity) => {
           if (activityName === name) return;
@@ -398,7 +475,7 @@ export function Mascot3D({
           return pool[0]?.activity ?? "curious";
         };
 
-        const scheduleAuto = (delay = rand(9000, 18000)) => {
+        const scheduleAuto = (delay = rand(8000, 16000)) => {
           clearAutoTimer();
           if (!canAutoRun()) return;
           autoTimer = setTimeout(() => {
@@ -410,12 +487,7 @@ export function Mascot3D({
           }, delay);
         };
 
-        const play = (
-          name: DashActivity,
-          duration: number,
-          priority: number,
-          source: ActivityState["source"],
-        ) => {
+        const play = (name: DashActivity, duration: number, priority: number, source: ActivityState["source"]) => {
           const now = performance.now();
           if (name !== "idle" && activity.name !== "idle" && activity.priority > priority) return;
           clearAutoTimer();
@@ -428,21 +500,15 @@ export function Mascot3D({
           };
           setActivityName(name);
           dirty = true;
-          if (name === "idle") {
-            scheduleAuto();
-          }
+          if (name === "idle") scheduleAuto();
         };
 
         const resumeMoodOrIdle = () => {
           const m = moodRef.current;
           if (m && m !== "idle") {
-            activity = {
-              name: m,
-              start: performance.now(),
-              duration: 0,
-              priority: DASH_ACTIVITY_PRIORITY.mood,
-              source: "mood",
-            };
+            // Keep an already-running mood pose continuous (e.g. reading stays reading).
+            const start = activity.name === m && activity.source === "mood" ? activity.start : performance.now();
+            activity = { name: m, start, duration: 0, priority: DASH_ACTIVITY_PRIORITY.mood, source: "mood" };
             setActivityName(m);
             dirty = true;
           } else {
@@ -455,6 +521,7 @@ export function Mascot3D({
             if (activity.source === "mood") resumeMoodOrIdle();
             return;
           }
+          if (activity.source === "mood" && activity.name === next) return;
           play(next, 0, DASH_ACTIVITY_PRIORITY.mood, "mood");
         };
 
@@ -463,9 +530,10 @@ export function Mascot3D({
           (entries) => {
             onScreen = entries[0]?.isIntersecting ?? true;
             computeVisible();
-            if (visible) startLoop();
-            else clearAutoTimer();
-            if (visible) scheduleAuto(rand(2500, 6000));
+            if (visible) {
+              startLoop();
+              scheduleAuto(rand(2500, 6000));
+            } else clearAutoTimer();
           },
           { threshold: 0.05 },
         );
@@ -482,18 +550,24 @@ export function Mascot3D({
         };
         document.addEventListener("visibilitychange", onVis);
 
+        let lastHoverAt = -1e9;
         const onEnter = () => {
           if (!optionsRef.current.interactive) return;
           hovered = true;
-          pointer = { x: 0, y: 0 };
           if (reduce) return;
+          const now = performance.now();
+          // Short cooldown so brushing past Dash repeatedly does not replay the reaction.
+          if (now - lastHoverAt < 1500) return;
+          lastHoverAt = now;
           if (moodRef.current === "idle" && activity.priority < DASH_ACTIVITY_PRIORITY.mood) {
-            play("curious", 2000, DASH_ACTIVITY_PRIORITY.hover, "hover");
+            play("curious", DASH_ACTIVITY_MS.curious, DASH_ACTIVITY_PRIORITY.hover, "hover");
           }
         };
         const onLeave = () => {
           hovered = false;
+          pointer = { x: 0, y: 0 };
           if (activity.source === "hover") resumeMoodOrIdle();
+          else scheduleAuto();
         };
         const onMove = (e: PointerEvent) => {
           if (!optionsRef.current.interactive) return;
@@ -504,24 +578,17 @@ export function Mascot3D({
             y: clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1),
           };
         };
-        const onFocusIn = () => {
-          if (!optionsRef.current.interactive || reduce) return;
-          if (moodRef.current === "idle" && activity.priority < DASH_ACTIVITY_PRIORITY.mood) {
-            play("curious", 1800, DASH_ACTIVITY_PRIORITY.hover, "hover");
-          }
-        };
-        const onFocusOut = () => {
-          if (activity.source === "hover") resumeMoodOrIdle();
-        };
+        let clickCount = 0;
         const onClick = () => {
           if (!optionsRef.current.interactive) return;
-          play("happy", DASH_ACTIVITY_MS.happy, DASH_ACTIVITY_PRIORITY.interaction, "interaction");
+          // Vary the acknowledgement: mostly a happy hop, sometimes a little wave.
+          clickCount += 1;
+          const next: DashActivity = clickCount % 3 === 0 ? "wave" : "happy";
+          play(next, DASH_ACTIVITY_MS[next], DASH_ACTIVITY_PRIORITY.interaction, "interaction");
         };
         wrap.addEventListener("pointerenter", onEnter);
         wrap.addEventListener("pointerleave", onLeave);
         wrap.addEventListener("pointermove", onMove);
-        wrap.addEventListener("focusin", onFocusIn);
-        wrap.addEventListener("focusout", onFocusOut);
         wrap.addEventListener("click", onClick);
 
         const unsubEvents = subscribeDashActivity((detail) => {
@@ -535,7 +602,7 @@ export function Mascot3D({
           reduce = reduceQuery?.matches ?? false;
           if (reduce) {
             clearAutoTimer();
-            if (activity.name !== "idle") play("idle", 0, 0, "auto");
+            if (activity.name !== "idle" && activity.source !== "mood") play("idle", 0, 0, "auto");
           } else {
             scheduleAuto(rand(4000, 8000));
           }
@@ -543,83 +610,101 @@ export function Mascot3D({
         };
         reduceQuery?.addEventListener?.("change", onReduceChange);
 
-        // ── Idle life timers (deterministic per frame from these refs) ──────
+        // ── Idle life timers ───────────────────────────────────────────────
         let blinkStart = -1;
         let blinkDouble = false;
         let nextBlink = performance.now() + rand(1600, 4200);
-        let gaze = { x: 0, y: 0, tx: 0, ty: 0, next: performance.now() + rand(2200, 5000) };
+        const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: performance.now() + rand(2200, 5000) };
         let twitchStart = -1;
         let twitchSide: -1 | 1 = 1;
         let nextTwitch = performance.now() + rand(3500, 8000);
 
         const blinkAt = (now: number) => {
-          if (reduce) return 1;
+          if (reduce || blinkStart < 0) return 1;
           const t = now - blinkStart;
-          if (blinkStart < 0) return 1;
-          if (t >= 0 && t < 170) return 1 - Math.sin((Math.PI * t) / 170);
-          if (blinkDouble && t >= 230 && t < 400) return 1 - Math.sin((Math.PI * (t - 230)) / 170);
+          if (t >= 0 && t < 160) return 1 - Math.sin((Math.PI * t) / 160);
+          if (blinkDouble && t >= 220 && t < 380) return 1 - Math.sin((Math.PI * (t - 220)) / 160);
           return 1;
         };
-
         const earTwitchAt = (now: number, side: -1 | 1) => {
           if (twitchStart < 0 || twitchSide !== side) return 0;
           const t = now - twitchStart;
           if (t < 0 || t > 360) return 0;
-          return Math.sin((Math.PI * t) / 180) * 0.14;
+          return Math.sin((Math.PI * t) / 180) * 0.16;
         };
 
         // ── Pose computation ───────────────────────────────────────────────
         const target: Pose = { ...IDLE_POSE };
         const current: Pose = { ...IDLE_POSE };
-        const resetTarget = () => {
-          for (const k of POSE_KEYS) target[k] = IDLE_POSE[k];
+
+        /** Blend one arm toward a free direction (releasing whatever it holds). */
+        const armTo = (side: "L" | "R", dir: Vec3, w: number) => {
+          if (w <= 0) return;
+          const sx = side === "L" ? -1 : 1;
+          if (side === "L") {
+            target.armLHold *= 1 - w;
+            target.armLX = lerp(target.armLX, dir[0] * sx, w);
+            target.armLY = lerp(target.armLY, dir[1], w);
+            target.armLZ = lerp(target.armLZ, dir[2], w);
+          } else {
+            target.armRHold *= 1 - w;
+            target.armRX = lerp(target.armRX, dir[0], w);
+            target.armRY = lerp(target.armRY, dir[1], w);
+            target.armRZ = lerp(target.armRZ, dir[2], w);
+          }
         };
 
         const computeTarget = (now: number) => {
-          resetTarget();
+          for (const k of POSE_KEYS) target[k] = IDLE_POSE[k];
           const t = now / 1000;
-          const idleWeight = activity.name === "idle" ? 1 : 0.35;
+          const a = activity;
+          const calm = a.name === "idle" ? 1 : 0.4;
 
-          // Calm baseline: slow breathing, soft sway, independent ear drift.
-          target.rootY += Math.sin(t * 1.35) * 0.032 * idleWeight;
-          target.rootYaw += Math.sin(t * 0.42) * 0.07 * idleWeight;
-          target.rootX += Math.sin(t * 0.7) * 0.012 * idleWeight;
-          target.headZ += Math.sin(t * 0.62) * 0.03 * idleWeight;
-          target.headY += Math.sin(t * 0.33) * 0.05 * idleWeight;
-          target.headX += Math.sin(t * 0.5 + 1) * 0.02 * idleWeight;
-          target.earLZ += Math.sin(t * 1.05) * 0.05 + earTwitchAt(now, -1);
-          target.earRZ += -Math.sin(t * 0.95 + 0.7) * 0.05 + earTwitchAt(now, 1);
-          target.scaleY += Math.sin(t * 1.35) * 0.006;
+          // Calm baseline: breathing, soft sway, independent ear drift.
+          const breath = Math.sin(t * 1.5);
+          target.rootY += breath * 0.012 * calm;
+          target.scaleY += breath * 0.01;
+          target.scaleX -= breath * 0.004;
+          target.rootYaw += Math.sin(t * 0.4) * 0.06 * calm;
+          target.headZ += Math.sin(t * 0.6) * 0.035 * calm;
+          target.headY += Math.sin(t * 0.31) * 0.05 * calm;
+          target.headX += Math.sin(t * 0.5 + 1) * 0.02 * calm;
+          target.earLZ += Math.sin(t * 1.05) * 0.04 + earTwitchAt(now, -1);
+          target.earRZ += -Math.sin(t * 0.93 + 0.7) * 0.04 - earTwitchAt(now, 1);
+          target.cupRotZ += Math.sin(t * 0.8) * 0.02 * calm;
 
-          // Occasional gaze shift while resting.
+          // Occasional glance around while resting.
           if (now > gaze.next) {
-            gaze.tx = rand(-0.13, 0.13);
-            gaze.ty = rand(-0.05, 0.06);
-            gaze.next = now + rand(2600, 6500);
+            gaze.tx = rand(-0.8, 0.8);
+            gaze.ty = rand(-0.35, 0.45);
+            gaze.next = now + rand(2400, 6000);
+            if (Math.random() < 0.35) gaze.tx = gaze.ty = 0;
           }
-          if (activity.name === "idle" && !hovered) {
-            gaze.x = lerp(gaze.x, gaze.tx, 0.04);
-            gaze.y = lerp(gaze.y, gaze.ty, 0.04);
-            target.headY += gaze.x;
-            target.headX += gaze.y;
+          gaze.x = lerp(gaze.x, gaze.tx, 0.08);
+          gaze.y = lerp(gaze.y, gaze.ty, 0.08);
+          if (a.name === "idle" && !hovered) {
+            target.lookX += gaze.x;
+            target.lookY += gaze.y;
+            target.headY += gaze.x * 0.06;
+            target.headX -= gaze.y * 0.03;
           }
 
-          // Pointer gaze: glance toward the cursor.
+          // Pointer gaze: eyes lead, head follows a little.
           if (hovered && !reduce) {
-            target.headY += pointer.x * 0.15;
-            target.headX += pointer.y * 0.09;
+            target.lookX += pointer.x * 0.9;
+            target.lookY += -pointer.y * 0.7;
+            target.headY += pointer.x * 0.16;
+            target.headX += pointer.y * 0.07;
             target.rootYaw += pointer.x * 0.05;
-            target.earLZ += pointer.x * 0.04;
-            target.earRZ += pointer.x * 0.04;
           }
 
-          // Blink.
+          // Blink (skipped while eyes are already closed by an expression).
           if (now > nextBlink && blinkStart < 0) {
             blinkStart = now;
-            blinkDouble = Math.random() < 0.18;
-            nextBlink = now + rand(2200, 6200);
+            blinkDouble = Math.random() < 0.2;
+            nextBlink = now + rand(2200, 6000);
           }
-          if (blinkStart >= 0 && now - blinkStart > (blinkDouble ? 420 : 190)) blinkStart = -1;
+          if (blinkStart >= 0 && now - blinkStart > (blinkDouble ? 400 : 180)) blinkStart = -1;
           target.eyeOpen *= blinkAt(now);
 
           // Ear twitch.
@@ -631,155 +716,191 @@ export function Mascot3D({
           if (twitchStart >= 0 && now - twitchStart > 380) twitchStart = -1;
 
           // ── Activity overlay ─────────────────────────────────────────────
-          const a = activity;
           const elapsed = now - a.start;
-          // Reduced motion renders one static frame per reaction, so use the activity's peak pose.
-          const u = a.duration > 0 && !reduce ? clamp(elapsed / a.duration, 0, 1) : 0.5;
           const persistent = a.duration === 0;
+          // Reduced motion renders one static frame per reaction at the activity's peak.
+          const u = reduce ? 0.5 : persistent ? 0.5 : clamp(elapsed / a.duration, 0, 1);
+          // Persistent moods still play their entry beat once.
+          const entry = reduce ? 1 : persistent ? clamp(elapsed / 1400, 0, 1) : 1;
 
           switch (a.name) {
             case "curious": {
-              const env = persistent ? 1 : bell(u, 0, 0.16, 0.78, 1);
-              target.headZ += -0.24 * env + (persistent ? Math.sin(t * 0.9) * 0.02 : 0);
-              target.headY += -0.09 * env;
+              const env = persistent ? smooth(entry) : bell(u, 0, 0.14, 0.8, 1);
+              target.headZ += -0.22 * env + (persistent ? Math.sin(t * 0.9) * 0.025 : 0);
+              target.headY += -0.08 * env;
+              target.earLZ += 0.32 * env; // one ear flops out
+              target.earRX += -0.12 * env;
+              target.eyeOpen *= 1 + 0.08 * env;
+              target.lookX += -0.35 * env;
+              target.lookY += 0.25 * env;
+              target.mouthWide += 0.12 * env;
+              target.rootYaw += -0.08 * env;
+              // Lean in with wide eyes; the paws keep hold of the cup (paw-to-chin is "thinking").
+              target.rootX += 0.07 * env;
               target.headX += -0.04 * env;
-              target.earLZ += 0.2 * env;
-              target.earRZ += -0.1 * env;
-              target.earLX += -0.08 * env;
-              target.earRX += -0.08 * env;
-              target.browRaise += 0.06 * env;
-              target.browTilt -= 0.05 * env;
               target.eyeOpen *= 1 + 0.06 * env;
-              target.rootYaw += -0.06 * env;
-              target.mouthWide += 0.08 * env;
+              target.cupY += -0.03 * env;
               break;
             }
             case "happy": {
-              const env = bell(u, 0, 0.12, 0.6, 1);
-              const hop = Math.sin(Math.PI * clamp(u / 0.6, 0, 1));
-              target.rootY += 0.12 * hop;
-              target.scaleY += 0.03 * hop;
+              const env = bell(u, 0, 0.1, 0.66, 1);
+              const hop = Math.sin(Math.PI * clamp(u / 0.55, 0, 1));
+              target.rootY += 0.13 * hop;
+              target.scaleY += 0.035 * hop - 0.03 * bell(u, 0.5, 0.58, 0.62, 0.72);
               target.scaleX -= 0.015 * hop;
-              target.eyeOpen *= 1 - 0.58 * env;
-              target.mouthWide += 0.38 * env;
-              target.mouthOpen += 0.38 * env;
-              target.blush += 0.42 * env;
-              target.earLZ += 0.16 * env;
-              target.earRZ += -0.16 * env;
-              target.headZ += Math.sin(u * Math.PI * 4) * 0.06 * env;
-              target.cupY += 0.04 * hop;
+              target.eyeHappy = env;
+              target.mouthOpen += 0.85 * env;
+              target.blush += 0.6 * env;
+              target.earLZ += 0.2 * env * Math.sin(u * Math.PI * 3);
+              target.earRZ -= 0.2 * env * Math.sin(u * Math.PI * 3 + 0.8);
+              target.headZ += Math.sin(u * Math.PI * 2) * 0.07 * env;
+              armTo("R", [ARM.wave[0], ARM.wave[1] * 0.7, ARM.wave[2]], 0.65 * env);
               break;
             }
             case "thinking": {
-              const env = persistent ? 1 : bell(u, 0, 0.15, 0.8, 1);
-              target.headZ += 0.14 * env + Math.sin(t * 0.9) * 0.022 * env;
-              target.headY += -0.13 * env;
-              target.headX += -0.11 * env + Math.sin(t * 1.1) * 0.016 * env;
-              target.browRaise += 0.05 * env;
-              target.browTilt -= 0.06 * env;
-              target.eyeOpen *= 1 - 0.06 * env;
-              target.mouthWide -= 0.08 * env;
-              target.earLZ += 0.09 * env;
-              target.earRZ += -0.04 * env;
-              target.rootY += Math.sin(t * 0.8) * 0.012 * env;
+              const env = persistent ? smooth(entry) : bell(u, 0, 0.15, 0.82, 1);
+              target.headZ += 0.13 * env + Math.sin(t * 0.9) * 0.02 * env;
+              target.headY += 0.1 * env;
+              target.headX += -0.06 * env;
+              target.lookX += 0.55 * env;
+              target.lookY += 0.6 * env + Math.sin(t * 1.3) * 0.05 * env;
+              target.mouthWide -= 0.25 * env;
+              target.earRZ -= 0.1 * env;
+              armTo("R", ARM.chin, env);
+              break;
+            }
+            case "reading": {
+              // Set the boba aside → open a book → read with scanning eyes → put it back.
+              const p = persistent ? 0.25 + 0.25 * entry : u;
+              const out = persistent ? 0 : rise(u, 0.8, 0.9);
+              const back = persistent ? 0 : rise(u, 0.86, 0.98);
+              const aside = rise(p, 0, 0.16) * (1 - back);
+              const bookOn = rise(p, 0.12, 0.24) * (1 - out);
+              target.cupAside = aside;
+              target.book = bookOn;
+              // Left paw lets go while the right carries the cup down, then both take the book.
+              armTo("L", ARM.down, bell(p, 0, 0.03, 0.12, 0.2) + (persistent ? 0 : bell(u, 0.82, 0.86, 0.9, 0.96)));
+              const read = bookOn * (1 - out);
+              target.headX += 0.24 * read;
+              target.headZ += Math.sin(t * 0.7) * 0.03 * read;
+              const scan = ((t * 0.55) % 1);
+              target.lookX += (-0.55 + 1.1 * smooth(scan / 0.85)) * read;
+              target.lookY += -0.95 * read;
+              target.eyeOpen *= 1 - 0.18 * read;
+              target.earLZ += 0.12 * read;
+              target.earRZ -= 0.12 * read;
+              target.mouthWide -= 0.15 * read;
+              target.blush += 0.12 * read;
               break;
             }
             case "sleepy": {
-              const env = bell(u, 0, 0.2, 0.8, 1);
-              const yawn = bell(u, 0.22, 0.36, 0.54, 0.68);
-              target.eyeOpen *= 1 - 0.92 * env;
-              target.headX += 0.2 * env;
+              const env = bell(u, 0, 0.18, 0.8, 1);
+              const yawn = bell(u, 0.22, 0.34, 0.52, 0.66);
+              target.eyeRest = env > 0.35 ? 1 : 0;
+              target.eyeOpen *= 1 - 0.8 * env;
+              target.headX += 0.16 * env - 0.12 * yawn;
               target.headZ += 0.12 * env;
-              target.headY += 0.05 * env;
-              target.rootY -= 0.05 * env;
-              target.scaleY -= 0.018 * env;
-              target.earLZ -= 0.28 * env;
-              target.earRZ += 0.28 * env;
-              target.mouthOpen += 0.95 * yawn;
-              target.mouthWide -= 0.16 * yawn;
-              target.browRaise -= 0.03 * env;
+              target.rootY -= 0.04 * env;
+              target.scaleY -= 0.02 * env;
+              target.earLZ += 0.36 * env;
+              target.earRZ -= 0.36 * env;
+              target.earLX += 0.1 * env;
+              target.earRX += 0.1 * env;
+              target.mouthOpen += 1.15 * yawn;
+              target.mouthWide -= 0.2 * yawn;
+              armTo("R", ARM.yawn, yawn * 0.95);
               break;
             }
             case "boba": {
-              const lift = rise(u, 0, 0.2) * (1 - rise(u, 0.62, 0.84));
-              const sip = bell(u, 0.2, 0.28, 0.56, 0.66);
-              const joy = bell(u, 0.68, 0.78, 0.9, 1);
-              target.cupY += 0.12 * lift;
-              target.cupZ += 0.02 * lift;
-              target.cupRotX += -0.1 * lift;
-              target.cupRotZ += Math.sin(t * 9) * 0.045 * sip;
-              target.headX += 0.14 * lift + 0.05 * sip;
-              target.headZ += -0.07 * lift;
-              target.eyeOpen *= 1 - 0.9 * sip;
-              target.mouthOpen += 0.5 * sip;
-              target.mouthWide -= 0.2 * sip;
-              target.rootY += Math.sin(t * 20) * 0.012 * sip;
-              target.blush += 0.55 * joy + 0.16 * sip;
-              target.eyeOpen *= 1 - 0.48 * joy;
-              target.mouthWide += 0.32 * joy;
-              target.mouthOpen += 0.18 * joy;
-              target.earLZ += 0.1 * sip;
-              target.earRZ -= 0.1 * sip;
+              // Lift → straw to mouth → slurp → lower → satisfied "ahh".
+              const lift = rise(u, 0.04, 0.22) * (1 - rise(u, 0.62, 0.8));
+              const sip = bell(u, 0.2, 0.26, 0.56, 0.62);
+              const slurp = sip * (0.5 + 0.5 * Math.sin(t * 16));
+              const joy = bell(u, 0.6, 0.68, 0.9, 1);
+              target.cupY += 0.08 * lift + 0.012 * slurp;
+              target.cupZ += 0.06 * lift;
+              target.cupRotX += -0.06 * lift;
+              target.headX += 0.13 * lift;
+              target.headZ += -0.05 * lift;
+              // Eyes stay contentedly closed from the first sip until the happy "ahh" takes over.
+              target.eyeRest = u > 0.22 && u < 0.66 ? 1 : 0;
+              target.blush += 0.35 * sip + 0.6 * joy;
+              target.scaleX += 0.008 * slurp;
+              target.earLZ += 0.08 * sip;
+              target.earRZ -= 0.08 * sip;
+              target.eyeHappy = joy;
+              target.mouthOpen += 0.55 * joy;
+              target.rootY += 0.03 * joy * Math.sin(Math.PI * clamp((u - 0.66) / 0.2, 0, 1));
               break;
             }
             case "wave": {
-              const env = bell(u, 0, 0.12, 0.82, 1);
-              target.rootRoll += 0.1 * Math.sin(u * Math.PI * 3) * env;
-              target.rootYaw += 0.12 * Math.sin(u * Math.PI * 2) * env;
-              target.headZ += 0.14 * Math.sin(u * Math.PI * 3 + 0.4) * env;
-              target.earLZ += 0.28 * Math.sin(u * Math.PI * 4) * env;
-              target.earRZ -= 0.22 * Math.sin(u * Math.PI * 4 + 0.6) * env;
-              target.eyeOpen *= 1 - 0.35 * env;
-              target.mouthWide += 0.3 * env;
-              target.blush += 0.32 * env;
-              target.rootY += 0.03 * Math.abs(Math.sin(u * Math.PI * 2)) * env;
+              const env = bell(u, 0, 0.14, 0.8, 1);
+              const w = Math.sin(t * 13);
+              armTo("R", [ARM.wave[0] + 0.32 * w, ARM.wave[1], ARM.wave[2]], env);
+              target.headZ += 0.12 * env;
+              target.rootRoll += -0.04 * env;
+              target.earRZ -= 0.14 * env;
+              target.mouthOpen += 0.6 * env;
+              target.blush += 0.4 * env;
+              target.eyeOpen *= 1 + 0.05 * env;
+              target.lookX += 0.2 * env;
+              target.rootY += 0.015 * Math.abs(w) * env;
               break;
             }
             case "stretch": {
-              const env = bell(u, 0, 0.18, 0.72, 1);
-              const hold = rise(u, 0.2, 0.36) * (1 - rise(u, 0.62, 0.8));
-              target.scaleY += 0.1 * hold;
-              target.scaleX -= 0.04 * hold;
-              target.rootY += 0.07 * hold;
-              target.headX += -0.18 * hold;
-              target.headZ += 0.05 * Math.sin(u * Math.PI * 2) * env;
-              target.earLZ += 0.22 * hold;
-              target.earRZ -= 0.22 * hold;
-              target.earLX += 0.12 * hold;
-              target.earRX += 0.12 * hold;
-              target.eyeOpen *= 1 - 0.86 * hold;
-              target.mouthOpen += 0.55 * bell(u, 0.3, 0.45, 0.55, 0.68);
-              target.browRaise += 0.04 * hold;
+              // Put the cup down, reach up tall, settle, pick the cup back up.
+              const aside = rise(u, 0, 0.16) * (1 - rise(u, 0.82, 0.96));
+              const up = bell(u, 0.18, 0.34, 0.66, 0.8);
+              target.cupAside = aside;
+              armTo("L", ARM.down, bell(u, 0, 0.04, 0.86, 0.94));
+              armTo("L", ARM.stretch, up);
+              armTo("R", ARM.stretch, up);
+              target.scaleY += 0.07 * up;
+              target.scaleX -= 0.03 * up;
+              target.rootY += 0.05 * up;
+              target.headX += -0.16 * up;
+              target.earLZ += -0.1 * up;
+              target.earRZ += 0.1 * up;
+              target.eyeRest = up > 0.4 ? 1 : 0;
+              target.mouthOpen += 0.9 * bell(u, 0.3, 0.42, 0.56, 0.68);
+              target.blush += 0.2 * up;
               break;
             }
             case "celebrate": {
-              const env = bell(u, 0, 0.08, 0.86, 1);
+              const env = bell(u, 0, 0.08, 0.84, 1);
               const hop = Math.abs(Math.sin(u * Math.PI * 2));
-              target.rootY += 0.15 * hop * env;
+              target.rootY += 0.16 * hop * env;
               target.scaleY += 0.04 * hop * env;
               target.scaleX -= 0.02 * hop * env;
-              target.eyeOpen *= 1 - 0.6 * env;
-              target.mouthOpen += 0.5 * env;
-              target.mouthWide += 0.36 * env;
-              target.blush += 0.45 * env;
-              target.earLZ += 0.25 * Math.sin(u * Math.PI * 4) * env;
-              target.earRZ -= 0.25 * Math.sin(u * Math.PI * 4 + 1) * env;
+              target.eyeHappy = env;
+              target.mouthOpen += 0.95 * env;
+              target.blush += 0.7 * env;
+              target.earLZ += 0.26 * Math.sin(u * Math.PI * 4) * env;
+              target.earRZ -= 0.26 * Math.sin(u * Math.PI * 4 + 1) * env;
               target.headZ += 0.08 * Math.sin(u * Math.PI * 4) * env;
-              target.cupY += 0.08 * hop * env;
+              armTo("R", [ARM.cheer[0], ARM.cheer[1] - 0.25 * (1 - hop), ARM.cheer[2]], env);
+              target.cupY += 0.03 * hop * env;
               break;
             }
             case "concerned": {
-              const env = bell(u, 0, 0.15, 0.78, 1);
-              target.headZ += 0.1 * env;
-              target.headY += 0.05 * env;
-              target.browTilt -= 0.17 * env;
-              target.browRaise += 0.02 * env;
-              target.eyeOpen *= 1 + 0.08 * env;
-              target.mouthOpen += 0.24 * env;
-              target.mouthWide -= 0.26 * env;
-              target.earLZ -= 0.16 * env;
-              target.earRZ += 0.16 * env;
-              target.rootX -= 0.03 * env;
+              // Ears fold back and droop, paws hug the cup to the chest, small "o" mouth.
+              const env = bell(u, 0, 0.14, 0.8, 1);
+              const shiver = Math.sin(t * 22) * 0.012 * bell(u, 0.1, 0.2, 0.35, 0.45);
+              target.headZ += 0.13 * env + shiver;
+              target.headX += 0.09 * env;
+              target.lookY += -0.45 * env;
+              target.lookX += -0.25 * env;
+              target.mouthOpen += 0.38 * env;
+              target.mouthWide -= 0.5 * env;
+              target.earLX += -0.35 * env;
+              target.earRX += -0.35 * env;
+              target.earLZ += 0.5 * env;
+              target.earRZ -= 0.5 * env;
+              target.cupZ += -0.1 * env;
+              target.cupY += 0.13 * env;
+              target.scaleY -= 0.03 * env;
+              target.rootY -= 0.03 * env;
+              target.blush -= 0.5 * env;
               break;
             }
             default:
@@ -787,61 +908,117 @@ export function Mascot3D({
           }
         };
 
-        const applyPose = (p: Pose) => {
-          const pose = reduce
-            ? {
-                ...IDLE_POSE,
-                eyeOpen: p.eyeOpen,
-                browRaise: p.browRaise,
-                browTilt: p.browTilt,
-                mouthOpen: p.mouthOpen,
-                mouthWide: p.mouthWide,
-                blush: p.blush,
-              }
-            : p;
+        // Scratch objects (no allocation per frame).
+        const tmpA = new THREE.Vector3();
+        const tmpB = new THREE.Vector3();
+        const tmpC = new THREE.Vector3();
+        const tmpQ = new THREE.Quaternion();
+        const cupPos = new THREE.Vector3();
+        const bookPos = new THREE.Vector3();
 
-          root.position.y = rootBase.y + pose.rootY;
-          root.rotation.set(pose.rootX, pose.rootYaw, pose.rootRoll);
-          root.scale.set(1 + pose.scaleX, 1 + pose.scaleY, 1 + pose.scaleX);
+        const aimArm = (
+          pivot: any,
+          shoulder: any,
+          restDir: any,
+          side: -1 | 1,
+          hold: number,
+          fx: number,
+          fy: number,
+          fz: number,
+          book: number,
+        ) => {
+          if (!pivot) return;
+          // Held target: paws on the cup sides (or the book edges while reading).
+          tmpA.set(cupPos.x + side * 0.27, cupPos.y - 0.04, cupPos.z);
+          tmpB.set(bookPos.x + side * 0.4, bookPos.y - 0.2, bookPos.z - 0.05);
+          tmpA.lerp(tmpB, book);
+          tmpA.sub(shoulder).normalize();
+          tmpC.set(fx, fy, fz).normalize();
+          tmpC.lerp(tmpA, clamp(hold, 0, 1)).normalize();
+          tmpQ.setFromUnitVectors(restDir, tmpC);
+          pivot.quaternion.copy(tmpQ);
+        };
 
-          if (head && headBase) {
-            head.rotation.set(headBase.x + pose.headX, headBase.y + pose.headY, headBase.z + pose.headZ);
-          }
-          if (earPivotL) earPivotL.rotation.set(pose.earLX, 0, pose.earLZ);
-          if (earPivotR) earPivotR.rotation.set(pose.earRX, 0, pose.earRZ);
-
-          const eyeY = Math.max(0.05, pose.eyeOpen);
-          for (const e of eyeMeshes) {
-            e.mesh.scale.y = e.sy * eyeY;
-          }
-
-          for (const b of brows) {
-            b.mesh.position.y = b.baseY + pose.browRaise;
-            b.mesh.rotation.z = b.baseZ + b.side * -pose.browTilt;
-          }
-
-          if (mouth && mouthBase) {
-            mouth.scale.x = mouthBase.sx * (1 + pose.mouthWide);
-            mouth.scale.y = mouthBase.sy * (1 + pose.mouthOpen * 2.1);
-            mouth.position.y = mouthBase.y - pose.mouthOpen * 0.035;
-          }
-          if (tongue && tongueBase) {
-            tongue.scale.y = tongueBase.sy * (1 + pose.mouthOpen * 1.2);
-            tongue.position.y = tongueBase.y - pose.mouthOpen * 0.05;
-          }
-          for (const bl of blushes) {
-            const s = 1 + pose.blush * 0.5;
-            bl.mesh.scale.set(bl.sx * s, bl.sy * s, bl.sz);
+        const applyPose = (src: Pose) => {
+          let p = src;
+          if (reduce) {
+            const still = { ...IDLE_POSE };
+            for (const k of EXPRESSION_KEYS) still[k] = src[k];
+            p = still;
           }
 
+          root.position.set(rootBase.x, rootBase.y + p.rootY, rootBase.z);
+          root.rotation.set(p.rootX, p.rootYaw, p.rootRoll);
+          root.scale.set(1 + p.scaleX, 1 + p.scaleY, 1 + p.scaleX);
+
+          if (head) head.rotation.set(p.headX, p.headY, p.headZ);
+          if (earPivotL) earPivotL.rotation.set(p.earLX, 0, p.earLZ);
+          if (earPivotR) earPivotR.rotation.set(p.earRX, 0, p.earRZ);
+
+          // Eyes: open eyes squash shut as a closed-eye shape takes over.
+          const closed = Math.max(p.eyeHappy, p.eyeRest);
+          const squash = 1 - 0.92 * smooth(closed * 1.8);
+          const openY = Math.max(0.06, Math.min(1.15, p.eyeOpen) * squash);
+          const showHappy = p.eyeHappy > 0.5 && p.eyeHappy >= p.eyeRest;
+          const showRest = !showHappy && p.eyeRest > 0.5;
+          [eyeL, eyeR].forEach((eye: any, i: number) => {
+            if (!eye) return;
+            eye.visible = !(showHappy || showRest);
+            eye.scale.set(1, openY, 1);
+            eye.position.set(eyeBase[i].x + p.lookX * 0.06, eyeBase[i].y + p.lookY * 0.05, eyeBase[i].z);
+          });
+          eyeHappy.forEach((o: any, i: number) => {
+            o.visible = showHappy;
+            const k = 0.4 + 0.6 * smooth((p.eyeHappy - 0.5) * 2);
+            o.scale.set(happyBase[i].x, happyBase[i].y * k, happyBase[i].z);
+          });
+          eyeRest.forEach((o: any, i: number) => {
+            o.visible = showRest;
+            o.scale.copy(restBase[i]);
+          });
+
+          if (mouthW && mouthWBase) {
+            mouthW.scale.set(mouthWBase.x * (1 + p.mouthWide), mouthWBase.y, mouthWBase.z);
+          }
+          if (mouthOpen && mouthOpenBase) {
+            const m = clamp(p.mouthOpen, 0, 1.2);
+            mouthOpen.visible = m > 0.04;
+            mouthOpen.scale.set(
+              mouthOpenBase.x * (0.55 + 0.45 * m) * (1 + p.mouthWide * 0.5),
+              mouthOpenBase.y * m,
+              mouthOpenBase.z,
+            );
+          }
+
+          blushMat.opacity = clamp(0.5 + 0.45 * p.blush, 0, 1);
+          for (const b of blushes) b.scale.setScalar(1 + p.blush * 0.18);
+
+          // Cup: held position, or set down beside Dash along a small arc.
+          const aside = clamp(p.cupAside, 0, 1);
+          cupPos.set(cupBase.x + p.cupX, cupBase.y + p.cupY, cupBase.z + p.cupZ);
+          cupPos.lerp(CUP_ASIDE, aside);
+          cupPos.y += Math.sin(Math.PI * aside) * 0.22;
           if (cup) {
-            cup.position.set(cupBase.x + pose.cupX, cupBase.y + pose.cupY, cupBase.z + pose.cupZ);
-            cup.rotation.set(pose.cupRotX, pose.cupRotY, pose.cupRotZ);
+            cup.position.copy(cupPos);
+            cup.rotation.set(p.cupRotX * (1 - aside), 0, p.cupRotZ * (1 - aside) - 0.25 * Math.sin(Math.PI * aside));
           }
 
-          const lift = Math.max(0, pose.rootY);
-          shadow.scale.setScalar(1 - lift * 0.55);
-          shadowMat.opacity = 0.16 * (1 - lift * 1.6);
+          const bk = clamp(p.book, 0, 1);
+          bookPos.set(bookBase.x, bookBase.y + 0.07 * bk, bookBase.z + 0.14 * bk);
+          if (book) {
+            const s = Math.max(0.0001, 1.3 * smooth(bk) * (1 + 0.08 * Math.sin(Math.PI * bk)));
+            book.scale.setScalar(s);
+            book.position.copy(bookPos);
+            // Pages open toward the viewer, tilted back like a book held in the lap.
+            book.rotation.set(-0.5 * bk, Math.PI, 0);
+          }
+
+          aimArm(armPivotL, shoulderL, restDirL, -1, p.armLHold, p.armLX, p.armLY, p.armLZ, bk);
+          aimArm(armPivotR, shoulderR, restDirR, 1, p.armRHold, p.armRX, p.armRY, p.armRZ, bk);
+
+          const lift = Math.max(0, p.rootY);
+          shadow.scale.setScalar(1 - lift * 0.9);
+          shadowMat.opacity = 0.22 * (1 - lift * 2);
         };
 
         // ── Loop ───────────────────────────────────────────────────────────
@@ -858,7 +1035,7 @@ export function Mascot3D({
           if (activity.name !== "idle" && activity.duration > 0 && now - activity.start >= activity.duration) {
             if (hovered && activity.source === "hover") {
               // Keep the curious tilt while the pointer rests on Dash.
-              activity = { ...activity, start: now - activity.duration + 400 };
+              activity = { ...activity, start: now - activity.duration * 0.5 };
             } else {
               resumeMoodOrIdle();
             }
@@ -867,25 +1044,30 @@ export function Mascot3D({
           if (optionsRef.current.animate) {
             computeTarget(now);
             if (reduce) {
-              // Reduced motion: snap to the static expression instead of easing into it.
               for (const key of POSE_KEYS) current[key] = target[key];
             } else {
-              const k = 1 - Math.exp(-dt * 14);
+              const k = 1 - Math.exp(-dt * 12);
               for (const key of POSE_KEYS) current[key] = lerp(current[key], target[key], k);
             }
           } else {
             for (const key of POSE_KEYS) current[key] = IDLE_POSE[key];
           }
 
-          if (reduce && !dirty) {
-            raf = requestAnimationFrame(tick);
-            return;
+          if (reduce || !optionsRef.current.animate) {
+            // Render only when something changed (expression swap, resize).
+            const sig = POSE_KEYS.reduce((s, k) => s + current[k], 0);
+            if (!dirty && sig === lastSig) {
+              raf = requestAnimationFrame(tick);
+              return;
+            }
+            lastSig = sig;
           }
           dirty = false;
           applyPose(current);
           renderer.render(scene, camera);
           raf = requestAnimationFrame(tick);
         };
+        let lastSig = Number.NaN;
 
         const startLoop = () => {
           if (raf || disposed) return;
@@ -896,10 +1078,7 @@ export function Mascot3D({
         // Kick off.
         computeVisible();
         wrap.dataset.dashActivity = "idle";
-        if (moodRef.current && moodRef.current !== "idle") {
-          resumeMoodOrIdle();
-        }
-        // Let the landing / launcher show a little life shortly after appearing.
+        if (moodRef.current && moodRef.current !== "idle") resumeMoodOrIdle();
         const bootTimer = setTimeout(() => scheduleAuto(rand(3500, 7000)), 0);
         startLoop();
         setReady(true);
@@ -918,9 +1097,11 @@ export function Mascot3D({
           wrap.removeEventListener("pointerenter", onEnter);
           wrap.removeEventListener("pointerleave", onLeave);
           wrap.removeEventListener("pointermove", onMove);
-          wrap.removeEventListener("focusin", onFocusIn);
-          wrap.removeEventListener("focusout", onFocusOut);
           wrap.removeEventListener("click", onClick);
+          for (const m of ownedMaterials) m.dispose();
+          blushMat.dispose();
+          blushGeo.dispose();
+          dotTex.dispose();
           envRT.dispose();
           pmrem.dispose();
           shadowGeo.dispose();
@@ -936,7 +1117,7 @@ export function Mascot3D({
       disposed = true;
       disposeFn?.();
     };
-    // Mount once; live options (mood, paused, animate, interactive) flow through refs.
+    // Mount once; live options (mood, animate, interactive) flow through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -949,18 +1130,11 @@ export function Mascot3D({
     <div
       ref={wrapRef}
       role="img"
-      aria-label="Dash, the Klarity research bunny sipping a boba drink"
+      aria-label="Dash, the Klarity research bunny, holding a boba tea"
       data-dash-activity="idle"
-      className={clsx(
-        "relative aspect-[8/9] select-none",
-        interactive && "cursor-pointer",
-        className,
-      )}
+      className={clsx("relative aspect-[8/9] select-none", interactive && "cursor-pointer", className)}
     >
-      <canvas
-        ref={canvasRef}
-        className={clsx("h-full w-full", ready && !failed ? "opacity-100" : "opacity-0")}
-      />
+      <canvas ref={canvasRef} className={clsx("h-full w-full", ready && !failed ? "opacity-100" : "opacity-0")} />
       {failed && <Mascot className="absolute inset-0 h-full w-full" animate={animate} />}
     </div>
   );

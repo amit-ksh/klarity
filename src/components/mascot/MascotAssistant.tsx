@@ -134,7 +134,8 @@ export function MascotAssistant() {
             emitDashActivity("celebrate");
           } else if (status === "failed") {
             emitDashActivity("concerned");
-          } else if (status === "synthesizing" && prev.status === "awaiting-approval") {
+          } else if (prev.status === "awaiting-approval" && moodForStatus(status) === "reading") {
+            // The library was approved and synthesis started.
             emitDashActivity("happy");
           } else if (status === "awaiting-approval" && prev.status === "analyzing") {
             emitDashActivity("curious");

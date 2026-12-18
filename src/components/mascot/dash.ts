@@ -16,6 +16,7 @@ export type DashActivity =
   | "thinking"
   | "sleepy"
   | "boba"
+  | "reading"
   | "wave"
   | "stretch"
   | "celebrate"
@@ -29,29 +30,34 @@ export const DASH_ACTIVITY_PRIORITY = {
   interaction: 5,
 } as const;
 
-/** One-shot durations in ms. `thinking` is persistent when driven by a mood prop. */
+/**
+ * One-shot durations in ms. Mood-driven activities (`reading`, `thinking`,
+ * `curious`) are persistent until the mood changes.
+ */
 export const DASH_ACTIVITY_MS: Record<DashActivity, number> = {
   idle: 0,
-  curious: 2200,
-  happy: 1200,
-  thinking: 2400,
-  sleepy: 3600,
-  boba: 4600,
-  wave: 2100,
-  stretch: 2900,
-  celebrate: 1900,
-  concerned: 2300,
+  curious: 2300,
+  happy: 1300,
+  thinking: 2800,
+  sleepy: 4000,
+  boba: 5200,
+  reading: 7000,
+  wave: 2400,
+  stretch: 4000,
+  celebrate: 2100,
+  concerned: 2500,
 };
 
 /** Weighted autonomous pool. `celebrate` is deliberately rare. */
 export const DASH_AUTONOMOUS_POOL: { activity: DashActivity; weight: number }[] = [
   { activity: "boba", weight: 3 },
-  { activity: "curious", weight: 2.5 },
-  { activity: "stretch", weight: 2 },
-  { activity: "wave", weight: 2 },
+  { activity: "reading", weight: 2.2 },
+  { activity: "curious", weight: 2 },
+  { activity: "stretch", weight: 1.6 },
+  { activity: "wave", weight: 1.6 },
   { activity: "sleepy", weight: 1.2 },
   { activity: "thinking", weight: 1 },
-  { activity: "celebrate", weight: 0.5 },
+  { activity: "celebrate", weight: 0.4 },
 ];
 
 export const DASH_ACTIVITY_EVENT = "klarity:dash-activity";
@@ -91,7 +97,8 @@ export function moodForStatus(status: string | null | undefined): DashActivity {
     case "analyzing":
     case "synthesizing":
     case "writing":
-      return "thinking";
+      // Dash sets the boba down and reads along while the pipeline works.
+      return "reading";
     case "awaiting-approval":
       return "curious";
     default:

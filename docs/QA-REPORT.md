@@ -1,164 +1,172 @@
-# Dash Mascot Upgrade — QA Report
+# Dash Mascot Redesign — QA Report
 
 **Status: PASS**
 
-Scope: the Klarity Dash mascot upgrade kit (`docs/klarity-dash-mascot-kit/`) executed pass by pass, then refined through six observe → critique → implement → browser-test cycles against the running app.
+Scope: a from-scratch redesign of Dash following the activity board and appearance concept sheet in `docs/klarity-dash-mascot-kit/`. The kit's seven passes were applied to the new model, then refined through nine observe → critique → fix → browser-retest cycles against the running app. This replaces the previous report, which covered the earlier sphere-based Dash.
 
 ---
 
-## 1. Baseline audit (Pass 1)
+## 1. Baseline (Pass 1)
 
-**Artwork and source components**
+**What Dash was before this redesign**
 
-| Item | Path | Notes |
+| Item | Finding |
+|---|---|
+| Model | `public/mascot/dash.glb`, 47 nodes. White sphere stack with oversized starey eyes, small lavender-lined ears, whiskers, brows and a purple drink. Body and feet were one mesh with **no arms**. |
+| Expressions | Eyes could only squash vertically, and the only "closed eye" was a flattened sphere. |
+| Activities | Rig-driven head, ears, eyes and cup. "Wave" was a body sway because there were no paws. Boba was a cup lift with closed eyes. |
+| Compared with the boards | Far off-brief: no plush warmth, no pink ears, no scarf, no paws, no milk-tea boba, no book. Flat lighting with hard disc blush. |
+
+**Why it felt cheap.** The look didn't match the concept, arm-based actions weren't possible, eyes couldn't close into `^^` or `‿`, and the props didn't match.
+
+**Kept as-is.** The behaviour architecture was sound and is reused: one priority ladder, the `klarity:dash-activity` event bridge, React Query workflow moods and the assistant launcher. Commands used for every test: `npm run build`, then `KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start` (port 4317), driven with Playwright and system Chrome.
+
+---
+
+## 2. Visual identity (Pass 2): new model
+
+New Dash is built in Blender from primitives by `scripts/mascot/build_dash.py`. The source stays editable and the export is reproducible.
+
+- **Proportions:** chibi. A big rounded head with full cheeks, a pear-shaped seated body, a fluffy tail and round feet with pink pads and toe beans.
+- **Ears:** tall leaf-shaped, with a flush pink inner shell. They pivot from the base.
+- **Face:**
+  - glossy dark eyes with a warm brown lower iris and two catchlights (same side on both eyes, as on the boards)
+  - closed-eye shapes `^^` (happy) and `‿` (resting/content)
+  - small pink nose and cat `w` mouth, plus an open mouth with a tongue
+  - soft gradient blush decals instead of hard discs
+- **Outfit and props:**
+  - lavender neckerchief with a side knot (the Klarity lilac family)
+  - clear boba cup with milk tea, dark pearls against the front wall and a black straw
+  - lavender-blue open book with text lines, hidden until Dash reads
+- **Materials in three.js:**
+  - plush fur uses `MeshPhysicalMaterial` sheen
+  - clear-coated eyes, catchlights that are always bright, and a transparent glass cup
+  - warm key light, lilac fill and pink rim light
+  - soft gradient contact shadow
+- **SVG fallback** (`Mascot.tsx`, shown only without WebGL) restyled to the same identity: pink ears, glossy eyes, cat mouth, scarf, milk-tea boba. Verified with WebGL disabled.
+
+**Rig contract** (node names used by the engine): `Dash`, `HeadPivot`, `Face`, `EarPivotL/R`, `EyeL/R`, `EyeHappyL/R`, `EyeRestL/R`, `MouthW`, `MouthOpen`, `BlushL/R`, `ArmPivotL/R`, `CupPivot`, `BookPivot`, `Scarf`.
+
+---
+
+## 3. Activities, interaction and workflow (Passes 3–5)
+
+| Activity | Trigger | What Dash does |
 |---|---|---|
-| Production 3D model | `public/mascot/dash.glb` | 1.65 MB glTF binary, 46 nodes, 19 materials, no baked animations. Rig nodes: `Dash` (root), `HeadPivot`, `EarL`, `EarR`, `CupPivot`. Facial meshes are separate children of `HeadPivot`: `EyeL/R`, `EyeRingL/R`, `CatchL1/L2/R1/R2`, `BrowL/R`, `Mouth`, `Tongue`, `Nose`, `ToothL/R`, `BlushL/R`, `Whisker*`, `Head`. Cup is a child of `CupPivot`: `CupGlass`, `CupDome`, `CupRimTop/Bottom`, `Straw`, `BobaLiquid`, `Ice0-2`, `Pearl0-5`. Body and feet are a single `Body` mesh. |
-| SVG fallback | `src/components/mascot/Mascot.tsx` | Flat SVG with CSS bob/ear/sip animations, used only if WebGL fails. |
-| 3D renderer | `src/components/mascot/Mascot3D.tsx` | three.js `GLTFLoader` + `RoomEnvironment`; camera at `(0,1.92,8)` looking at `(0,1.82,0)`; ACES tone mapping; supersampled pixel ratio. |
-| Assistant launcher | `src/components/mascot/MascotAssistant.tsx` | Floating button (bottom-right) opens the Dash chat panel; panel header also renders `Mascot3D` (56 px). |
-| Landing usage | `src/app/page.tsx` | Hero `Mascot3D` (`w-56 sm:w-72`). |
-| Onboarding usage | `src/components/onboarding/OnboardingTour.tsx` | 44 px header avatar. |
-| Concept reference | `docs/klarity-dash-mascot-kit/assets/dash-concept-activity-board.png` | Used as inspiration only. **Not** used as production artwork. |
-| Appearance expansion pack | `docs/klarity-dash-mascot-kit/dash-appearance-expansion/` | Reviewed: concept sheet, appearance guide, generation prompts and handoff checklists only — **no production assets**. Not applied (see Limitations). |
+| `idle` | default | breathing, soft sway, irregular blinks (20% double), eye-led gaze shifts, ear twitches, slight cup sway |
+| `boba` | autonomous | lift cup → straw to mouth, head dips, `‿` eyes, cheeks warm, slurp bob → lower → `^^` happy "ahh" |
+| `reading` | autonomous; **persistent while a project is discovering/analyzing/synthesizing/writing** | sets the boba down beside the feet → opens a book → eyes scan the lines → (one-shot) closes it and picks the cup back up |
+| `curious` | hover, keyboard focus, autonomous; persistent while **awaiting approval** | leans in, head tilt, one ear flops, wide eyes, still holding the cup |
+| `thinking` | assistant busy, autonomous | paw to chin, eyes up to the side, head tilt |
+| `wave` | autonomous, every 3rd click, new paper while ready | right paw raised and waving, open smile, blush |
+| `happy` | click/tap, assistant reply, library approved | hop with squash, `^^`, open mouth, paw lift, ear wiggle |
+| `stretch` | autonomous | puts the cup down → both arms out wide, body tall, `‿` eyes, yawn → picks the cup up |
+| `sleepy` | autonomous | `‿` eyes, head droops, ears flop, paw to mouth for a yawn |
+| `celebrate` | **project becomes ready**, rare autonomous | double hop, paw cheer, `^^`, big smile, ear wiggle |
+| `concerned` | **project failed**, assistant error | ears fold back and droop, paws hug the cup to the chest, small "o" mouth, eyes down, cheeks fade |
 
-**Baseline behaviour (before changes)** — commands: `KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 npm run start` on port 4317, inspected with Playwright + system Chrome at 1440×900.
+**Rules**
 
-- Idle: one continuous sine bob and a slow body yaw; ears and cup had small independent sine offsets. **No blinking, no gaze shifts, no ear twitches, no posture changes, no activities.**
-- Hover: the pointer flag mixed in a second sine hop and extra sway — a continuous wiggle while hovered, no one-shot reaction, no gaze toward the pointer.
-- Click: only toggled the assistant panel; the mascot gave no reaction. No pressed state.
-- Focus/keyboard: the launcher was a `<button>` with `aria-label`/`aria-expanded` and the global pink focus ring, but no mascot reaction on focus.
-- Assistant: header and launcher mascots both ran the same idle loop; no thinking/listening state.
-- Workflow: no connection to project state; Dash stayed neutral while papers were discovered, analysed, awaiting approval, synthesising, writing, ready or failed.
-- Reduced motion: the JS loop ignored `prefers-reduced-motion` (only the SVG fallback had CSS guards).
-- Why it felt static: a single open-loop transform driven by two sine waves; every body part was animated at once with no state, no timers, no expressions and no reactions.
-
-**Design system constraints respected**: hard-edged panels, pink for actions/focus only, mint/ember/acid/lilac reserved for evidence/status, no new dependencies (three.js already present), no layout shifts.
-
----
-
-## 2. Summary of changes
-
-- **New behaviour model** (`src/components/mascot/dash.ts`): activity union, priority ladder (interaction 5 > workflow 4 > mood 3 > hover 2 > autonomous 1), per-activity durations, weighted autonomous pool, global `klarity:dash-activity` event bridge, `moodForStatus()` mapping.
-- **Rig-driven animation engine** (`src/components/mascot/Mascot3D.tsx`): the real GLB is rigged at runtime — ear pivots added at the ear bases (outer + inner ear attached together), eyes/rings/catchlights blink as a group, brows raise/tilt, mouth and tongue open, blush scales, cup lifts/tilts, root hops/squashes/leans. One pose blend per frame; no conflicting transforms.
-- **Idle life**: breathing, soft sway, randomized blinks (2.2–6.2 s, 18 % double blinks), gaze shifts every 2.6–6.5 s, occasional ear twitches every 4–9.5 s.
-- **Autonomous activity scheduler**: weighted pool (`boba`, `curious`, `stretch`, `wave`, `sleepy`, `thinking`, rare `celebrate`), no immediate repeats, 9–18 s gaps, first activity 3.5–7 s after mount, interruptible, paused when hidden/offscreen/hovered/mood-active/reduced-motion.
-- **Interactions**: hover plays a one-shot curious tilt + head/body gaze toward the pointer (no retrigger while hovered); click plays happy; keyboard focus plays curious; launcher gets a subtle `active:scale-95` press; assistant open/close behaviour unchanged.
-- **Workflow awareness** (`MascotAssistant.tsx`): subscribes to the real React Query `["project", id]` cache entry; persistent mood while running (`discovering/analyzing/synthesizing/writing` → thinking, `awaiting-approval` → curious); one-shot reactions on genuine transitions (awaiting-approval → synthesizing = happy, → ready = celebrate, → failed = concerned; new papers while ready = wave; new gaps while ready = curious). Secondary reactions are gated so they never overwrite a completion celebration.
-- **Assistant state**: busy = thinking, listening = curious, successful reply = happy, error = concerned. Header avatar shows thinking/curious only (no autonomous pool).
-- **Reduced motion**: autonomous loop disabled, pointer gaze disabled, hover ignored; click/events render a single static peak-expression frame (no transforms), then return to idle.
-- **Performance**: rAF loop stops when offscreen or tab hidden and restarts on visibility; no per-frame allocations; shared GLB clone; geometries/materials no longer disposed on unmount (they are shared across instances); timers/listeners cleaned up.
-
-**Files changed**
-
-- `src/components/mascot/dash.ts` (new)
-- `src/components/mascot/Mascot3D.tsx` (rewritten)
-- `src/components/mascot/MascotAssistant.tsx` (mood, workflow subscription, reply/error reactions, focus reaction, press state)
-- `src/components/onboarding/OnboardingTour.tsx` (decorative avatar: `autonomous={false} interactive={false}`)
-- `docs/QA-REPORT.md` (this report)
-
-Unchanged on purpose: `public/mascot/dash.glb`, `src/components/mascot/Mascot.tsx` (fallback), `src/app/page.tsx`, all API routes.
+- **One pose blend per frame.** Every channel (root, head, ears, arms, eyes, gaze, mouth, blush, cup, book) is eased toward a single target, so nothing fights over a transform.
+- **Priority:** interaction 5 > workflow 4 > mood 3 > hover 2 > autonomous 1.
+- **Scheduling:**
+  - autonomous gaps of 8–16 s, weighted, never repeating back to back
+  - paused while hovered, when a mood is active, offscreen, the tab is hidden, or reduced motion is on
+  - hover has a 1.5 s cooldown and holds the pose while the pointer rests on Dash, without replaying
+- **Arms follow the props.** Held paws aim at the cup sides or book edges, so a lifted cup carries the paws with it. Free poses (wave, cheer, stretch, chin, yawn) blend from that hold.
+- **Interruptions resolve cleanly.** For example, a stretch dispatched mid-read puts the book away and continues.
+- **Workflow moods come only from real state** (the React Query `["project", id]` bundle). Approving now reacts on any awaiting-approval → running transition, not only → `synthesizing`.
 
 ---
 
-## 3. Activity / state inventory
+## 4. Browser test matrix
 
-| Activity | Source | Trigger / duration | Observable pose |
+`npm run test:e2e:dash` (new, `scripts/mascot/qa-dash.mjs`) on the **production build**: **23/23 passed**.
+
+| Check | Result |
+|---|---|
+| analyzing → `reading` mood (launcher) | ✅ |
+| analyzing → awaiting-approval → `curious` | ✅ |
+| Approve via the workspace button → `happy` → `reading` | ✅ |
+| writing → ready → `celebrate` → `idle` | ✅ |
+| analyzing → failed → `concerned`; failure UI still visible | ✅ |
+| Hover → `curious`; click → `happy`; assistant opens | ✅ |
+| Assistant reply renders; header avatar reacts; close works | ✅ |
+| Keyboard focus + Enter opens the assistant | ✅ |
+| Rapid open/close toggles; no console errors | ✅ |
+| Boba sequence returns to idle | ✅ |
+| Mobile 390×844: tap reacts, assistant opens, 0 px horizontal overflow | ✅ |
+| Reduced motion: no autonomous activity in 12 s, hover ignored, click shows a static `^^` expression | ✅ |
+
+Workflow statuses: the inline fixture runtime finishes pipeline steps inside the API call, so the client never sees the intermediate statuses. The harness rewrites only the `status` field of the real project bundle through request routing. Every mood is still driven by the app's own polling code.
+
+Frame-by-frame visual review used Playwright's fake clock to step the animation deterministically, because software WebGL takes seconds per screenshot. Every activity was inspected at its entry, peak and exit, at hero size (288 px), launcher size (80 px), panel-header size (56 px) and on mobile.
+
+Regression: `tsc --noEmit` clean, `next build` succeeded, `npm run test:e2e` **54 passed, 0 failed**.
+
+---
+
+## 5. Accessibility and reduced motion
+
+- The launcher stays a semantic `<button>` with `aria-label` ("Open/Hide Dash assistant"), `aria-expanded`, the global pink focus ring and Enter/Space activation.
+- The canvas wrapper has `role="img"` and a descriptive label. No live region was added for activities, to avoid screen-reader noise.
+- Under `prefers-reduced-motion`:
+  - the autonomous scheduler and pointer gaze are off
+  - reactions swap expression only (eyes, mouth, blush) with no body, arm or prop movement
+  - the canvas renders only when the expression changes
+
+---
+
+## 6. Performance
+
+- One rAF loop per visible instance. It stops when offscreen (`IntersectionObserver`) or the tab is hidden, and restarts on return. Timers and listeners are cleaned up on unmount, and materials, textures and geometry created per instance are disposed.
+- No per-frame allocation in the hot path: a flat numeric pose and reused vectors and quaternions.
+- The GLB is 1.6 MB, about the same as the previous model (1.65 MB). It is loaded once and shared by every instance.
+- No layout shift: the wrapper keeps its `aspect-[8/9]` box, and framing is computed from the model bounds.
+- Not measured: real-GPU frame rate. Testing ran on a software renderer, which isn't representative.
+
+---
+
+## 7. Improvement cycles
+
+| # | Observed in browser | Fix | Retest |
 |---|---|---|---|
-| `idle` | base | always when nothing else runs | breathing, sway, blinks, gaze shifts, ear twitches |
-| `curious` | autonomous / hover / focus / awaiting-approval mood | 2.0–2.2 s (persistent as mood) | head tilt, ears perk, brows raised, glance to pointer |
-| `happy` | click / reply / approval transition | 1.2 s | hop, happy squint, open smile, blush, ear wiggle |
-| `thinking` | autonomous / busy / running project mood | 2.4 s (persistent as mood) | head tilt + look up, one brow, small "o" mouth, slow sway |
-| `boba` | autonomous | 4.6 s | lift cup → tilt head to straw, eyes close, slurp bob, lower, satisfied smile + blush |
-| `sleepy` | autonomous | 3.6 s | eyes close, head droop, ears droop, yawn |
-| `stretch` | autonomous | 2.9 s | tall squash-stretch, head up, ears extend, eyes shut, yawn |
-| `wave` | autonomous / new paper while ready | 2.1 s | greeting sway, ear wave, smile, blush |
-| `celebrate` | autonomous (rare) / project ready | 1.9 s | double hop, happy closed eyes, open smile, blush, ear wiggle, cup lift |
-| `concerned` | failed project / assistant error | 2.3 s | brows worried, eyes wider, small "o" mouth, ears back, slight lean back |
-
-Priority: interaction (5) > workflow/assistant (4) > mood (3) > hover/focus (2) > autonomous (1). `idle` always resolves.
-
----
-
-## 4. Browser test matrix and outcomes
-
-Tested against the production build (`npm run build && npm run start`, port 4317, fixtures + inline runtime) using Playwright with system Chrome (SwiftShader WebGL).
-
-| Scenario | Viewport | Result |
-|---|---|---|
-| Landing idle + autonomous activity | 1440×900 | ✅ blink frames captured (eyes closed), autonomous `curious` observed, no console errors |
-| All 9 non-idle activities via `klarity:dash-activity` event | 1440×900 | ✅ each entered and returned to idle; screenshots reviewed for every activity |
-| Boba sequence frame-by-frame (0.25–4.4 s) | 1440×900 | ✅ lift → eyes close/sip → open → satisfied |
-| Hover on landing mascot | 1440×900 | ✅ `curious` + gaze toward pointer; leaving returns to idle |
-| Click on landing mascot | 1440×900 | ✅ `happy` |
-| Workspace launcher hover / click | 1440×900 | ✅ hover → curious (when no mood), click → happy + assistant opens |
-| Assistant: open, suggestion "List projects", reply, close, rapid toggle | 1440×900 | ✅ opens/closes, reply rendered, activity happy after reply, no errors |
-| Assistant busy → thinking | 1440×900 | ✅ launcher and header both `thinking` while request is in flight |
-| Workflow: awaiting-approval → approve → writing → ready | 1440×900 | ✅ curious (waiting) → thinking (writing) → celebrate (ready) → idle |
-| Keyboard: focus launcher, Enter | 390×844 | ✅ focus → curious, Enter opens assistant, pink focus ring |
-| Mobile landing / workspace / assistant | 390×844 | ✅ no horizontal overflow, launcher and panel fit, no errors |
-| Reduced motion (`prefers-reduced-motion: reduce`) | 1440×900 | ✅ 12 s with no autonomous activity; hover ignored; click shows static happy expression for the duration then idle |
-| Existing E2E regression suite (`npm run test:e2e`) | 4317 | ✅ **54 passed, 0 failed** |
-| Typecheck + production build | — | ✅ `tsc --noEmit` clean, `next build` succeeded |
-
----
-
-## 5. Reduced-motion and accessibility findings
-
-- Autonomous scheduler and pointer gaze are disabled under `prefers-reduced-motion`; the canvas renders on demand only when an expression changes.
-- Reduced-motion reactions use the activity's peak pose snapped in one frame (verified with a screenshot: happy squint + open smile, no movement).
-- Launcher remains a semantic `<button>` with `aria-label` ("Open/Hide Dash assistant"), `aria-expanded`, `title`, global pink `:focus-visible` ring, and Enter/Space activation. Added a focus reaction and a pressed scale.
-- Decorative instances (onboarding avatar, assistant header) are non-interactive and skip the autonomous pool.
-- Mascot canvas wrapper has `role="img"` and an accessible label; no live region was added for activities to avoid screen-reader noise.
-
----
-
-## 6. Performance observations
-
-- One rAF loop per visible instance; loop stops when the wrapper is offscreen (`IntersectionObserver`) or the tab is hidden (`visibilitychange`) and restarts on return.
-- No per-frame object allocation in the hot path; pose is a flat numeric struct blended with an exponential smoother.
-- Workspace normally runs one visible canvas (launcher); the assistant header canvas only renders while the panel is open. Landing runs one canvas.
-- Removed per-unmount geometry/material disposal because the cloned scene shares them across instances; only renderer, environment target and shadow resources are disposed.
-- No layout shift: the canvas wrapper keeps its existing `aspect-[8/9]` box; no console errors in any run.
-
----
-
-## 7. Improvement cycles (observe → critique → implement → retest)
-
-1. **Scale regression caught on first run.** The mascot rendered zoomed into its cup. Cause: pose scale values started at `1` and were applied as `1 + delta`. Fix: scale deltas start at `0`. Retested all activities at full-body framing.
-2. **Boba sip read as cup clipping into the chest.** Cup was lifted 0.26 and pushed back 0.20 into the body. Re-choreographed: small lift (0.12), slight forward move, cup tilt, deeper head tilt to the straw, eyes closed through the sip, satisfied smile and blush on release. Verified with an 8-frame sequence.
-3. **Curious/thinking looked stern.** Brow tilt sign produced inner-down "angry" brows. Flipped the sign for curious and thinking (worried/attentive inner-up) and kept concerned's stronger tilt. Verified by screenshot comparison.
-4. **Completion celebration was overwritten.** The "new gaps" reaction fired in the same update as the `ready` transition and replaced `celebrate`. Gated paper/gap reactions to updates where the project was already ready before and after. Retested: writing → thinking, ready → celebrate → idle.
-5. **Keyboard focus produced no reaction.** `focusin` does not bubble from the button to the nested wrapper. Added an `onFocus` reaction on the launcher button plus a tactile `active:scale-95` press. Verified focus → curious, Enter opens, focus ring visible.
-6. **Reduced-motion click showed no expression.** Snap-to-target happened at `u = 0` where the activity envelope is zero. Reduced motion now evaluates one-shots at their peak (`u = 0.5`) and snaps. Verified static happy frame.
+| 1 | Reading illegible (book faced Dash). Raised arms hidden behind the head. Gaze shifts invisible. | Book opens toward the viewer. Wave, cheer and stretch reach outward so the paws clear the head. Eye travel widened. | Wave, stretch and cheer now read at 80 px |
+| 2 | Book tiny, cream-on-white, covered by the paws | 1.3× book, raised and forward, paws on the bottom corners, text lines on the pages | Reads as "peeking over a book" |
+| 3 | Approving didn't trigger `happy` unless the next status was exactly `synthesizing` | React on any awaiting → running transition. Added a status-routing QA harness. | awaiting → happy → reading → celebrate verified |
+| 4 | During boba the eyes popped open for about 400 ms between sip and "ahh" | `‿` held until `^^` takes over | Sequence flows lift → sip → ahh |
+| 5 | `concerned` almost identical to idle at launcher size | Ears fold back and droop, cup hugged to chest, small "o" mouth, blush fades, slight shiver | Distinct at 80 px |
+| 6 | Hero Dash small and floaty (loose framing). Fur cool grey. | Tighter framing; warmer cream fur and warm key light | Matches the boards' warmth |
+| 7 | Tight framing clipped ears during hops and the set-down cup | Balanced framing with more headroom above | Hop, stretch and reading frames fully in view |
+| 8 | `curious` and `thinking` both used paw-to-chin | Curious leans in with an ear flop and keeps the cup; paw-to-chin is reserved for thinking | Distinct |
+| 9 | SVG fallback still showed the old purple Dash | Restyled to the new identity | Verified with WebGL disabled |
 
 ---
 
 ## 8. Remaining limitations
 
-- **Wave**: the GLB has no arm/paw meshes (body and feet are one mesh), so "wave" is an honest greeting — a friendly side-to-side sway with an ear wave, smile and blush — rather than a raised paw. Adding a paw would require new artwork.
-- **Failed-project reaction**: mapped (`failed` → concerned) and exercised via the event bridge; not triggered through a real pipeline failure in the local fixture run.
-- **Appearance expansion pack** (Cozy / Explorer / Seasonal): contains concept art, prompts and checklists only, with no production-ready transparent assets. It was intentionally not implemented to preserve the production Dash identity and avoid generated stand-ins. The rig is ready for removable accessory layers if approved artwork is produced.
-- **Browser coverage**: verified in Chrome (desktop + mobile viewport). Safari/Firefox were not exercised; WebGL fallback to the SVG mascot is unchanged.
-- **Boba / expressions** are procedural poses of the existing model; no new textures or meshes were added.
+- The book appears with a quick scale-in rather than being pulled from somewhere. Arms have no elbows: they are rounded stubs that pivot at the shoulder, as on the boards.
+- The appearance expansion looks (Cozy hoodie, Explorer hat and satchel, Seasonal Santa hat) aren't built. The rig and build script are ready for removable accessory layers.
+- Verified in Chrome desktop and mobile emulation only; Safari and Firefox weren't run.
+- Real-GPU frame rate isn't measured (see §6).
 
 ---
 
-## 9. Final quality gate
+## 9. Quality gate
 
 | Gate | Result |
 |---|---|
-| Existing Dash identity preserved | ✅ same GLB, materials, proportions, boba cup |
-| Polished at actual app size (56–288 px) | ✅ reviewed at landing, launcher, header and mobile sizes |
-| Idle life subtle and noticeable | ✅ breathing, blink frames captured, gaze, ear twitch |
-| Activities intentional, not a moving sticker | ✅ rig-driven poses (head, ears, eyes, brows, mouth, blush, cup) |
-| Boba sip believable | ✅ multi-beat lift → sip → settle sequence |
-| Hover/click responsive and varied | ✅ curious + pointer gaze, happy hop, press scale, no retrigger |
-| Reactions use real state | ✅ project status transitions, busy/listening/reply/error |
-| Smooth, non-repetitive motion | ✅ cooldowns, no-repeat pool, weighted selection, single pose blend |
-| Reduced motion + keyboard accessible | ✅ verified |
-| No obstruction, layout shift, perf regression | ✅ overflow 0 px, loop pauses offscreen, E2E 54/54 |
-| Existing assistant behaviour intact | ✅ open/close/ask/reply verified |
-| Five browser-based improvement cycles documented | ✅ six cycles above |
-| `docs/QA-REPORT.md` present | ✅ |
+| Dash identity matches the requested concept (plush boba bunny, pink ears, scarf, paws) | ✅ |
+| Polished at real sizes (56–288 px, mobile) | ✅ |
+| Idle life subtle and noticeable | ✅ |
+| Activities are character actions, not a moving sticker | ✅ arms, props, eye shapes |
+| Believable boba sequence | ✅ |
+| Hover and click responsive and varied | ✅ |
+| Reactions use real state only | ✅ |
+| Smooth, non-repetitive motion; interruptions resolve | ✅ |
+| Reduced motion and keyboard | ✅ |
+| No obstruction, layout shift or console errors; E2E green | ✅ |
+| Existing assistant behaviour intact | ✅ |
+| At least five browser-based improvement cycles | ✅ nine |
 
 **PASS**

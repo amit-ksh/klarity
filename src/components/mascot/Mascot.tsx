@@ -26,22 +26,22 @@ export function Mascot({
       <defs>
         <radialGradient id={g("body")} cx="38%" cy="28%" r="82%">
           <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".62" stopColor="#f4f2fc" />
-          <stop offset="1" stopColor="#d9d3f2" />
+          <stop offset=".62" stopColor="#fff3eb" />
+          <stop offset="1" stopColor="#e8dce6" />
         </radialGradient>
         <radialGradient id={g("bodyShade")} cx="50%" cy="35%" r="75%">
           <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".7" stopColor="#eeebfa" />
-          <stop offset="1" stopColor="#cfc7ec" />
+          <stop offset=".7" stopColor="#fbf0ea" />
+          <stop offset="1" stopColor="#e3d6e2" />
         </radialGradient>
         <linearGradient id={g("ear")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c7b8fb" />
-          <stop offset="1" stopColor="#8c74e8" />
+          <stop offset="0" stopColor="#fbc6d2" />
+          <stop offset="1" stopColor="#f29cb0" />
         </linearGradient>
         <linearGradient id={g("liquid")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#b58cf0" />
-          <stop offset=".55" stopColor="#8a57c9" />
-          <stop offset="1" stopColor="#5f348f" />
+          <stop offset="0" stopColor="#f0cc9c" />
+          <stop offset=".55" stopColor="#dca66b" />
+          <stop offset="1" stopColor="#c48a4e" />
         </linearGradient>
         <linearGradient id={g("glass")} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ffffff" stopOpacity=".55" />
@@ -49,16 +49,16 @@ export function Mascot({
           <stop offset="1" stopColor="#ffffff" stopOpacity=".42" />
         </linearGradient>
         <linearGradient id={g("straw")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#d9c9ff" />
-          <stop offset="1" stopColor="#a184ee" />
+          <stop offset="0" stopColor="#3a3742" />
+          <stop offset="1" stopColor="#1d1b22" />
         </linearGradient>
         <radialGradient id={g("cheek")} cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#b6a2f6" stopOpacity=".75" />
-          <stop offset="1" stopColor="#b6a2f6" stopOpacity="0" />
+          <stop offset="0" stopColor="#ff8fab" stopOpacity=".7" />
+          <stop offset="1" stopColor="#ff8fab" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={g("pearl")} cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#7a53b6" />
-          <stop offset="1" stopColor="#3f2564" />
+          <stop offset="0" stopColor="#5a3a2c" />
+          <stop offset="1" stopColor="#21130e" />
         </radialGradient>
         <filter id={g("blur")} x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="6" />
@@ -101,12 +101,23 @@ export function Mascot({
         <circle cx="104" cy="176" r="22" fill={`url(#${g("cheek")})`} />
         <circle cx="216" cy="176" r="22" fill={`url(#${g("cheek")})`} />
 
-        {/* happy closed eyes */}
-        <path d="M114 152 q13 -13 26 0" fill="none" stroke="#332b4d" strokeWidth="5.5" strokeLinecap="round" />
-        <path d="M180 152 q13 -13 26 0" fill="none" stroke="#332b4d" strokeWidth="5.5" strokeLinecap="round" />
+        {/* glossy eyes */}
+        <ellipse cx="124" cy="150" rx="17" ry="20" fill="#1b1212" />
+        <ellipse cx="196" cy="150" rx="17" ry="20" fill="#1b1212" />
+        <ellipse cx="124" cy="158" rx="11" ry="8" fill="#4a2a22" />
+        <ellipse cx="196" cy="158" rx="11" ry="8" fill="#4a2a22" />
+        <circle cx="129" cy="143" r="6" fill="#ffffff" />
+        <circle cx="201" cy="143" r="6" fill="#ffffff" />
+        <circle cx="118" cy="158" r="2.6" fill="#ffffff" />
+        <circle cx="190" cy="158" r="2.6" fill="#ffffff" />
 
-        {/* little smile */}
-        <path d="M150 168 q10 10 20 0" fill="none" stroke="#332b4d" strokeWidth="4.5" strokeLinecap="round" />
+        {/* nose + cat mouth */}
+        <ellipse cx="160" cy="166" rx="6" ry="4.5" fill="#f08fa6" />
+        <path d="M160 170 v5 M151 175 q4.5 5 9 0 q4.5 5 9 0" fill="none" stroke="#3b2326" strokeWidth="2.6" strokeLinecap="round" />
+
+        {/* lavender scarf */}
+        <path d="M92 214 Q160 236 228 214 Q232 226 226 232 Q160 252 94 232 Q88 226 92 214 Z" fill="#a99bea" />
+        <circle cx="200" cy="232" r="10" fill="#a99bea" />
       </g>
 
       {/* boba cup held in front */}
