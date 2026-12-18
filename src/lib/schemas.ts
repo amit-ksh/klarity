@@ -348,11 +348,19 @@ export const UpdateFigureInput = z.object({
 });
 export type UpdateFigureInput = z.infer<typeof UpdateFigureInput>;
 
+/** One row of a chart built from pasted data, keyed by column name. */
+export const ChartRowSchema = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
+
 /** Chart spec stored as JSON in `Figure.source` for kind "chart". */
 export const ChartSpecSchema = z.object({
   type: z.enum(["bar", "line", "scatter"]),
   x: z.string(),
   y: z.string(),
+  /**
+   * Inline rows for charts built from pasted data. When omitted, the chart
+   * reads its rows from the project dataset (older figures keep working).
+   */
+  rows: z.array(ChartRowSchema).max(300).optional(),
 });
 export type ChartSpec = z.infer<typeof ChartSpecSchema>;
 

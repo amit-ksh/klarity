@@ -365,10 +365,18 @@ function ChartDiagram({ source, dataset }: { source: string; dataset: DatasetAna
     spec = null;
   }
   if (!spec) return <p className="text-xs text-ember">Chart spec is invalid.</p>;
-  if (!dataset) {
-    return <p className="text-xs text-muted">Upload a CSV dataset in the Data tab to render this chart.</p>;
+  const rows = (spec.rows?.length
+    ? spec.rows
+    : dataset
+      ? (dataset.sample ?? dataset.preview)
+      : []) as Row[];
+  if (!rows.length) {
+    return (
+      <p className="text-xs text-muted">
+        Paste data in the figure editor or add a dataset in the Data tab to render this chart.
+      </p>
+    );
   }
-  const rows = (dataset.sample ?? dataset.preview) as Row[];
   return <ChartSvg spec={spec} rows={rows} />;
 }
 

@@ -1,7 +1,7 @@
 import type { DatasetAnalysis, GroupTest, NumericSummary, Regression } from "./schemas";
 
-/** Minimal RFC-4180-ish CSV parser (quotes, escaped quotes, CRLF). */
-export function parseCsv(text: string): string[][] {
+/** Minimal RFC-4180-ish delimited parser (quotes, escaped quotes, CRLF). */
+export function parseDelimited(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -22,9 +22,9 @@ export function parseCsv(text: string): string[][] {
       }
       continue;
     }
-    if (ch === '"') {
+    if (ch === '"' && field === "") {
       quoted = true;
-    } else if (ch === ",") {
+    } else if (ch === delimiter) {
       row.push(field);
       field = "";
     } else if (ch === "\n") {
@@ -41,6 +41,48 @@ export function parseCsv(text: string): string[][] {
     rows.push(row);
   }
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
+}
+
+/** Parse CSV text. */
+export function parseCsv(text: string): string[][] {
+  return parseDelimited(text, ",");
+}
+
+/**
+ * Parse tabular text in whatever shape the user pasted it: CSV, tab-separated
+ * (Excel / Sheets clipboard), semicolon-separated, or a Markdown table.
+ */
+export function parseTabularText(text: string): string[][] {
+  const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return [];
+  const lines = normalized
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+
+  // Markdown table: header row with pipes followed by a |---|:---:| separator row.
+  const sepIndex = lines.findIndex((line) =>
+    /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(line),
+  );
+  if (sepIndex > 0 && lines[0].includes("|")) {
+    const splitRow = (line: string) =>
+      line
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((cell) => cell.trim());
+    const rows = [splitRow(lines[0])];
+    for (let i = sepIndex + 1; i < lines.length; i++) rows.push(splitRow(lines[i]));
+    return rows.filter((r) => r.some((c) => c !== ""));
+  }
+
+  const sample = lines.slice(0, 20).join("\n");
+  const tabs = (sample.match(/\t/g) ?? []).length;
+  const semis = (sample.match(/;/g) ?? []).length;
+  const commas = (sample.match(/,/g) ?? []).length;
+  if (tabs > 0 && tabs >= commas && tabs >= semis) return parseDelimited(normalized, "\t");
+  if (semis > commas && semis >= 2) return parseDelimited(normalized, ";");
+  return parseCsv(normalized);
 }
 
 const number = (value: string | undefined) => {
@@ -295,8 +337,9 @@ function groupTests(
 
 /** Descriptive statistics + Pearson correlations for a CSV dataset. */
 export function analyzeCsv(filename: string, text: string): DatasetAnalysis {
-  const rows = parseCsv(text);
-  if (rows.length < 2) throw new Error("The CSV needs a header row and at least one data row.");
+  const rows = parseTabularText(text);
+  if (rows.length < 2) throw new Error("The data needs a header row and at least one data row.");
+  if (rows[0].length > 40) throw new Error("The data has more than 40 columns — split it into smaller tables.");
   const headers = rows[0].map((h, i) => h.trim() || `column_${i + 1}`);
   const data = rows.slice(1, 5001);
   const columns = headers.map((name, i) => {

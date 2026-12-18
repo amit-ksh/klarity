@@ -51,11 +51,11 @@ const STEPS: Step[] = [
   {
     kicker: "3 · Write",
     title: "Paper, Figures & Data",
-    body: "Draft a complete manuscript, add scientific figures and tables, upload a CSV for descriptive statistics, then export in publication formats.",
+    body: "Draft a complete manuscript, add scientific figures and tables, paste or upload data for descriptive statistics, then export in publication formats.",
     bullets: [
       "Paper — draft, edit and export DOCX, PDF, LaTeX, Markdown, JATS XML, BibTeX and RIS.",
-      "Figures — Mermaid diagrams, molecules, charts, tables and uploaded images.",
-      "Data — CSV analysis with descriptive stats and correlations.",
+      "Figures — describe a diagram or paste data and AI builds diagrams, molecules, charts and tables; upload images too.",
+      "Data — paste data or upload a CSV for descriptive stats, correlations and group tests.",
     ],
     tab: "paper",
   },

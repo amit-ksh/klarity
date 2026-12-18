@@ -9,6 +9,8 @@ const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "—");
 export function DataTab({ bundle, onUploaded }: { bundle: ProjectBundle; onUploaded: () => void }) {
   const { dataset } = bundle;
   const [file, setFile] = useState<File | null>(null);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteName, setPasteName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,37 +36,95 @@ export function DataTab({ bundle, onUploaded }: { bundle: ProjectBundle; onUploa
     }
   }
 
+  async function analyzePasted() {
+    if (!pasteText.trim()) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${bundle.project.id}/dataset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: pasteText, filename: pasteName.trim() || undefined }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not analyse the data");
+      setPasteText("");
+      setPasteName("");
+      onUploaded();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <Panel title="Dataset" subtitle="CSV descriptive statistics and Pearson correlations">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1">
-            <span className="label mb-1.5 block">CSV file</span>
-            <input
-              type="file"
-              accept="text/csv,.csv"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
+      <Panel title="Dataset" subtitle="Enter data directly or upload a file — descriptive statistics, correlations and tests">
+        <div className="space-y-5">
+          <div>
+            <span className="label mb-1.5 block">Enter or paste data</span>
+            <textarea
+              name="dataset-paste"
+              rows={7}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              spellCheck={false}
+              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-5 text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+              placeholder={
+                "Paste CSV, tab-separated data (Excel / Google Sheets), a Markdown table or semicolon-separated values.\nFirst row = column names.\n\ne.g.\ngroup,score,confidence\ncontrol,42,0.61\ntreatment,58,0.78"
+              }
             />
-          </label>
-          <Button onClick={upload} loading={uploading} disabled={!file}>
-            Analyse CSV
-          </Button>
+            <div className="mt-2 flex flex-wrap items-end gap-3">
+              <label className="min-w-0 flex-1">
+                <span className="label mb-1.5 block">Dataset name (optional)</span>
+                <input
+                  name="dataset-name"
+                  value={pasteName}
+                  onChange={(e) => setPasteName(e.target.value)}
+                  className="h-10 w-full border border-line bg-panel-2 px-3 text-sm text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+                  placeholder="e.g. Pilot survey results"
+                />
+              </label>
+              <Button onClick={analyzePasted} loading={uploading} disabled={!pasteText.trim()}>
+                Analyse data
+              </Button>
+            </div>
+          </div>
+
+          <div className="border-t border-line pt-4">
+            <span className="label mb-1.5 block">Or upload a CSV file</span>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="min-w-0 flex-1">
+                <input
+                  type="file"
+                  accept="text/csv,.csv"
+                  aria-label="CSV file"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
+                />
+              </label>
+              <Button variant="secondary" onClick={upload} loading={uploading} disabled={!file}>
+                Analyse CSV
+              </Button>
+            </div>
+          </div>
         </div>
         {error && (
           <p className="mt-2 border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
             {error}
           </p>
         )}
-        <p className="mt-2 text-[11px] leading-4 text-muted">
-          Up to 5 MB. The file is analysed in memory; only summary statistics are stored.
+        <p className="mt-3 text-[11px] leading-4 text-muted">
+          Up to 5 MB. The data is analysed in memory; the summary statistics and a sample of up to 200
+          rows (used for charts) are stored with the project.
         </p>
       </Panel>
 
       {!dataset ? (
         <EmptyState
           title="No dataset analysed yet"
-          description="Upload a CSV to get descriptive statistics and correlations. These feed the Methods and Results sections of the full paper."
+          description="Paste your data or upload a CSV to get descriptive statistics, correlations and group tests. These feed the Methods and Results sections of the full paper."
         />
       ) : (
         <>

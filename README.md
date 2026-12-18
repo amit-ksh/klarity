@@ -160,7 +160,8 @@ Known advisory: Inngest bundles Zod 3.x, which has a high-severity DoS advisory.
 - **Verify** on any atomic claim (Library) or evidence link (Evidence) opens a source sheet with the exact excerpt and an **Open source** link. In the review, click a numeric citation **`[n]`** or use the **Sources** panel.
 - **Explore** searches OpenAlex, arXiv and Semantic Scholar from inside a project and adds selected papers straight to the library (`POST /api/projects/[id]/explore`); new papers are analysed automatically, and you can re-run synthesis after ingesting.
 - **Full-text PDFs** (Library, up to 5 MB) are extracted page by page and the paper is re-analysed; claims carry page numbers.
-- **Data** analyses a CSV (up to 5 MB) into descriptive statistics and Pearson correlations.
+- **Data** analyses data pasted straight into the platform or an uploaded CSV (up to 5 MB) — CSV, tab-separated (Excel / Google Sheets), semicolon-separated or Markdown tables — into descriptive statistics, correlations and group tests.
+- **Figures** are created from plain language or pasted data (`POST /api/projects/[id]/figures/generate`): describe a diagram, molecule or reaction, or paste numbers/rows for charts and tables, and AI builds the figure. Compound names are looked up on PubChem; pasted chart/table values are kept exactly as given. Images can still be uploaded.
 - **Paper** drafts a complete manuscript from review, evidence graph, gaps, memory and dataset; references are appended automatically.
 - **Share** creates read-only public links (`/share/<token>`); notes, memory, screening trail, pipeline log, insights and account ids are never exposed. Comments live in the Share tab.
 - **Integrity** checks every reference against OpenAlex (retraction/parody by DOI or title) and runs local flags (missing DOI, preprint, duplicates); results are cached per paper.

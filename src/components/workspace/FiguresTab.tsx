@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { ChartSpec, Figure, FigureKind, ProjectBundle, TableSpec } from "@/lib/schemas";
+import type {
+  ChartSpec,
+  DatasetAnalysis,
+  Figure,
+  FigureKind,
+  ProjectBundle,
+  TableSpec,
+} from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
 import { FigureView, ChartSvg } from "./FigureView";
 
@@ -27,68 +34,11 @@ const input =
 const textarea =
   "w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-5 text-fg placeholder:text-muted focus:border-pink focus:outline-none";
 
-const MERMAID_TEMPLATES: { label: string; source: string }[] = [
-  {
-    label: "Flowchart",
-    source: `flowchart TD
-  A[Research question] --> B[Discover papers]
-  B --> C[Screen & analyse]
-  C --> D[Synthesise evidence]
-  D --> E[Literature review]`,
-  },
-  {
-    label: "Architecture",
-    source: `flowchart LR
-  UI[Next.js workspace] --> API[API routes]
-  API --> DB[(DynamoDB)]
-  API --> WF[Inngest pipeline]
-  WF --> LLM[LLM provider]
-  WF --> OA[OpenAlex / arXiv]`,
-  },
-  {
-    label: "Sequence",
-    source: `sequenceDiagram
-  participant U as Researcher
-  participant K as Klarity
-  participant P as Pipeline
-  U->>K: Ask research question
-  K->>P: Start discovery
-  P-->>K: Papers + insights
-  K-->>U: Review library
-  U->>K: Approve
-  K-->>U: Review, evidence, gaps`,
-  },
-  {
-    label: "ER diagram",
-    source: `erDiagram
-  PROJECT ||--o{ PAPER : contains
-  PROJECT ||--o{ FIGURE : includes
-  PROJECT ||--o{ NOTE : records
-  PROJECT ||--|| REVIEW : synthesises`,
-  },
-  {
-    label: "Mind map",
-    source: `mindmap
-  root((Research question))
-    Theme A
-      Paper 1
-      Paper 2
-    Theme B
-      Paper 3
-    Open gaps
-      Future work`,
-  },
-];
+type CreateKind = "diagram" | "molecule" | "chart" | "table" | "image";
+type StorageKind = "mermaid" | "molecule" | "chart" | "table" | "image";
 
-const MOLECULE_SAMPLES: { label: string; smiles: string }[] = [
-  { label: "Aspirin", smiles: "CC(=O)Oc1ccccc1C(=O)O" },
-  { label: "Caffeine", smiles: "Cn1cnc2c1c(=O)n(C)c(=O)n2C" },
-  { label: "Glucose", smiles: "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O" },
-  { label: "Ethanol", smiles: "CCO" },
-  { label: "Reaction", smiles: "CC(=O)Oc1ccccc1C(=O)O.O>>CC(=O)O.Oc1ccccc1" },
-];
-
-type EditorKind = "mermaid" | "molecule" | "chart" | "table" | "image";
+const storageKind = (kind: CreateKind): StorageKind => (kind === "diagram" ? "mermaid" : kind);
+const createKind = (kind: FigureKind): CreateKind => (kind === "mermaid" ? "diagram" : kind);
 
 function kindLabel(kind: FigureKind) {
   if (kind === "mermaid") return "Diagram";
@@ -98,6 +48,16 @@ function kindLabel(kind: FigureKind) {
   return "Image";
 }
 
+const KINDS: [CreateKind, string][] = [
+  ["diagram", "Diagram"],
+  ["molecule", "Molecule"],
+  ["chart", "Chart"],
+  ["table", "Table"],
+  ["image", "Image"],
+];
+
+type Draft = { source: string; engine: string };
+
 function defaultChartSpec(bundle: ProjectBundle): ChartSpec | null {
   const numeric = bundle.dataset?.numeric ?? [];
   if (!numeric.length) return null;
@@ -106,6 +66,43 @@ function defaultChartSpec(bundle: ProjectBundle): ChartSpec | null {
     x: bundle.dataset?.columns.find((c) => c.type === "text")?.name ?? numeric[0].column,
     y: numeric[0].column,
   };
+}
+
+/** Serialise a chart/table figure's rows as CSV for the edit box. */
+function figureCsv(figure: Figure, dataset: DatasetAnalysis | null | undefined): string {
+  const escape = (v: string | number | null | undefined) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const toCsv = (cols: string[], rows: Record<string, string | number | null>[]) =>
+    [cols.map(escape).join(","), ...rows.map((r) => cols.map((c) => escape(r[c])).join(","))].join("\n");
+
+  try {
+    if (figure.kind === "chart") {
+      const spec = JSON.parse(figure.source) as ChartSpec;
+      if (spec.rows?.length) {
+        return toCsv(Object.keys(spec.rows[0]), spec.rows as Record<string, string | number | null>[]);
+      }
+    }
+    if (figure.kind === "table") {
+      const spec = JSON.parse(figure.source) as TableSpec;
+      const rows = spec.rows.map((row) => {
+        const r: Record<string, string | number | null> = {};
+        spec.columns.forEach((c, i) => (r[c] = row[i] ?? null));
+        return r;
+      });
+      return toCsv(spec.columns, rows);
+    }
+  } catch {
+    /* fall through to the dataset */
+  }
+  if (dataset && (dataset.sample?.length || dataset.preview.length)) {
+    return toCsv(
+      dataset.columns.map((c) => c.name),
+      (dataset.sample ?? dataset.preview) as Record<string, string | number | null>[],
+    );
+  }
+  return "";
 }
 
 export function FiguresTab({
@@ -118,65 +115,91 @@ export function FiguresTab({
   const { project, figures, dataset } = bundle;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [kind, setKind] = useState<EditorKind>("mermaid");
+  const [kind, setKind] = useState<CreateKind>("diagram");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
-  const [source, setSource] = useState(MERMAID_TEMPLATES[0].source);
+  /** Natural-language description or pasted data that the AI turns into a figure. */
+  const [prompt, setPrompt] = useState("");
+  /** Optional extra instruction, e.g. "make it a line chart". */
+  const [instruction, setInstruction] = useState("");
+  /** Generated or edited source waiting to be saved. */
+  const [draft, setDraft] = useState<Draft | null>(null);
+  /** Keep the original source while editing so unchanged figures save as-is. */
+  const [existingSource, setExistingSource] = useState<string | null>(null);
+  /** Initial CSV shown in the edit box, to flag unsaved data edits. */
+  const [editDataInitial, setEditDataInitial] = useState("");
+  const [dataMode, setDataMode] = useState<"paste" | "dataset">("paste");
   const [chartType, setChartType] = useState<ChartSpec["type"]>("bar");
   const [chartX, setChartX] = useState("");
   const [chartY, setChartY] = useState("");
   const [tableColumns, setTableColumns] = useState<string[]>([]);
   const [tableRows, setTableRows] = useState(8);
-  const [pubchemQuery, setPubchemQuery] = useState("");
-  const [pubchemBusy, setPubchemBusy] = useState(false);
-  const [pubchemError, setPubchemError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  const numericColumns = dataset?.numeric.map((n) => n.column) ?? [];
+  const allColumns = dataset?.columns.map((c) => c.name) ?? [];
+  const chartRows = (dataset?.sample ?? dataset?.preview ?? []) as Record<
+    string,
+    string | number | null
+  >[];
 
   function resetEditor() {
     setEditorOpen(false);
     setEditingId(null);
     setTitle("");
     setCaption("");
-    setKind("mermaid");
-    setSource(MERMAID_TEMPLATES[0].source);
+    setKind("diagram");
+    setPrompt("");
+    setInstruction("");
+    setDraft(null);
+    setExistingSource(null);
+    setEditDataInitial("");
+    setDataMode("paste");
     setFile(null);
     setError(null);
-    setPubchemError(null);
+    setGenError(null);
     setTableColumns(dataset?.columns.map((c) => c.name).slice(0, 4) ?? []);
     const spec = defaultChartSpec(bundle);
     setChartType(spec?.type ?? "bar");
     setChartX(spec?.x ?? "");
     setChartY(spec?.y ?? "");
+    setTableRows(8);
   }
 
-  function openCreate(nextKind: EditorKind = "mermaid") {
+  function openCreate(nextKind: CreateKind = "diagram") {
     resetEditor();
     setEditorOpen(true);
     setKind(nextKind);
-    if (nextKind === "mermaid") setSource(MERMAID_TEMPLATES[0].source);
-    if (nextKind === "molecule") setSource(MOLECULE_SAMPLES[0].smiles);
-    if (nextKind === "chart") {
-      const spec = defaultChartSpec(bundle);
-      setChartType(spec?.type ?? "bar");
-      setChartX(spec?.x ?? "");
-      setChartY(spec?.y ?? "");
-    }
-    if (nextKind === "table") {
-      setTableColumns(dataset?.columns.map((c) => c.name).slice(0, 4) ?? []);
-      setTableRows(8);
-    }
+  }
+
+  function switchKind(nextKind: CreateKind) {
+    setKind(nextKind);
+    setDraft(null);
+    setGenError(null);
+    setError(null);
+    setPrompt("");
+    setInstruction("");
+    setDataMode("paste");
   }
 
   function openEdit(figure: Figure) {
     resetEditor();
     setEditorOpen(true);
     setEditingId(figure.id);
-    setKind(figure.kind);
+    setKind(createKind(figure.kind));
     setTitle(figure.title);
     setCaption(figure.caption);
+    setExistingSource(figure.source);
+    setDraft({ source: figure.source, engine: "existing" });
     if (figure.kind === "chart") {
+      setDataMode("paste");
+      const csv = figureCsv(figure, dataset);
+      setPrompt(csv);
+      setEditDataInitial(csv);
       try {
         const spec = JSON.parse(figure.source) as ChartSpec;
         setChartType(spec.type);
@@ -186,6 +209,10 @@ export function FiguresTab({
         /* ignore malformed legacy spec */
       }
     } else if (figure.kind === "table") {
+      setDataMode("paste");
+      const csv = figureCsv(figure, dataset);
+      setPrompt(csv);
+      setEditDataInitial(csv);
       try {
         const spec = JSON.parse(figure.source) as TableSpec;
         setTableColumns(spec.columns);
@@ -193,41 +220,85 @@ export function FiguresTab({
       } catch {
         /* ignore */
       }
-    } else {
-      setSource(figure.source);
     }
   }
 
-  const chartSpec: ChartSpec | null =
-    kind === "chart" && chartX && chartY ? { type: chartType, x: chartX, y: chartY } : null;
+  const datasetChartSpec: ChartSpec | null =
+    !editingId && kind === "chart" && dataMode === "dataset" && chartX && chartY
+      ? { type: chartType, x: chartX, y: chartY }
+      : null;
 
-  const tableSpec: TableSpec | null = (() => {
-    if (kind !== "table" || !dataset || !tableColumns.length) return null;
+  const datasetTableSpec: TableSpec | null = (() => {
+    if (editingId || kind !== "table" || dataMode !== "dataset" || !dataset || !tableColumns.length)
+      return null;
     const rows = (dataset.sample ?? dataset.preview)
       .slice(0, tableRows)
       .map((row) => tableColumns.map((c) => row[c] ?? null));
     return { columns: tableColumns, rows };
   })();
 
-  async function lookupPubchem() {
-    if (!pubchemQuery.trim()) return;
-    setPubchemBusy(true);
-    setPubchemError(null);
+  /** The figure shown in the live preview, or null when nothing can be rendered yet. */
+  const previewFigure: Figure | null = (() => {
+    if (kind === "image") return null;
+    const source =
+      kind === "chart" && datasetChartSpec
+        ? JSON.stringify(datasetChartSpec)
+        : kind === "table" && datasetTableSpec
+          ? JSON.stringify(datasetTableSpec)
+          : draft?.source;
+    if (!source) return null;
+    return {
+      id: "preview",
+      kind: storageKind(kind),
+      title: title || "Preview",
+      caption,
+      source,
+      mime: null,
+      createdAt: "",
+      updatedAt: "",
+    };
+  })();
+
+  async function generate() {
+    if (kind === "image") return;
+    setGenerating(true);
+    setGenError(null);
+    setError(null);
     try {
-      const res = await fetch(`/api/pubchem?query=${encodeURIComponent(pubchemQuery.trim())}`);
+      const isEdit = Boolean(editingId && existingSource);
+      const payload: Record<string, unknown> = { kind };
+      if (kind === "diagram") {
+        payload.input = isEdit ? "" : prompt.trim();
+        payload.instruction = instruction.trim() || undefined;
+      } else if (kind === "molecule") {
+        payload.input = prompt.trim();
+        payload.instruction = isEdit ? prompt.trim() || undefined : instruction.trim() || undefined;
+      } else {
+        payload.input = prompt.trim();
+        payload.instruction = instruction.trim() || undefined;
+      }
+      if (isEdit) payload.existing = existingSource;
+      const res = await fetch(`/api/projects/${project.id}/figures/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       const data = (await res.json().catch(() => ({}))) as {
+        kind?: StorageKind;
+        source?: string;
         title?: string;
-        smiles?: string;
-        formula?: string;
+        caption?: string;
+        engine?: string;
         error?: string;
       };
-      if (!res.ok) throw new Error(data.error ?? "Lookup failed");
-      if (data.smiles) setSource(data.smiles);
+      if (!res.ok || !data.source) throw new Error(data.error ?? "Could not create the figure");
+      setDraft({ source: data.source, engine: data.engine ?? "ai" });
       if (!title.trim() && data.title) setTitle(data.title);
+      if (!caption.trim() && data.caption) setCaption(data.caption);
     } catch (e) {
-      setPubchemError((e as Error).message);
+      setGenError((e as Error).message);
     } finally {
-      setPubchemBusy(false);
+      setGenerating(false);
     }
   }
 
@@ -326,18 +397,35 @@ export function FiguresTab({
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) throw new Error(data.error ?? "Upload failed");
       } else {
-        if (kind === "chart" && !chartSpec) throw new Error("Pick an x and a y column.");
-        if (kind === "table" && !tableSpec) throw new Error("Pick columns and upload a CSV dataset first.");
-        if (kind !== "image" && kind !== "chart" && kind !== "table" && !source.trim())
-          throw new Error("The figure source is empty.");
+        const usesDataset =
+          !editingId && (kind === "chart" || kind === "table") && dataMode === "dataset";
+        if (kind === "chart" && usesDataset && !datasetChartSpec)
+          throw new Error("Pick an x and a y column.");
+        if (kind === "table" && usesDataset && !datasetTableSpec)
+          throw new Error("Pick at least one column to build the table.");
+        if (!usesDataset && kind !== "image" && !draft?.source)
+          throw new Error(
+            `Create the ${kindLabel(storageKind(kind)).toLowerCase()} first, then add it to the project.`,
+          );
+
+        if (
+          editingId &&
+          (kind === "chart" || kind === "table") &&
+          prompt !== editDataInitial &&
+          draft?.engine === "existing"
+        ) {
+          throw new Error(`Click “${generateLabel}” to apply your data changes first.`);
+        }
+
         const nextSource =
-          kind === "chart"
-            ? JSON.stringify(chartSpec)
-            : kind === "table"
-              ? JSON.stringify(tableSpec)
-              : kind === "image"
-                ? undefined
-                : source.trim();
+          kind === "image"
+            ? undefined
+            : kind === "chart" && usesDataset
+              ? JSON.stringify(datasetChartSpec)
+              : kind === "table" && usesDataset
+                ? JSON.stringify(datasetTableSpec)
+                : draft?.source;
+
         if (editingId) {
           const res = await fetch(`/api/projects/${project.id}/figures/${editingId}`, {
             method: "PATCH",
@@ -355,7 +443,7 @@ export function FiguresTab({
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              kind,
+              kind: storageKind(kind),
               title: title.trim(),
               caption: caption.trim(),
               source: nextSource,
@@ -385,12 +473,25 @@ export function FiguresTab({
     }
   }
 
-  const numericColumns = dataset?.numeric.map((n) => n.column) ?? [];
-  const allColumns = dataset?.columns.map((c) => c.name) ?? [];
-  const chartRows = (dataset?.sample ?? dataset?.preview ?? []) as Record<
-    string,
-    string | number | null
-  >[];
+  const hasDataset = Boolean(dataset && (dataset.sample?.length || dataset.preview.length));
+  const usesDatasetMode = !editingId && (kind === "chart" || kind === "table") && dataMode === "dataset";
+  const needsDraft = !usesDatasetMode && kind !== "image";
+  const generateLabel =
+    kind === "diagram"
+      ? editingId
+        ? "Update diagram"
+        : "Create diagram"
+      : kind === "molecule"
+        ? editingId
+          ? "Update structure"
+          : "Create structure"
+        : kind === "chart"
+          ? editingId
+            ? "Rebuild chart"
+            : "Create chart"
+          : editingId
+            ? "Rebuild table"
+            : "Create table";
 
   return (
     <div className="space-y-4">
@@ -405,7 +506,7 @@ export function FiguresTab({
                   Evidence map
                 </Button>
               )}
-              <Button size="sm" onClick={() => openCreate("mermaid")}>
+              <Button size="sm" onClick={() => openCreate("diagram")}>
                 New figure
               </Button>
             </div>
@@ -413,15 +514,7 @@ export function FiguresTab({
         }
       >
         <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["mermaid", "Diagram (Mermaid)"],
-              ["molecule", "Molecule / reaction"],
-              ["chart", "Chart from CSV"],
-              ["table", "Table from CSV"],
-              ["image", "Upload image"],
-            ] as [EditorKind, string][]
-          ).map(([value, label]) => (
+          {KINDS.map(([value, label]) => (
             <button
               key={value}
               type="button"
@@ -433,22 +526,20 @@ export function FiguresTab({
           ))}
         </div>
         <p className="mt-3 text-xs leading-5 text-muted">
-          Diagrams render from Mermaid text (flowcharts, architecture, sequence, ER, mind maps).
-          Molecules render from SMILES — or look up a compound by name or CAS number via PubChem — and
-          reaction SMILES (reactants&gt;&gt;products) render as schemes. Charts and tables use the CSV
-          dataset in the Data tab. Uploaded images (PNG, JPEG, WebP, SVG up to 4 MB) cover structures
-          exported from ChemDraw or PubChem and hand-drawn architectures. Figures can be downloaded as
-          SVG or PNG.
+          Describe what you want or paste your data, and the AI builds the figure for you — flowcharts,
+          process and sequence diagrams, molecular structures and reactions, charts and tables from
+          pasted numbers or text. You can also upload an image (PNG, JPEG, WebP, GIF or SVG up to 4 MB)
+          such as a drawing exported from ChemDraw or PubChem. Figures can be downloaded as SVG or PNG.
         </p>
       </Panel>
 
       {editorOpen && (
         <Panel
-          title={editingId ? "Edit figure" : `New ${kindLabel(kind).toLowerCase()}`}
+          title={editingId ? "Edit figure" : `New ${kindLabel(storageKind(kind)).toLowerCase()}`}
           subtitle={
             editingId
-              ? "Update the title, caption or source"
-              : "Preview updates live; save to add it to the project"
+              ? "Update the title, caption or content"
+              : "Describe or paste what you want, create a preview, then add it to the project"
           }
           action={
             <button type="button" onClick={resetEditor} className="text-xs text-muted hover:text-fg">
@@ -459,23 +550,11 @@ export function FiguresTab({
           <form onSubmit={save} className="space-y-4">
             {!editingId && (
               <div className="flex flex-wrap gap-1">
-                {(
-                  [
-                    ["mermaid", "Diagram"],
-                    ["molecule", "Molecule"],
-                    ["chart", "Chart"],
-                    ["table", "Table"],
-                    ["image", "Image"],
-                  ] as [EditorKind, string][]
-                ).map(([value, label]) => (
+                {KINDS.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
-                    onClick={() => {
-                      setKind(value);
-                      if (value === "mermaid") setSource(MERMAID_TEMPLATES[0].source);
-                      if (value === "molecule") setSource(MOLECULE_SAMPLES[0].smiles);
-                    }}
+                    onClick={() => switchKind(value)}
                     className={`h-8 px-2.5 text-xs transition-colors ${
                       kind === value ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
                     }`}
@@ -510,242 +589,274 @@ export function FiguresTab({
               </label>
             </div>
 
-            {kind === "mermaid" && (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="label">Template</span>
-                  {MERMAID_TEMPLATES.map((t) => (
-                    <button
-                      key={t.label}
-                      type="button"
-                      onClick={() => setSource(t.source)}
-                      className="border border-line px-2 py-0.5 text-xs text-muted hover:border-pink hover:text-fg"
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  name="figure-source"
-                  rows={8}
-                  className={textarea}
-                  value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  spellCheck={false}
-                  aria-label="Mermaid source"
-                />
-                <div className="rounded-[2px] border border-line bg-panel p-4">
-                  <FigureView
-                    projectId={project.id}
-                    dataset={dataset}
-                    figure={{
-                      id: "preview-mermaid",
-                      kind: "mermaid",
-                      title: title || "Preview",
-                      caption,
-                      source,
-                      mime: null,
-                      createdAt: "",
-                      updatedAt: "",
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {kind === "molecule" && (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="label">PubChem lookup</span>
-                  <input
-                    aria-label="Compound name or CAS number"
-                    className="h-8 min-w-[180px] border border-line bg-panel-2 px-2 text-xs text-fg placeholder:text-muted focus:border-pink focus:outline-none"
-                    placeholder="Name or CAS, e.g. ibuprofen"
-                    value={pubchemQuery}
-                    onChange={(e) => setPubchemQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void lookupPubchem();
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    loading={pubchemBusy}
-                    onClick={lookupPubchem}
-                  >
-                    Look up structure
-                  </Button>
-                </div>
-                {pubchemError && <p className="text-xs text-ember">{pubchemError}</p>}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="label">Examples</span>
-                  {MOLECULE_SAMPLES.map((m) => (
-                    <button
-                      key={m.label}
-                      type="button"
-                      onClick={() => setSource(m.smiles)}
-                      className="border border-line px-2 py-0.5 text-xs text-muted hover:border-pink hover:text-fg"
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  name="figure-source"
-                  className={`${input} font-mono`}
-                  value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  placeholder="SMILES, e.g. CC(=O)Oc1ccccc1C(=O)O"
-                  aria-label="SMILES string"
-                  spellCheck={false}
-                />
-                <div className="rounded-[2px] border border-line bg-panel p-4">
-                  <FigureView
-                    projectId={project.id}
-                    dataset={dataset}
-                    figure={{
-                      id: "preview-molecule",
-                      kind: "molecule",
-                      title: title || "Preview",
-                      caption,
-                      source,
-                      mime: null,
-                      createdAt: "",
-                      updatedAt: "",
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {kind === "chart" && (
+            {kind === "diagram" && (
               <div className="space-y-3">
-                {!dataset ? (
-                  <p className="border border-line bg-panel-2 px-3 py-2 text-xs text-muted">
-                    No dataset yet — upload a CSV in the Data tab first, then come back to build a chart.
+                <label className="block">
+                  <span className="label mb-1.5 block">
+                    {editingId ? "Describe the change you want" : "Describe the diagram"}
+                  </span>
+                  <textarea
+                    name="figure-prompt"
+                    rows={5}
+                    className={`${textarea} font-sans text-sm leading-6`}
+                    value={editingId ? instruction : prompt}
+                    onChange={(e) =>
+                      editingId ? setInstruction(e.target.value) : setPrompt(e.target.value)
+                    }
+                    placeholder={
+                      editingId
+                        ? "e.g. Add a screening step after Search, or make the flow left to right. You can also paste new steps (A -> B -> C) to replace it."
+                        : "e.g. A flowchart of my literature review process, or paste the steps one per line:\nQuestion -> Search papers -> Screen -> Synthesise -> Write review"
+                    }
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" loading={generating} onClick={generate}>
+                    {generateLabel}
+                  </Button>
+                  <span className="text-[11px] text-muted">
+                    AI chooses the best diagram type and lays it out.
+                  </span>
+                </div>
+                {genError && (
+                  <p className="border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember" role="alert">
+                    {genError}
                   </p>
-                ) : (
-                  <>
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <label className="block">
-                        <span className="label mb-1.5 block">Chart type</span>
-                        <select
-                          className={input}
-                          value={chartType}
-                          onChange={(e) => setChartType(e.target.value as ChartSpec["type"])}
-                        >
-                          <option value="bar">Bar</option>
-                          <option value="line">Line</option>
-                          <option value="scatter">Scatter</option>
-                        </select>
-                      </label>
-                      <label className="block">
-                        <span className="label mb-1.5 block">X column</span>
-                        <select className={input} value={chartX} onChange={(e) => setChartX(e.target.value)}>
-                          <option value="">Choose…</option>
-                          {allColumns.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="block">
-                        <span className="label mb-1.5 block">Y column</span>
-                        <select className={input} value={chartY} onChange={(e) => setChartY(e.target.value)}>
-                          <option value="">Choose…</option>
-                          {numericColumns.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="rounded-[2px] border border-line bg-panel p-4">
-                      {chartSpec ? (
-                        <ChartSvg spec={chartSpec} rows={chartRows} />
-                      ) : (
-                        <p className="text-xs text-muted">Pick x and y columns to preview the chart.</p>
-                      )}
-                    </div>
-                  </>
                 )}
               </div>
             )}
 
-            {kind === "table" && (
+            {kind === "molecule" && (
               <div className="space-y-3">
-                {!dataset ? (
-                  <p className="border border-line bg-panel-2 px-3 py-2 text-xs text-muted">
-                    No dataset yet — upload a CSV in the Data tab first, then build a table from it.
+                <label className="block">
+                  <span className="label mb-1.5 block">
+                    {editingId ? "Describe the change or replacement" : "Compound, description or reaction"}
+                  </span>
+                  <textarea
+                    name="figure-prompt"
+                    rows={3}
+                    className={`${textarea} font-sans text-sm leading-6`}
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder={
+                      editingId
+                        ? "e.g. Replace with ibuprofen, or show the hydrolysis reaction of aspirin"
+                        : "e.g. ibuprofen, 50-78-2 (CAS), a description like “the ester formed from salicylic acid and acetic acid”, or a reaction like “aspirin hydrolysis”"
+                    }
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" loading={generating} onClick={generate}>
+                    {generateLabel}
+                  </Button>
+                  <span className="text-[11px] text-muted">
+                    Compound names are looked up on PubChem; descriptions and reactions are built with AI.
+                  </span>
+                </div>
+                {genError && (
+                  <p className="border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember" role="alert">
+                    {genError}
                   </p>
-                ) : (
-                  <>
-                    <div>
-                      <span className="label mb-1.5 block">Columns</span>
-                      <div className="flex flex-wrap gap-2">
-                        {allColumns.map((c) => {
-                          const checked = tableColumns.includes(c);
-                          return (
-                            <label
-                              key={c}
-                              className="flex items-center gap-1.5 border border-line bg-panel-2 px-2 py-1 text-xs text-fg"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) =>
-                                  setTableColumns((cols) =>
-                                    e.target.checked
-                                      ? [...cols, c]
-                                      : cols.filter((x) => x !== c),
-                                  )
-                                }
-                              />
-                              {c}
-                            </label>
-                          );
-                        })}
+                )}
+              </div>
+            )}
+
+            {(kind === "chart" || kind === "table") && (
+              <div className="space-y-3">
+                {!editingId && hasDataset && (
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        ["paste", "Paste data"],
+                        ["dataset", `Use project dataset (${dataset!.filename})`],
+                      ] as ["paste" | "dataset", string][]
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => {
+                          setDataMode(value);
+                          setDraft(null);
+                          setGenError(null);
+                        }}
+                        className={`h-8 border px-2.5 text-xs transition-colors ${
+                          dataMode === value
+                            ? "border-pink bg-panel-2 text-fg"
+                            : "border-line text-muted hover:text-fg"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {usesDatasetMode ? (
+                  kind === "chart" ? (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 md:grid-cols-3">
+                        <label className="block">
+                          <span className="label mb-1.5 block">Chart type</span>
+                          <select
+                            className={input}
+                            value={chartType}
+                            onChange={(e) => setChartType(e.target.value as ChartSpec["type"])}
+                          >
+                            <option value="bar">Bar</option>
+                            <option value="line">Line</option>
+                            <option value="scatter">Scatter</option>
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="label mb-1.5 block">X column</span>
+                          <select className={input} value={chartX} onChange={(e) => setChartX(e.target.value)}>
+                            <option value="">Choose…</option>
+                            {allColumns.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="label mb-1.5 block">Y column</span>
+                          <select className={input} value={chartY} onChange={(e) => setChartY(e.target.value)}>
+                            <option value="">Choose…</option>
+                            {numericColumns.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <div className="rounded-[2px] border border-line bg-panel p-4">
+                        {datasetChartSpec ? (
+                          <ChartSvg spec={datasetChartSpec} rows={chartRows} />
+                        ) : (
+                          <p className="text-xs text-muted">Pick x and y columns to preview the chart.</p>
+                        )}
                       </div>
                     </div>
-                    <label className="block max-w-[200px]">
-                      <span className="label mb-1.5 block">Rows (max 100)</span>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <span className="label mb-1.5 block">Columns</span>
+                        <div className="flex flex-wrap gap-2">
+                          {allColumns.map((c) => {
+                            const checked = tableColumns.includes(c);
+                            return (
+                              <label
+                                key={c}
+                                className="flex items-center gap-1.5 border border-line bg-panel-2 px-2 py-1 text-xs text-fg"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    setTableColumns((cols) =>
+                                      e.target.checked ? [...cols, c] : cols.filter((x) => x !== c),
+                                    )
+                                  }
+                                />
+                                {c}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <label className="block max-w-[200px]">
+                        <span className="label mb-1.5 block">Rows (max 100)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          className={input}
+                          value={tableRows}
+                          onChange={(e) =>
+                            setTableRows(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
+                          }
+                        />
+                      </label>
+                      <div className="rounded-[2px] border border-line bg-panel p-4">
+                        {datasetTableSpec ? (
+                          <FigureView
+                            projectId={project.id}
+                            dataset={dataset}
+                            figure={{
+                              id: "preview-table",
+                              kind: "table",
+                              title: title || "Preview",
+                              caption,
+                              source: JSON.stringify(datasetTableSpec),
+                              mime: null,
+                              createdAt: "",
+                              updatedAt: "",
+                            }}
+                          />
+                        ) : (
+                          <p className="text-xs text-muted">Pick at least one column to preview the table.</p>
+                        )}
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <>
+                    <label className="block">
+                      <span className="label mb-1.5 block">
+                        {kind === "chart"
+                          ? editingId
+                            ? "Data (edit and rebuild to update)"
+                            : "Paste your data"
+                          : editingId
+                            ? "Table data (edit and rebuild to update)"
+                            : "Paste your table"}
+                      </span>
+                      <textarea
+                        name="figure-data"
+                        rows={kind === "table" ? 6 : 7}
+                        className={textarea}
+                        value={prompt}
+                        onChange={(e) => setPrompt(e.target.value)}
+                        placeholder={
+                          kind === "chart"
+                            ? "CSV, tab-separated (Excel / Google Sheets) or a Markdown table — first row is column names.\n\ne.g.\nYear,Accuracy\n2021,0.71\n2022,0.78\n2023,0.84"
+                            : "CSV, tab-separated, a Markdown table, or a paragraph describing results.\n\ne.g.\nStudy,Year,Sample size,Outcome\nSmith et al.,2022,120,Improved"
+                        }
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="label mb-1.5 block">Tell the AI what you want (optional)</span>
                       <input
-                        type="number"
-                        min={1}
-                        max={100}
+                        name="figure-instruction"
                         className={input}
-                        value={tableRows}
-                        onChange={(e) =>
-                          setTableRows(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
+                        value={instruction}
+                        onChange={(e) => setInstruction(e.target.value)}
+                        placeholder={
+                          kind === "chart"
+                            ? "e.g. line chart of Accuracy by Year"
+                            : "e.g. title it “Summary of included studies”"
                         }
                       />
                     </label>
-                    <div className="rounded-[2px] border border-line bg-panel p-4">
-                      {tableSpec ? (
-                        <FigureView
-                          projectId={project.id}
-                          dataset={dataset}
-                          figure={{
-                            id: "preview-table",
-                            kind: "table",
-                            title: title || "Preview",
-                            caption,
-                            source: JSON.stringify(tableSpec),
-                            mime: null,
-                            createdAt: "",
-                            updatedAt: "",
-                          }}
-                        />
-                      ) : (
-                        <p className="text-xs text-muted">Pick at least one column to preview the table.</p>
-                      )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" size="sm" loading={generating} onClick={generate}>
+                        {generateLabel}
+                      </Button>
+                      <span className="text-[11px] text-muted">
+                        {editingId && prompt !== editDataInitial && draft?.engine === "existing"
+                          ? "Data changed — click the button to rebuild the figure before saving."
+                          : kind === "chart"
+                            ? "AI picks the chart type and axes from your data; your numbers are used exactly as pasted."
+                            : "Your pasted values are kept exactly; AI only helps when you give prose instead of rows."}
+                      </span>
                     </div>
+                    {genError && (
+                      <p className="border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember" role="alert">
+                        {genError}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
@@ -769,7 +880,29 @@ export function FiguresTab({
                     </span>
                   </label>
                 )}
-                {editingId && <Tag tone="lilac">Image content cannot be replaced — delete and re-upload to change it.</Tag>}
+                {editingId && (
+                  <Tag tone="lilac">Image content cannot be replaced — delete and re-upload to change it.</Tag>
+                )}
+              </div>
+            )}
+
+            {previewFigure && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="label">Preview</span>
+                  {draft?.engine && draft.engine !== "existing" && (
+                    <span className="text-[11px] text-muted">
+                      {draft.engine === "pubchem"
+                        ? "Structure from PubChem"
+                        : draft.engine === "llm"
+                          ? "Created with AI"
+                          : "Built from your input"}
+                    </span>
+                  )}
+                </div>
+                <div className="rounded-[2px] border border-line bg-panel p-4">
+                  <FigureView projectId={project.id} dataset={dataset} figure={previewFigure} />
+                </div>
               </div>
             )}
 
@@ -779,11 +912,7 @@ export function FiguresTab({
               </p>
             )}
 
-            <Button
-              type="submit"
-              loading={busy}
-              disabled={(kind === "chart" || kind === "table") && !dataset}
-            >
+            <Button type="submit" loading={busy} disabled={needsDraft && !draft?.source}>
               {editingId ? "Save changes" : "Add figure"}
             </Button>
           </form>
@@ -793,7 +922,7 @@ export function FiguresTab({
       {figures.length === 0 ? (
         <EmptyState
           title="No figures yet"
-          description="Create a diagram, molecule or chart, or upload an image. Figures are numbered in order and added to the Figures section of the manuscript."
+          description="Describe a diagram or paste data and let AI create the figure, or upload an image. Figures are numbered in order and added to the Figures section of the manuscript."
         />
       ) : (
         <div className="space-y-4">
