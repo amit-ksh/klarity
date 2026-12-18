@@ -174,8 +174,13 @@ export const synthesizeEvidence = inngest.createFunction(
     );
     await step.run("evidence-graph", () => pipe.buildGraphStep(projectId));
     await step.run("gap-finder", () => pipe.findGapsStep(projectId));
+    // Two durable steps: the draft LLM call and the citation check each get
+    // their own 60s request budget instead of sharing one.
+    const draft = await step.run("write-review-draft", () =>
+      pipe.writeReviewDraftStep(projectId, variant),
+    );
     const review = await step.run("write-review", () =>
-      pipe.writeReviewStep(projectId, variant, runId ?? null),
+      pipe.finalizeReviewStep(projectId, variant, runId ?? null, draft),
     );
     await step.run("finalize", () => pipe.finalizeProject(projectId, review));
     return { coverage: review.coverage, variant: review.variant };

@@ -6,9 +6,12 @@ import {
   analyzePaper,
   buildEvidenceGraph,
   digestMemory,
+  finalizeReviewDraft,
   findGaps,
   writeManuscript,
   writeReview,
+  writeReviewDraft,
+  type ReviewDraft,
   type ReviewVariant,
 } from "./ai/intelligence";
 import { PaperSchema } from "./schemas";
@@ -221,26 +224,9 @@ export async function findGapsStep(projectId: string) {
   return gaps;
 }
 
-export async function writeReviewStep(
-  projectId: string,
-  variant: ReviewVariant,
-  experimentRunId: string | null = null,
-): Promise<Review> {
+async function loadReviewContext(projectId: string) {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-
-  // Inngest may retry a step after its side effects (review saved + log) have
-  // completed but before the step result is acknowledged. Reuse the saved
-  // review instead of paying for another LLM call and looping forever.
-  const existing = await repo.getReview(projectId);
-  if (existing && existing.variant === variant) {
-    await repo.log(projectId, "write-review", `Reusing saved ${variant} review`, {
-      primitive: "step.run",
-      level: "warn",
-    });
-    return existing;
-  }
-
   const [papersRaw, insights, graph, gaps] = await Promise.all([
     repo.listPapers(projectId),
     repo.listInsights(projectId),
@@ -252,7 +238,46 @@ export async function writeReviewStep(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.citations - a.citations,
   );
   if (!graph) throw new Error("Evidence graph missing");
-  const review = await writeReview(variant, project.question, papers, insights, graph, gaps);
+  return { question: project.question, papers, insights, graph, gaps };
+}
+
+/**
+ * Durable step 1 of the review: the LLM draft alone. Each LLM call gets its own
+ * function invocation so a slow model never pushes one request past the route's
+ * maxDuration. Returns null when a saved review can be reused.
+ */
+export async function writeReviewDraftStep(
+  projectId: string,
+  variant: ReviewVariant,
+): Promise<ReviewDraft | null> {
+  // Inngest may retry a step after its side effects (review saved + log) have
+  // completed but before the step result is acknowledged. Reuse the saved
+  // review instead of paying for another LLM call and looping forever.
+  const existing = await repo.getReview(projectId);
+  if (existing && existing.variant === variant) {
+    await repo.log(projectId, "write-review", `Reusing saved ${variant} review`, {
+      primitive: "step.run",
+      level: "warn",
+    });
+    return null;
+  }
+  const ctx = await loadReviewContext(projectId);
+  return writeReviewDraft(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps);
+}
+
+/** Durable step 2: citation check (at most one stricter retry), references, save. */
+export async function finalizeReviewStep(
+  projectId: string,
+  variant: ReviewVariant,
+  experimentRunId: string | null,
+  draft: ReviewDraft | null,
+): Promise<Review> {
+  const existing = await repo.getReview(projectId);
+  if (existing && existing.variant === variant) return existing;
+  const ctx = await loadReviewContext(projectId);
+  const review = draft
+    ? await finalizeReviewDraft(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps, draft)
+    : await writeReview(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps);
   const withRun: Review = { ...review, experimentRunId };
   await repo.saveReview(projectId, withRun);
   await repo.log(
@@ -262,6 +287,15 @@ export async function writeReviewStep(
     { primitive: "group.experiment" },
   );
   return withRun;
+}
+
+export async function writeReviewStep(
+  projectId: string,
+  variant: ReviewVariant,
+  experimentRunId: string | null = null,
+): Promise<Review> {
+  const draft = await writeReviewDraftStep(projectId, variant);
+  return finalizeReviewStep(projectId, variant, experimentRunId, draft);
 }
 
 export async function finalizeProject(projectId: string, review: Review) {

@@ -337,18 +337,19 @@ function heuristicGaps(question: string, papers: Paper[], insights: PaperInsight
 
 export type ReviewVariant = "thematic" | "debate";
 
-export async function writeReview(
+/** Output of the first review step — persisted by Inngest between durable steps. */
+export type ReviewDraft = { markdown: string; engine: "llm" | "heuristic" };
+
+function reviewPrompt(
   variant: ReviewVariant,
   question: string,
   papers: Paper[],
-  insights: PaperInsight[],
+  ins: Map<string, PaperInsight>,
   graph: EvidenceGraph,
   gaps: Gap[],
-): Promise<Review> {
-  const ref = new Map(papers.map((p, i) => [p.id, i + 1]));
-  const ins = new Map(insights.map((i) => [i.paperId, i]));
-  const cite = (id: string) => `[${ref.get(id)}]`;
-
+  ref: Map<string, number>,
+  cite: (id: string) => string,
+) {
   const style =
     variant === "thematic"
       ? "Organise the review by theme. Each theme gets a '##' heading, synthesises agreement first then nuance."
@@ -367,11 +368,43 @@ Research gaps:
 ${gaps.map((g) => `- ${g.title}: ${g.rationale}`).join("\n")}
 
 Write ~600-900 words: '# ' title, short introduction, body, a '## Research gaps and future directions' section, and a brief conclusion. Do not include the reference list; it is appended automatically.`;
+  return { system, user };
+}
 
-  const { value: firstDraft, engine: firstEngine } = await withFallback(
+/** First durable step: one LLM call (or heuristic) for the draft. */
+export async function writeReviewDraft(
+  variant: ReviewVariant,
+  question: string,
+  papers: Paper[],
+  insights: PaperInsight[],
+  graph: EvidenceGraph,
+  gaps: Gap[],
+): Promise<ReviewDraft> {
+  const ref = new Map(papers.map((p, i) => [p.id, i + 1]));
+  const ins = new Map(insights.map((i) => [i.paperId, i]));
+  const cite = (id: string) => `[${ref.get(id)}]`;
+  const { system, user } = reviewPrompt(variant, question, papers, ins, graph, gaps, ref, cite);
+  const { value, engine } = await withFallback(
     () => llmText({ maxTokens: 5000, system, user }),
     () => heuristicReview(variant, question, papers, ins, graph, gaps, cite),
   );
+  return { markdown: value, engine };
+}
+
+/** Second durable step: verify citations (one stricter retry if needed) and append references. */
+export async function finalizeReviewDraft(
+  variant: ReviewVariant,
+  question: string,
+  papers: Paper[],
+  insights: PaperInsight[],
+  graph: EvidenceGraph,
+  gaps: Gap[],
+  draft: ReviewDraft,
+): Promise<Review> {
+  const ref = new Map(papers.map((p, i) => [p.id, i + 1]));
+  const ins = new Map(insights.map((i) => [i.paperId, i]));
+  const cite = (id: string) => `[${ref.get(id)}]`;
+  const { system, user } = reviewPrompt(variant, question, papers, ins, graph, gaps, ref, cite);
 
   const citedIds = (text: string) => {
     const cited = new Set(
@@ -382,8 +415,8 @@ Write ~600-900 words: '# ' title, short introduction, body, a '## Research gaps 
     return papers.filter((p) => cited.has(ref.get(p.id)!)).map((p) => p.id);
   };
 
-  let markdown = firstDraft;
-  let engine = firstEngine;
+  let markdown = draft.markdown;
+  let engine = draft.engine;
   let citedPaperIds = citedIds(markdown);
 
   // A review without citations is not a literature review. Ask once more with a
@@ -426,6 +459,18 @@ Write ~600-900 words: '# ' title, short introduction, body, a '## Research gaps 
     experimentRunId: null,
     references: papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
   };
+}
+
+export async function writeReview(
+  variant: ReviewVariant,
+  question: string,
+  papers: Paper[],
+  insights: PaperInsight[],
+  graph: EvidenceGraph,
+  gaps: Gap[],
+): Promise<Review> {
+  const draft = await writeReviewDraft(variant, question, papers, insights, graph, gaps);
+  return finalizeReviewDraft(variant, question, papers, insights, graph, gaps, draft);
 }
 
 function heuristicReview(
