@@ -1,12 +1,16 @@
 [
-  { "id": "01-intro", "text": "Meet Klarity — the research workspace for PhD students. One question in. A living literature review out." },
-  { "id": "02-ask", "text": "Start with a research question. Klarity searches OpenAlex and arXiv, and pulls the most relevant papers into your library." },
-  { "id": "03-analyse", "text": "Every paper gets its own A.I. reviewer. They run in parallel on a durable Inngest workflow, and the most-cited papers go first." },
-  { "id": "04-approve", "text": "Then the workflow pauses, and waits for you. Check the library, and approve it." },
-  { "id": "05-synth", "text": "Now Klarity synthesises the evidence: every step is retried on its own, and traced, so nothing is lost." },
-  { "id": "06-evidence", "text": "See where the studies agree, where they contradict each other, and how strong the consensus really is." },
-  { "id": "07-gaps", "text": "Find the research gaps nobody has filled yet." },
-  { "id": "08-review", "text": "And get a citation-backed literature review, where every claim links straight back to its source." },
-  { "id": "09-monitor", "text": "Klarity keeps watching, too. New papers are checked on a schedule, so your review never goes stale." },
-  { "id": "10-outro", "text": "Klarity. Your research — connected, and understood. Start your first project free." }
+  { "id": "s01-intro", "text": "This is Klarity, a research workspace for PhD students. Ask one question, and Klarity reads the literature with you, so every citation opens the exact sentence it came from." },
+  { "id": "s02-ask", "text": "Start a project with your research question. Klarity searches OpenAlex and arXiv, and pulls the most relevant papers into your library." },
+  { "id": "s03-library", "text": "Every paper gets its own A.I. reviewer: objective, methods, findings, limitations and claims, with the most-cited papers pinned first." },
+  { "id": "s04-approve", "text": "Then Klarity waits for you. Nothing is synthesised until you approve the library." },
+  { "id": "s05-screen", "text": "Screen papers the PRISMA way. Include, exclude, or maybe, with a reason, and turn the flow diagram into a figure with one click." },
+  { "id": "s06-evidence", "text": "Evidence groups the claims into themes, and shows where studies support or contradict each other. Verify any claim against its source." },
+  { "id": "s07-gaps", "text": "Gaps shows what nobody has answered yet: contradictions, missing populations, and methods worth trying." },
+  { "id": "s08-review", "text": "The literature review is written from your approved library. Click any citation, and the source sentence opens right beside it." },
+  { "id": "s09-paper", "text": "When you're ready, draft the full paper, from abstract to references, with pre-submission checks and suggested venues." },
+  { "id": "s10-figures", "text": "Figures stay with the project: the PRISMA flow, charts from your data, diagrams, molecules and tables." },
+  { "id": "s11-dash", "text": "Or just ask Dash, your research bunny. Type or talk, and Dash runs the workspace for you, like checking every reference for retractions." },
+  { "id": "s12-share", "text": "Share a link that's read-only, open for comments, or lets a co-author edit the draft. Your supervisor can select any passage, and comment right on it." },
+  { "id": "s13-monitor", "text": "And Klarity keeps watching. New papers are checked on a schedule, so your review never goes stale." },
+  { "id": "s14-outro", "text": "Klarity. Read less, cite everything. Start your first project free." }
 ]

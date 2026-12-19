@@ -76,7 +76,7 @@ export default function Home() {
             </video>
           </div>
           <p className="mono mt-3 text-ink/45">
-            Recorded on a live run with real inference on a durable Inngest workflow. Waits are sped up.
+            Recorded in the real app with a sample project. Waits are sped up.
           </p>
         </section>
 

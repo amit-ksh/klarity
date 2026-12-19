@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Final demo: ElevenLabs voiceover -> record to its timing -> assemble -> copy into the app.
-# Needs: app on :4317 (INNGEST_DEV=1 KLARITY_RUNTIME=inngest KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 KLARITY_BILLING_TEST=1) + Inngest Dev Server on :8288
+# Needs: app on :4317 (KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 LLM_API_KEY=) and ELEVENLABS_KEYS_FILE or ELEVENLABS_API_KEY
 set -euo pipefail
 cd "$(dirname "$0")"
 node tts.mjs

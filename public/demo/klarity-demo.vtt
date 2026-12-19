@@ -1,41 +1,57 @@
 WEBVTT
 
 1
-00:00:00.250 --> 00:00:07.433
-Meet Klarity — the research workspace for PhD students. One question in. A living literature review out.
+00:00:00.250 --> 00:00:12.971
+This is Klarity, a research workspace for PhD students. Ask one question, and Klarity reads the literature with you, so every citation opens the exact sentence it came from.
 
 2
-00:00:08.133 --> 00:00:16.153
-Start with a research question. Klarity searches OpenAlex and arXiv, and pulls the most relevant papers into your library.
+00:00:13.671 --> 00:00:22.631
+Start a project with your research question. Klarity searches OpenAlex and arXiv, and pulls the most relevant papers into your library.
 
 3
-00:00:16.853 --> 00:00:25.447
-Every paper gets its own A.I. reviewer. They run in parallel on a durable Inngest workflow, and the most-cited papers go first.
+00:00:23.331 --> 00:00:32.709
+Every paper gets its own A.I. reviewer: objective, methods, findings, limitations and claims, with the most-cited papers pinned first.
 
 4
-00:00:26.147 --> 00:00:31.424
-Then the workflow pauses, and waits for you. Check the library, and approve it.
+00:00:33.409 --> 00:00:38.660
+Then Klarity waits for you. Nothing is synthesised until you approve the library.
 
 5
-00:00:32.124 --> 00:00:39.778
-Now Klarity synthesises the evidence: every step is retried on its own, and traced, so nothing is lost.
+00:00:39.360 --> 00:00:47.719
+Screen papers the PRISMA way. Include, exclude, or maybe, with a reason, and turn the flow diagram into a figure with one click.
 
 6
-00:00:40.478 --> 00:00:46.643
-See where the studies agree, where they contradict each other, and how strong the consensus really is.
+00:00:48.419 --> 00:00:57.144
+Evidence groups the claims into themes, and shows where studies support or contradict each other. Verify any claim against its source.
 
 7
-00:00:47.343 --> 00:00:50.503
-Find the research gaps nobody has filled yet.
+00:00:57.844 --> 00:01:04.662
+Gaps shows what nobody has answered yet: contradictions, missing populations, and methods worth trying.
 
 8
-00:00:51.203 --> 00:00:56.715
-And get a citation-backed literature review, where every claim links straight back to its source.
+00:01:05.362 --> 00:01:12.963
+The literature review is written from your approved library. Click any citation, and the source sentence opens right beside it.
 
 9
-00:00:57.415 --> 00:01:02.979
-Klarity keeps watching, too. New papers are checked on a schedule, so your review never goes stale.
+00:01:13.663 --> 00:01:21.134
+When you're ready, draft the full paper, from abstract to references, with pre-submission checks and suggested venues.
 
 10
-00:01:03.679 --> 00:01:09.557
-Klarity. Your research — connected, and understood. Start your first project free.
+00:01:21.834 --> 00:01:29.070
+Figures stay with the project: the PRISMA flow, charts from your data, diagrams, molecules and tables.
+
+11
+00:01:29.770 --> 00:01:38.130
+Or just ask Dash, your research bunny. Type or talk, and Dash runs the workspace for you, like checking every reference for retractions.
+
+12
+00:01:38.830 --> 00:01:48.469
+Share a link that's read-only, open for comments, or lets a co-author edit the draft. Your supervisor can select any passage, and comment right on it.
+
+13
+00:01:49.169 --> 00:01:55.255
+And Klarity keeps watching. New papers are checked on a schedule, so your review never goes stale.
+
+14
+00:01:55.955 --> 00:02:00.918
+Klarity. Read less, cite everything. Start your first project free.
