@@ -113,18 +113,22 @@
 }
 
 /* Logo loading animation: the K breathes while the petal blooms — no rotation. */
-.logo-animated .logo-k-part {
+.logo-animated .logo-k-part,
+.logo-hover:hover .logo-k-part {
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation: logo-k-breathe 1.5s ease-in-out infinite;
 }
 .logo-animated .logo-petal-part,
-.logo-animated .logo-petal-facet {
+.logo-animated .logo-petal-facet,
+.logo-hover:hover .logo-petal-part,
+.logo-hover:hover .logo-petal-facet {
   transform-box: fill-box;
   transform-origin: 22% 85%;
   animation: logo-petal-bloom 1.5s ease-in-out infinite;
 }
-.logo-animated .logo-petal-part {
+.logo-animated .logo-petal-part,
+.logo-hover:hover .logo-petal-part {
   animation-delay: 0.08s;
 }
 
@@ -351,4 +355,107 @@
 ::highlight(klarity-comment-active) {
   background-color: rgb(255 62 165 / 0.38);
   color: #fff;
+}
+
+/* ── Landing hero ─────────────────────────────────────────────────────
+   Letters drop in one by one, chips pop, props float. The intro phase
+   ("data-phase=intro") holds everything back while Dash fills the frame. */
+@keyframes hero-letter {
+  0%   { opacity: 0; transform: translateY(0.55em) rotate(8deg); }
+  60%  { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes hero-pop {
+  0%   { opacity: 0; transform: scale(0.4) rotate(var(--r, 0deg)); }
+  70%  { opacity: 1; transform: scale(1.08) rotate(var(--r, 0deg)); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--r, 0deg)); }
+}
+@keyframes hero-rise {
+  0%   { opacity: 0; transform: translateY(28px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes hero-deal {
+  0%   { opacity: 0; transform: translate(70px, -50px) rotate(calc(var(--r, 0deg) + 14deg)); }
+  100% { opacity: 1; transform: rotate(var(--r, 0deg)); }
+}
+@keyframes hero-highlight {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes hero-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--r, 0deg)); }
+  50%      { transform: translate3d(0, -14px, 0) rotate(calc(var(--r, 0deg) + 4deg)); }
+}
+
+.hero-letter,
+.hero-pop,
+.hero-rise,
+.hero-deal {
+  opacity: 0;
+  animation-fill-mode: both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+[data-phase="hero"] .hero-letter {
+  display: inline-block;
+  animation-name: hero-letter;
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+[data-phase="hero"] .hero-pop {
+  animation-name: hero-pop;
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+[data-phase="hero"] .hero-rise {
+  animation-name: hero-rise;
+  animation-duration: 0.8s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-phase="hero"] .hero-deal {
+  animation-name: hero-deal;
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.hero-deal { transform: rotate(var(--r, 0deg)); }
+.hero-highlight {
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+[data-phase="hero"] .hero-highlight {
+  animation: hero-highlight 0.55s cubic-bezier(0.6, 0, 0.2, 1) both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+.hero-letter { display: inline-block; }
+.hero-float {
+  animation: hero-float 7s ease-in-out infinite;
+}
+.hero-float-slow {
+  animation: hero-float 10s ease-in-out infinite;
+}
+/* hand-drawn pink underline under a quoted phrase, inked in after the reveal */
+@keyframes hero-squiggle {
+  from { text-decoration-color: transparent; }
+  to   { text-decoration-color: #ff3ea5; }
+}
+.hero-squiggle {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-decoration-color: transparent;
+}
+[data-phase="hero"] .hero-squiggle {
+  animation: hero-squiggle 0.6s ease-out both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-letter,
+  .hero-pop,
+  .hero-rise,
+  .hero-deal {
+    opacity: 1;
+    animation: none !important;
+  }
+  .hero-highlight { transform: none; animation: none !important; }
+  .hero-squiggle { text-decoration-color: #ff3ea5; }
 }

@@ -168,6 +168,8 @@ export type Mascot3DProps = {
   /** React to pointer hover, focus and click. */
   interactive?: boolean;
   onActivityChange?: (activity: DashActivity) => void;
+  /** Fires once the model is on screen (or the SVG fallback took over). */
+  onReady?: () => void;
 };
 
 /**
@@ -188,6 +190,7 @@ export function Mascot3D({
   autonomous = true,
   interactive = true,
   onActivityChange,
+  onReady,
 }: Mascot3DProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -196,6 +199,10 @@ export function Mascot3D({
   const moodRef = useRef<DashActivity>(mood ?? "idle");
   const optionsRef = useRef({ animate, autonomous, interactive });
   const onActivityRef = useRef(onActivityChange);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
   const applyMoodRef = useRef<((next: DashActivity) => void) | null>(null);
 
   useEffect(() => {
@@ -1009,8 +1016,8 @@ export function Mascot3D({
             const s = Math.max(0.0001, 1.3 * smooth(bk) * (1 + 0.08 * Math.sin(Math.PI * bk)));
             book.scale.setScalar(s);
             book.position.copy(bookPos);
-            // Pages open toward the viewer, tilted back like a book held in the lap.
-            book.rotation.set(-0.5 * bk, Math.PI, 0);
+            // Pages face Dash (the reader), tilted up toward its eyes; the viewer sees the cover.
+            book.rotation.set(0.45 * bk, 0, 0);
           }
 
           aimArm(armPivotL, shoulderL, restDirL, -1, p.armLHold, p.armLX, p.armLY, p.armLZ, bk);
@@ -1082,6 +1089,7 @@ export function Mascot3D({
         const bootTimer = setTimeout(() => scheduleAuto(rand(3500, 7000)), 0);
         startLoop();
         setReady(true);
+        onReadyRef.current?.();
 
         disposeFn = () => {
           clearTimeout(bootTimer);
@@ -1109,7 +1117,10 @@ export function Mascot3D({
           renderer.dispose();
         };
       } catch {
-        if (!disposed) setFailed(true);
+        if (!disposed) {
+          setFailed(true);
+          onReadyRef.current?.();
+        }
       }
     })();
 
