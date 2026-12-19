@@ -232,6 +232,13 @@ export default function Home() {
         <footer className="flex flex-wrap justify-between gap-3 border-t border-ink/15 py-6 pb-24">
           <span className="mono text-ink/45">Klarity — your research, connected.</span>
           <span className="mono text-ink/45">Built for researchers who read too many PDFs.</span>
+          <p className="w-full text-xs leading-5 text-ink/45">
+            Paper data from{" "}
+            <a href="https://openalex.org" className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">OpenAlex</a>,{" "}
+            <a href="https://arxiv.org" className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">arXiv</a> and{" "}
+            <a href="https://www.semanticscholar.org/?utm_source=api" className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">Semantic Scholar</a>.
+            Thank you to arXiv for use of its open access interoperability.
+          </p>
         </footer>
       </div>
     </main>

@@ -160,6 +160,13 @@ export function ExploreTab({
           Search any topic — narrower keywords usually return better matches. Selected papers are
           analysed with your research question and added to the library.
         </p>
+        <p className="mt-1 text-[11px] leading-4 text-muted">
+          Paper data from{" "}
+          <a href="https://openalex.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">OpenAlex</a>,{" "}
+          <a href="https://arxiv.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">arXiv</a> and{" "}
+          <a href="https://www.semanticscholar.org/?utm_source=api" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">Semantic Scholar</a>.
+          Thank you to arXiv for use of its open access interoperability.
+        </p>
         {error && (
           <p className="mt-3 border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember" role="alert">
             {error}
