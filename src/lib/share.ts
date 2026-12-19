@@ -9,6 +9,7 @@ export const stripAuthorId = (comment: SharedComment): SharedComment => ({
   targetId: comment.targetId,
   authorName: comment.authorName,
   body: comment.body,
+  quote: comment.quote ?? null,
   createdAt: comment.createdAt,
 });
 

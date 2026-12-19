@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic";
 
 const EditManuscriptInput = z.object({
   markdown: z.string().trim().min(20).max(200_000),
+  /** Version the editor started from; a newer stored draft returns 409 instead of being overwritten. */
+  baseVersion: z.string().max(64).optional(),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -32,7 +34,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
     return NextResponse.json({ error: "The draft is too short or too long" }, { status: 400 });
   }
 
-  const manuscript = await repo.updateManuscriptMarkdown(link.projectId, parsed.data.markdown);
+  let manuscript;
+  try {
+    manuscript = await repo.updateManuscriptMarkdown(
+      link.projectId,
+      parsed.data.markdown,
+      parsed.data.baseVersion,
+    );
+  } catch (e) {
+    if (e instanceof repo.ManuscriptConflict) {
+      return NextResponse.json(
+        { error: "Someone else saved a newer version of this draft", manuscript: e.current },
+        { status: 409 },
+      );
+    }
+    throw e;
+  }
   if (!manuscript) {
     return NextResponse.json({ error: "No manuscript draft to edit yet" }, { status: 404 });
   }

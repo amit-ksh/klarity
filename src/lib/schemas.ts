@@ -412,6 +412,8 @@ export const CommentSchema = z.object({
   /** null for comments left by a guest through a share link */
   authorId: z.string().nullable().default(null),
   body: z.string().min(1).max(4000),
+  /** Text the commenter selected in the review or manuscript, when the comment is anchored to it. */
+  quote: z.string().max(600).nullable().default(null),
   createdAt: z.string(),
 });
 export type Comment = z.infer<typeof CommentSchema>;
@@ -420,6 +422,13 @@ export const CommentInput = z.object({
   target: CommentTargetSchema.default("general"),
   targetId: z.string().nullable().default(null),
   body: z.string().trim().min(1).max(4000),
+  quote: z
+    .string()
+    .trim()
+    .max(600)
+    .nullable()
+    .optional()
+    .transform((q) => (q ? q : null)),
 });
 
 export const GuestCommentInput = CommentInput.extend({

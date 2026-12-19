@@ -16,12 +16,12 @@ const PERMISSIONS: { value: SharePermission; label: string; hint: string }[] = [
   {
     value: "comment",
     label: "Can comment",
-    hint: "View and leave comments on the review, manuscript or figures.",
+    hint: "View, and comment on the review, manuscript or figures — or on any passage they select.",
   },
   {
     value: "edit",
     label: "Can edit draft",
-    hint: "Co-author access: comment and edit the manuscript draft.",
+    hint: "Co-author access: comment, and edit the manuscript draft in place.",
   },
 ];
 
@@ -303,6 +303,11 @@ export function ShareTab({
                     delete
                   </button>
                 </div>
+                {c.quote && (
+                  <blockquote className="mt-2 border-l-2 border-pink/60 pl-2 text-xs italic leading-5 text-muted">
+                    “{c.quote}”
+                  </blockquote>
+                )}
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-fg">{c.body}</p>
               </li>
             ))}

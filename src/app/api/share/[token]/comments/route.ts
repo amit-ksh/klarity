@@ -48,6 +48,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     authorName: parsed.data.authorName,
     authorId: null,
     body: parsed.data.body,
+    quote:
+      parsed.data.target === "review" || parsed.data.target === "manuscript" ? parsed.data.quote ?? null : null,
     createdAt: new Date().toISOString(),
   });
   await repo.saveComment(link.projectId, comment);

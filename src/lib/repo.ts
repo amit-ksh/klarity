@@ -245,9 +245,23 @@ export async function updateReviewMarkdown(projectId: string, markdown: string) 
   return next;
 }
 
-export async function updateManuscriptMarkdown(projectId: string, markdown: string) {
+/** A manuscript's version stamp: when it was last edited, or created if never edited. */
+export const manuscriptVersion = (m: { createdAt: string; editedAt?: string }) => m.editedAt ?? m.createdAt;
+
+export class ManuscriptConflict extends Error {
+  constructor(public current: Manuscript) {
+    super("The draft changed since you opened it");
+  }
+}
+
+/**
+ * Replace the manuscript markdown. When `baseVersion` is given and the stored draft
+ * has moved on since then, throws ManuscriptConflict instead of overwriting.
+ */
+export async function updateManuscriptMarkdown(projectId: string, markdown: string, baseVersion?: string) {
   const cur = await getManuscript(projectId);
   if (!cur) return null;
+  if (baseVersion && manuscriptVersion(cur) !== baseVersion) throw new ManuscriptConflict(cur);
   const next = { ...cur, markdown, editedAt: new Date().toISOString() };
   await db.put(P(projectId), "MANUSCRIPT", next);
   return next;
