@@ -78,4 +78,4 @@ First-time setup, secrets, Inngest and Paddle webhooks: [docs/AMPLIFY.md](docs/A
 
 ## License
 
-[MIT](LICENSE): free to use, modify and sell, including commercially. Keep the copyright notice.
+[PolyForm Noncommercial 1.0.0](LICENSE): free for personal, research, education and other noncommercial use. Commercial use is not permitted without a separate license from the author.
