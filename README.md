@@ -6,7 +6,7 @@
 
 ## Demo
 
-[![Watch the Klarity demo](public/demo/klarity-demo-poster.jpg)](public/demo/klarity-demo.mp4)
+[![Watch the Klarity demo](public/og/klarity-og.png)](public/demo/klarity-demo.mp4)
 
 *Click to watch the narrated walkthrough: question → papers → evidence → gaps → cited review → paper draft.*
 
