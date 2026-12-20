@@ -17,3 +17,58 @@ Klarity is a Next.js 16 app deployed with **AWS Amplify Gen 3** (`aws amplifygen
 - Use **Amplify Gen 3**. Classic Amplify Hosting (Gen 1) documents Next.js 12–15 support; Next.js 16 is outside that range and its SSR runtime does not reliably receive Amplify environment variables.
 - A custom domain can be attached with `aws amplifygen3 domain add <domain> -e production`; add the DNS records it prints at your DNS provider, then verify with `aws amplifygen3 domain verify`.
 - Never commit `.env.local`, `.secrets/` or secret values. Keep secrets in Amplify variables, not in `NEXT_PUBLIC_*` names.
+
+# Step by step
+
+The app is defined by `amplify.jsonc` (hosting + email/password auth); Amplify runs `npm ci` then `npx @aws-amplifygen3/adapter-nextjs` and serves `.amplify/`. Configure your own AWS CLI credentials and region first — the commands below use whatever account, region and profile your CLI is set up for.
+
+## First-time setup
+
+```bash
+# 1. Create the app (if it does not exist yet)
+aws amplifygen3 app create --name klarity
+
+# 2. Set secrets (prompted, never stored in the repo)
+aws amplifygen3 var set LLM_API_KEY --secret --env production
+aws amplifygen3 var set OPENALEX_API_KEY --secret --env production
+aws amplifygen3 var set INNGEST_EVENT_KEY --secret --env production
+aws amplifygen3 var set INNGEST_SIGNING_KEY --secret --env production
+aws amplifygen3 var set PADDLE_API_KEY --secret --env production
+aws amplifygen3 var set PADDLE_WEBHOOK_SECRET --secret --env production
+aws amplifygen3 var set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN <token> --env production
+aws amplifygen3 var set NEXT_PUBLIC_POSTHOG_KEY <project-api-key> --env production
+
+# 3. Non-secret variables (table name, runtime, LLM base/model, limits…) — see .env.example
+aws amplifygen3 var upload <your-env-file> --env production --secrets ""
+```
+
+Data: the production app uses a DynamoDB table with a `pk`/`sk` single-table layout (`KLARITY_TABLE` switches the app from the local file store to DynamoDB).
+
+Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
+
+Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.
+
+## Deploy a change
+
+```bash
+git push origin main
+aws amplifygen3 deploy --env production --yes
+```
+
+Deploys are manual (no git auto-deploy). Environment-variable changes take effect on the next deploy, so redeploy after `var set` / `var upload`. Take the app URL from the CLI output, not from this file.
+
+## Verify a deployment
+
+```bash
+curl -s https://<your-app-url>/api/health
+npm run test:e2e:deployed:smoke     # unauthenticated smoke checks against the live app
+npm run test:dynamo                 # DynamoDB smoke check (uses your configured AWS credentials)
+```
+
+`/api/health` should report `dynamodb`, `llm: true`, `runtime: inngest`, `auth: true`, `billing: true`.
+
+## Production notes
+
+- `LLM_TIMEOUT_MS=180000` is recommended in production so Fireworks has time to finish long manuscript drafts; the manuscript token budget is 9000.
+- `MONITOR_INTERVAL=1d` keeps the literature monitor stable in production; shorten it for demos.
+- Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` / `.secrets/`.
