@@ -296,13 +296,13 @@ export const evidenceLedger = inngest.createFunction(
         { primitive: "batchEvents" },
       );
       if (progress.analyzed >= progress.total) {
-        await repo.updateProject(projectId, { status: "awaiting-approval" });
         await repo.log(
           projectId,
           "await-library-approval",
           "Library ready — approve to synthesise",
           { primitive: "step.waitForEvent" },
         );
+        await repo.updateProject(projectId, { status: "awaiting-approval" });
       }
       return progress;
     });

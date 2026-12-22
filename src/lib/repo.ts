@@ -550,9 +550,11 @@ export async function log(
 /* ── bundle ── */
 
 export async function getBundle(id: string): Promise<ProjectBundle | null> {
+  // Read the status first. Reading everything takes a moment, and a status newer than the
+  // rows around it would claim that work is done whose results are missing here.
+  const project = await getProject(id);
+  if (!project) return null;
   const all = await db.query<unknown>(P(id));
-  const meta = all.find((r) => r.sk === "META");
-  if (!meta) return null;
   const pick = <T>(sk: string) => (all.find((r) => r.sk === sk)?.value as T | undefined) ?? null;
   const pref = <T>(prefix: string) =>
     all.filter((r) => r.sk.startsWith(prefix)).map((r) => r.value as T);
@@ -561,9 +563,9 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
   for (const i of pref<PaperInsight>("INSIGHT#")) insights[i.paperId] = i;
 
   return {
-    project: meta.value as Project,
+    project,
     viewer: null,
-    members: sortMembers(meta.value as Project, pref<ProjectMember>("MEMBER#")),
+    members: sortMembers(project, pref<ProjectMember>("MEMBER#")),
     assignments: pref<PaperAssignment>("ASSIGN#"),
     votes: pref<ScreeningVote>("VOTE#"),
     papers: pref<Paper>("PAPER#").sort(

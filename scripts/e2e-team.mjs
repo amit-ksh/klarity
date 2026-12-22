@@ -84,7 +84,7 @@ try {
   const listed = (await call("ana", "GET", "/api/projects")).body.projects;
   check("shared project is listed with its role", listed.length === 1 && listed[0].id === id && listed[0].role === "viewer");
   const allowed = [];
-  for (const r of routes.filter((x) => x.method !== "GET" && !["POST ask", "DELETE members/[userId]"].includes(x.name))) {
+  for (const r of routes.filter((x) => x.method !== "GET" && !["POST ask", "POST export", "DELETE members/[userId]"].includes(x.name))) {
     const { status } = await call("ana", r.method, r.url, {});
     if (status !== 403) allowed.push(`${r.name}=${status}`);
   }

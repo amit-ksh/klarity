@@ -83,13 +83,13 @@ async function runInlinePipeline(projectId: string) {
 
     await pipe.analyzeAll(projectId, papers, project.question);
 
-    await repo.updateProject(projectId, { status: "awaiting-approval" });
     await repo.log(
       projectId,
       "await-library-approval",
       "Library ready — approve to synthesise",
       { primitive: "step.waitForEvent" },
     );
+    await repo.updateProject(projectId, { status: "awaiting-approval" });
   } catch (e) {
     await fail(projectId, (e as Error).message);
   }
