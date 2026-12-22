@@ -128,6 +128,17 @@ Records are small and independent, so parallel workflow steps never read-modify-
 
 Every change to the review or manuscript goes through `src/lib/history.ts`, which records the version before it replaces the draft. History has its own partition so that polling the project does not load it. Saves by one person within 5 minutes share a version. A save based on an outdated draft returns 409.
 
+### Reference managers
+
+| pk | sk | value |
+|---|---|---|
+| `USER#<userId>` | `REFERENCES#<provider>` | Account name and the encrypted Zotero key or Mendeley tokens |
+| `P#<id>` | `REFLINK` | `ReferenceLink`: the collection this project is kept in step with, and whose account it uses |
+| `P#<id>` | `REFLOCK` | Set while a sync runs |
+| `REFPAIRS#<projectId>` | `<provider>#<collectionId>#<itemKey>` | `{ paperId }`: items already exchanged |
+
+`src/lib/reference-sync.ts` only ever adds. Credentials are sealed with AES-256-GCM under `KLARITY_SECRET`, bound to their owner, and never sent to the browser.
+
 ### Notifications
 
 | pk | sk | value |

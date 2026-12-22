@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useAuthUser } from "@/components/auth/AuthProvider";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { clearProfile, defaultProfile, useProfile } from "@/lib/profile";
 import { Button, Panel, Tag } from "@/components/ui";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 import { AvatarUploader } from "@/components/settings/AvatarUploader";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { ReferenceManagers } from "@/components/settings/ReferenceManagers";
 
 export default function SettingsPage() {
   const { user } = useAuthUser();
@@ -77,6 +78,10 @@ export default function SettingsPage() {
       </Panel>
 
       <NotificationSettings />
+
+      <Suspense>
+        <ReferenceManagers />
+      </Suspense>
 
       <div className="mt-4">
         <BillingPanel />

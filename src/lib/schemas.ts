@@ -562,6 +562,24 @@ export type SharedProject = {
   integrity: IntegrityResult[];
 };
 
+/* ───────────────────────── Reference managers ───────────────────────── */
+
+export const REFERENCE_PROVIDERS = ["zotero", "mendeley"] as const;
+export type ReferenceProvider = (typeof REFERENCE_PROVIDERS)[number];
+/** The collection a project is kept in step with, through one member's account. */
+export type ReferenceLink = {
+  provider: ReferenceProvider;
+  collectionId: string;
+  collectionName: string;
+  userId: string;
+  userName: string;
+  lastSyncAt: string | null;
+};
+export const ReferenceLinkInput = z.object({
+  provider: z.enum(REFERENCE_PROVIDERS),
+  collectionId: z.string().min(1).max(100),
+});
+
 /* ───────────────────────── Notifications ───────────────────────── */
 
 export const NOTIFICATION_KINDS = ["mention", "reply", "comment", "assigned", "papers"] as const;
@@ -717,6 +735,7 @@ export type ProjectBundle = {
   members: ProjectMember[];
   assignments: PaperAssignment[];
   votes: ScreeningVote[];
+  referenceLink: ReferenceLink | null;
   papers: Paper[];
   insights: Record<string, PaperInsight>;
   progress: { analyzed: number; total: number; batches: number };

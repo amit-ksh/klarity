@@ -130,6 +130,7 @@ export async function deleteProject(id: string) {
     ...members.map((m) => db.del(U(m.value.userId), `PROJECT#${id}`)),
     ...invites.map((i) => db.del(INVITE_PK(i.token), "META")),
     deleteHistory(id),
+    db.query(`REFPAIRS#${id}`).then((rows) => Promise.all(rows.map((r) => db.del(`REFPAIRS#${id}`, r.sk)))),
   ]);
   const all = await db.query(P(id));
   const idsOf = (prefix: string) => all.filter((r) => r.sk.startsWith(prefix)).map((r) => r.sk.slice(prefix.length));
@@ -570,6 +571,7 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     members: sortMembers(project, pref<ProjectMember>("MEMBER#")),
     assignments: pref<PaperAssignment>("ASSIGN#"),
     votes: pref<ScreeningVote>("VOTE#"),
+    referenceLink: pick("REFLINK"),
     papers: pref<Paper>("PAPER#").sort(
       (a, b) => Number(b.pinned) - Number(a.pinned) || b.citations - a.citations,
     ),

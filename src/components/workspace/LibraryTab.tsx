@@ -5,6 +5,7 @@ import type { Paper, PaperInsight, ProjectBundle, ProjectMember } from "@/lib/sc
 import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FullTextReader } from "./FullTextReader";
+import { ReferenceSync } from "./ReferenceSync";
 import { statusLabel } from "./status";
 import { Can, useCan } from "./role";
 
@@ -431,7 +432,8 @@ export function LibraryTab({
 
         <Can role="editor">
           <FullTextUpload projectId={project.id} papers={papers} onUploaded={onUploaded} />
-          <ReferenceImport projectId={project.id} onImported={onUploaded} />
+          <ReferenceSync bundle={bundle} onChanged={onUploaded} />
+        <ReferenceImport projectId={project.id} onImported={onUploaded} />
         </Can>
 
         {readerPaper && (
