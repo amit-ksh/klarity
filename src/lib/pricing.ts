@@ -22,6 +22,7 @@ export const PRICING_TIERS: PricingTier[] = [
       "1 research project",
       "25 papers per library",
       "Evidence graph & gap finder",
+      "Project teams",
       "Markdown export",
     ],
     cta: "Start free",
@@ -47,7 +48,6 @@ export const PRICING_TIERS: PricingTier[] = [
     price: "Custom",
     description: "For groups and institutions.",
     features: [
-      "Shared lab workspaces",
       "Institution SSO",
       "Citation styles (APA / IEEE)",
       "Priority support",
