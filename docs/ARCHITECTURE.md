@@ -128,6 +128,19 @@ Records are small and independent, so parallel workflow steps never read-modify-
 
 Every change to the review or manuscript goes through `src/lib/history.ts`, which records the version before it replaces the draft. History has its own partition so that polling the project does not load it. Saves by one person within 5 minutes share a version. A save based on an outdated draft returns 409.
 
+### Notifications
+
+| pk | sk | value |
+|---|---|---|
+| `INBOX#<userId>` | `<ts>#<id>` | `Notification`, the newest 100 per person |
+| `USER#<userId>` | `CONTACT` | `{ email }`, only when the address is confirmed |
+| `USER#<userId>` | `NOTIFY` | Email choices and the unsubscribe token |
+| `USER#<userId>` | `MAILED#<projectId>` | When comments in that project were last emailed |
+| `UNSUBSCRIBE#<token>` | `META` | `{ userId }` |
+| `DIGEST` | `<userId>` | People who want the weekly summary |
+
+`src/lib/notifications.ts` checks membership when it sends, never tells people about their own actions, and never fails the action that caused it. Comment and reply emails are limited to one per project in 10 minutes.
+
 ### Figure assets (uploaded images)
 
 | pk | sk | value |

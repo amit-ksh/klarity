@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from "react";
 
 /** Share and invite tokens grant access, so strip them from URLs, encoded redirects included. */
 const redact = (value: unknown) =>
-  typeof value === "string" ? value.replace(/((?:\/|%2F)(?:invite|share)(?:\/|%2F))[\w-]+/gi, "$1[token]") : value;
+  typeof value === "string" ? value.replace(/((?:\/|%2F)(?:invite|share)(?:\/|%2F)|unsubscribe\?t=)[\w-]+/gi, "$1[token]") : value;
 const redactAll = (props: Record<string, unknown> | undefined) => {
   for (const key of Object.keys(props ?? {})) props![key] = redact(props![key]);
 };

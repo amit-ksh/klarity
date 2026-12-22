@@ -514,6 +514,8 @@ export const CommentSchema = z.object({
   editedAt: z.string().nullable().default(null),
   resolvedAt: z.string().nullable().default(null),
   resolvedBy: z.string().nullable().default(null),
+  /** user ids of the members named with @ in the body */
+  mentions: z.array(z.string()).default([]),
 });
 export type Comment = z.infer<typeof CommentSchema>;
 
@@ -529,20 +531,21 @@ export const CommentInput = z.object({
     .optional()
     .transform((q) => (q ? q : null)),
   parentId: z.string().max(80).nullable().default(null),
+  mentions: z.array(z.string().max(200)).max(20).default([]),
 });
 
 /** Edit your own text, or resolve / reopen a thread. */
 export const UpdateCommentInput = z.union([
-  z.object({ body: z.string().trim().min(1).max(4000) }).strict(),
+  z.object({ body: z.string().trim().min(1).max(4000), mentions: z.array(z.string().max(200)).max(20).default([]) }).strict(),
   z.object({ resolved: z.boolean() }).strict(),
 ]);
 
-export const GuestCommentInput = CommentInput.extend({
+export const GuestCommentInput = CommentInput.omit({ mentions: true }).extend({
   authorName: z.string().trim().min(1).max(80),
 });
 
 /** A comment as shown on a public share page (no internal account id). */
-export type SharedComment = Omit<Comment, "authorId">;
+export type SharedComment = Omit<Comment, "authorId" | "mentions">;
 
 /** Read-only project view served to anyone holding a share link. */
 export type SharedProject = {
@@ -557,6 +560,41 @@ export type SharedProject = {
   dataset: DatasetAnalysis | null;
   comments: SharedComment[];
   integrity: IntegrityResult[];
+};
+
+/* ───────────────────────── Notifications ───────────────────────── */
+
+export const NOTIFICATION_KINDS = ["mention", "reply", "comment", "assigned", "papers"] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export type Notification = {
+  id: string;
+  kind: NotificationKind;
+  projectId: string;
+  projectTitle: string;
+  text: string;
+  detail: string;
+  tab: "share" | "library" | "monitor";
+  at: string;
+  readAt: string | null;
+};
+
+/** Which events are also emailed. Everything always reaches the in-app inbox. */
+export const NotifyPrefsSchema = z.object({
+  mention: z.boolean(),
+  reply: z.boolean(),
+  comment: z.boolean(),
+  assigned: z.boolean(),
+  papers: z.boolean(),
+  digest: z.boolean(),
+});
+export type NotifyPrefs = z.infer<typeof NotifyPrefsSchema>;
+export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
+  mention: true,
+  reply: true,
+  comment: true,
+  assigned: true,
+  papers: true,
+  digest: false,
 };
 
 /* ───────────────────────── Research integrity ───────────────────────── */

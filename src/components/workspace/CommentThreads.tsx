@@ -5,6 +5,7 @@ import { everyStyle } from "@/lib/citation-style";
 import { quoteIsGone } from "@/lib/diff";
 import type { Comment, ProjectBundle } from "@/lib/schemas";
 import { Button, Tag } from "@/components/ui";
+import { MentionText, MentionTextarea, mentionedIn } from "./MentionTextarea";
 import { useCan } from "./role";
 
 const boxClass =
@@ -23,7 +24,7 @@ export function CommentThreads({
   call: Call;
   busy: string | null;
 }) {
-  const { comments, project, review, manuscript, papers, viewer } = bundle;
+  const { comments, project, review, manuscript, papers, viewer, members } = bundle;
   const canEdit = useCan("editor");
   const canComment = useCan("commenter");
   const [showResolved, setShowResolved] = useState(false);
@@ -76,10 +77,10 @@ export function CommentThreads({
             className="mt-2 space-y-2"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (await send(`edit-${c.id}`, `${base}/${c.id}`, "PATCH", { body: text })) setEditing(null);
+              if (await send(`edit-${c.id}`, `${base}/${c.id}`, "PATCH", { body: text, mentions: mentionedIn(text, members) })) setEditing(null);
             }}
           >
-            <textarea aria-label="Edit comment" rows={3} value={text} onChange={(e) => setText(e.target.value)} className={boxClass} />
+            <MentionTextarea aria-label="Edit comment" rows={3} value={text} onValue={setText} members={members} className={boxClass} />
             <div className="flex gap-2">
               <Button size="sm" type="submit" loading={busy === `edit-${c.id}`} disabled={!text.trim()}>
                 Save
@@ -90,7 +91,9 @@ export function CommentThreads({
             </div>
           </form>
         ) : (
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-fg">{c.body}</p>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-fg">
+            <MentionText body={c.body} mentions={c.mentions} members={members} />
+          </p>
         )}
         <div className="mt-1.5 flex gap-3 text-[11px] text-muted">
           {canComment && !c.parentId && !c.resolvedAt && (
@@ -179,17 +182,18 @@ export function CommentThreads({
                   className="ml-4 mt-3 space-y-2 border-l border-line pl-4"
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    if (await send(`reply-${c.id}`, base, "POST", { body: reply, parentId: c.id })) {
+                    if (await send(`reply-${c.id}`, base, "POST", { body: reply, parentId: c.id, mentions: mentionedIn(reply, members) })) {
                       setReply("");
                       setReplyTo(null);
                     }
                   }}
                 >
-                  <textarea
+                  <MentionTextarea
                     aria-label="Reply"
                     rows={2}
                     value={reply}
-                    onChange={(e) => setReply(e.target.value)}
+                    onValue={setReply}
+                    members={members}
                     placeholder={`Reply to ${c.authorName}…`}
                     className={boxClass}
                   />

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CommentInput, CommentSchema } from "@/lib/schemas";
+import { notifyComment } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
 import { displayName, getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
@@ -35,9 +36,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
   }
 
-  const parent = parsed.data.parentId
-    ? (await repo.listComments(id)).find((c) => c.id === parsed.data.parentId && !c.parentId)
-    : null;
+  const comments = parsed.data.parentId ? await repo.listComments(id) : [];
+  const parent = comments.find((c) => c.id === parsed.data.parentId && !c.parentId) ?? null;
   if (parsed.data.parentId && !parent) {
     return NextResponse.json({ error: "That comment was deleted" }, { status: 404 });
   }
@@ -54,8 +54,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     authorName: displayName(access.user),
     authorId: access.userId,
     body: parsed.data.body,
+    mentions: await repo.validMentions(access.project, parsed.data.body, parsed.data.mentions),
     createdAt: new Date().toISOString(),
   });
   await repo.saveComment(id, comment);
+  const thread = parent ? comments.filter((c) => c.id === parent.id || c.parentId === parent.id) : [];
+  await notifyComment(access.project, comment, thread);
   return NextResponse.json({ comment }, { status: 201 });
 }

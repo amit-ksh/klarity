@@ -7,6 +7,7 @@ import { clearProfile, defaultProfile, useProfile } from "@/lib/profile";
 import { Button, Panel, Tag } from "@/components/ui";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 import { AvatarUploader } from "@/components/settings/AvatarUploader";
+import { NotificationSettings } from "@/components/settings/NotificationSettings";
 
 export default function SettingsPage() {
   const { user } = useAuthUser();
@@ -74,6 +75,8 @@ export default function SettingsPage() {
           Edit profile and sign-in methods
         </Link>
       </Panel>
+
+      <NotificationSettings />
 
       <div className="mt-4">
         <BillingPanel />

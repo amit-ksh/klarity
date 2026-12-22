@@ -3,6 +3,7 @@ import * as repo from "./repo";
 import { getEntitlement } from "./billing";
 import { embedLine } from "./embeds";
 import { saveGenerated } from "./history";
+import { notifyNewPapers } from "./notifications";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
   analyzePaper,
@@ -452,5 +453,6 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
       : `Check #${state.checks}: nothing new`,
     { primitive: "step.sleep", level: fresh.length ? "success" : "info" },
   );
+  if (fresh.length) await notifyNewPapers(project, fresh.map((p) => p.title));
   return { newPapers: fresh };
 }

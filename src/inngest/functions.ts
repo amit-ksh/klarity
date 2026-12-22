@@ -2,6 +2,7 @@ import { experiment, group, NonRetriableError, RetryAfterError } from "inngest";
 import { inngest } from "./client";
 import { EV } from "./events";
 import * as repo from "@/lib/repo";
+import { digestRecipients, sendDigest } from "@/lib/notifications";
 import * as pipe from "@/lib/pipeline";
 import type { ReviewVariant } from "@/lib/pipeline";
 
@@ -395,6 +396,20 @@ export const reviewRatedFn = inngest.createFunction(
   },
 );
 
+/* 9 · weekly digest: one durable step per person, so a retry never emails anyone twice ─ */
+
+export const weeklyDigest = inngest.createFunction(
+  { id: "weekly-digest", triggers: { cron: "0 8 * * 1" } },
+  async ({ step }) => {
+    const people = await step.run("recipients", digestRecipients);
+    let sent = 0;
+    for (const userId of people) {
+      if (await step.run(`digest-${userId}`, () => sendDigest(userId))) sent++;
+    }
+    return { sent };
+  },
+);
+
 export const functions = [
   researchPipeline,
   synthesizeEvidence,
@@ -406,4 +421,5 @@ export const functions = [
   monitorCheckFn,
   memoryReindex,
   reviewRatedFn,
+  weeklyDigest,
 ];

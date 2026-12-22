@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { notify } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
 import { roleAtLeast, UpdateCommentInput } from "@/lib/schemas";
 import { displayName, getProjectAccess } from "@/lib/access";
@@ -33,8 +34,18 @@ export async function PATCH(
   if ("body" in parsed.data) {
     // Nobody, the owner included, can put words in someone else's mouth.
     if (!own) return NextResponse.json({ error: "You can only edit your own comments" }, { status: 403 });
-    const next = { ...comment, body: parsed.data.body, editedAt: at };
+    const mentions = await repo.validMentions(access.project, parsed.data.body, parsed.data.mentions);
+    const next = { ...comment, body: parsed.data.body, mentions, editedAt: at };
     await repo.saveComment(id, next);
+    // Only people the edit added; the others were told the first time.
+    await notify(mentions.filter((m) => !comment.mentions.includes(m)), {
+      project: access.project,
+      kind: "mention",
+      actorId: access.userId,
+      text: `${comment.authorName} mentioned you`,
+      detail: next.body,
+      tab: "share",
+    });
     return NextResponse.json({ comment: next });
   }
 

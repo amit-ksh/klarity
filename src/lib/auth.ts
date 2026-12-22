@@ -12,13 +12,13 @@ export const authBypass = () =>
 export const authConfigured = () =>
   Boolean(process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 
-export type AuthUser = { id: string; email?: string; name?: string };
+export type AuthUser = { id: string; email?: string; name?: string; emailVerified?: boolean };
 
 /** The signed-in Amplify Auth user for the incoming request, if any. */
 export async function currentUser(): Promise<AuthUser | null> {
   if (authBypass()) {
     // KLARITY_DEMO_USER_ID gives local recordings a clean project list without touching other data.
-    return { id: process.env.KLARITY_DEMO_USER_ID || "demo-user", email: "demo@klarity.local", name: process.env.KLARITY_DEMO_USER_NAME || "Klarity Demo" };
+    return { id: process.env.KLARITY_DEMO_USER_ID || "demo-user", email: process.env.KLARITY_DEMO_USER_EMAIL || "demo@klarity.local", emailVerified: process.env.KLARITY_DEMO_USER_EMAIL !== undefined, name: process.env.KLARITY_DEMO_USER_NAME || "Klarity Demo" };
   }
 
   const baseUrl = process.env.AMPLIFY_BACKEND_URL;
@@ -33,7 +33,7 @@ export async function currentUser(): Promise<AuthUser | null> {
     });
     const { data, error } = await auth.getUser();
     if (error || !data.user) return null;
-    return { id: data.user.id, email: data.user.email, name: data.user.name };
+    return { id: data.user.id, email: data.user.email, name: data.user.name, emailVerified: data.user.emailVerified === true };
   } catch {
     return null;
   }

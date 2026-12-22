@@ -498,6 +498,13 @@ export async function listComments(projectId: string) {
 /** Bundles store comments as written, so fill in fields added after the older ones. */
 const withDefaults = (comment: Comment): Comment => CommentSchema.parse(comment);
 
+/** Keep the mentions that name a current member and really appear in the text. */
+export async function validMentions(project: Project, body: string, userIds: string[]): Promise<string[]> {
+  if (!userIds.length) return [];
+  const members = await listMembers(project);
+  return members.filter((m) => userIds.includes(m.userId) && body.includes(`@${m.name}`)).map((m) => m.userId);
+}
+
 /** Delete a comment together with its replies. */
 export async function deleteComment(projectId: string, commentId: string) {
   const rows = await db.query<Comment>(P(projectId), "COMMENT#");

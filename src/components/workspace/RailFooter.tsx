@@ -4,6 +4,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { initialsFor, useAuthUser } from "@/components/auth/AuthProvider";
+import { Notifications } from "./Notifications";
 
 export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
   const router = useRouter();
@@ -17,6 +18,7 @@ export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
 
   return (
     <div className="mt-3 w-full border-t border-ink/10 pt-3 pb-0">
+      <Notifications collapsed={collapsed} />
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("klarity-feedback-open"))}

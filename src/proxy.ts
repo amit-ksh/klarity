@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const authBypass = () =>
   process.env.KLARITY_AUTH_DISABLED === "1" && process.env.KLARITY_FIXTURES === "1";
 
-const PUBLIC = new Set(["/api/billing/webhook"]);
+const PUBLIC = new Set(["/api/billing/webhook", "/api/notifications/unsubscribe"]);
 
 const PROTECTED = [
   /^\/projects(?:\/|$)/,
@@ -14,6 +14,7 @@ const PROTECTED = [
   /^\/api\/billing(?:\/|$)/,
   /^\/invite(?:\/|$)/,
   /^\/api\/invites(?:\/|$)/,
+  /^\/api\/notifications(?:\/|$)/,
 ];
 
 const isProtected = (pathname: string) =>
@@ -57,5 +58,7 @@ export const config = {
     "/api/billing/:path*",
     "/invite/:path*",
     "/api/invites/:path*",
+    "/api/notifications",
+    "/api/notifications/:path*",
   ],
 };

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { displayName, getProjectAccess } from "@/lib/access";
+import { notify } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
 import { AssignPaperInput } from "@/lib/schemas";
 import { guard } from "@/lib/security";
@@ -24,7 +25,8 @@ export async function PUT(
   }
   const parsed = AssignPaperInput.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Choose a team member" }, { status: 400 });
-  if (!(await repo.getPaper(id, paperId))) {
+  const paper = await repo.getPaper(id, paperId);
+  if (!paper) {
     return NextResponse.json({ error: "Paper not found" }, { status: 404 });
   }
 
@@ -36,5 +38,13 @@ export async function PUT(
     ? { userId, assignedBy: displayName(access.user), assignedAt: new Date().toISOString() }
     : null;
   await repo.assignPaper(id, paperId, assignment);
+  await notify([userId], {
+    project: access.project,
+    kind: "assigned",
+    actorId: access.userId,
+    text: `${displayName(access.user)} assigned you a paper`,
+    detail: paper.title,
+    tab: "library",
+  });
   return NextResponse.json({ assignment: assignment && { paperId, ...assignment } });
 }

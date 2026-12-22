@@ -55,6 +55,14 @@ aws amplifygen3 var set KLARITY_BUCKET <bucket> --env production
 
 Add the two S3 statements from `infra/iam/klarity-app-policy.json` to the app's role before setting the variable. `/api/health` then reports `files: s3`.
 
+Email (optional): notifications are emailed through Amazon SES. Verify a sender address or domain in SES, request production access (new accounts can only email verified addresses), add the `KlarityEmail` statement from `infra/iam/klarity-app-policy.json` to the app's role, then:
+
+```bash
+aws amplifygen3 var set EMAIL_FROM "Klarity <notifications@your-domain>" --env production
+```
+
+Set `NEXT_PUBLIC_SITE_URL` too if you use a custom domain, because emails link to it.
+
 Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
 
 Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.

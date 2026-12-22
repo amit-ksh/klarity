@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CommentSchema, GuestCommentInput } from "@/lib/schemas";
+import { notifyComment } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
 import { getSharedProject, stripAuthorId } from "@/lib/share";
 import { guard } from "@/lib/security";
@@ -40,9 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
   }
 
-  const parent = parsed.data.parentId
-    ? (await repo.listComments(link.projectId)).find((c) => c.id === parsed.data.parentId && !c.parentId)
-    : null;
+  const comments = parsed.data.parentId ? await repo.listComments(link.projectId) : [];
+  const parent = comments.find((c) => c.id === parsed.data.parentId && !c.parentId) ?? null;
   if (parsed.data.parentId && !parent) {
     return NextResponse.json({ error: "That comment was deleted" }, { status: 404 });
   }
@@ -62,5 +62,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     createdAt: new Date().toISOString(),
   });
   await repo.saveComment(link.projectId, comment);
+  const project = await repo.getProject(link.projectId);
+  if (project) {
+    const thread = parent ? comments.filter((c) => c.id === parent.id || c.parentId === parent.id) : [];
+    // Guests type their own name, so say that it is a guest.
+    await notifyComment(project, { ...comment, authorName: `${comment.authorName} (guest)` }, thread);
+  }
   return NextResponse.json({ comment: stripAuthorId(comment) }, { status: 201 });
 }

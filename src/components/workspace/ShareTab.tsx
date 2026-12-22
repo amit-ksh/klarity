@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CommentTarget, ProjectBundle, SharePermission } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
 import { CommentThreads } from "./CommentThreads";
+import { MentionTextarea, mentionedIn } from "./MentionTextarea";
 import { Can } from "./role";
 
 const TARGETS: { value: CommentTarget; label: string }[] = [
@@ -118,6 +119,7 @@ export function ShareTab({
         target,
         targetId: target === "figure" ? figureId || null : null,
         body: body.trim(),
+        mentions: mentionedIn(body, bundle.members),
       }),
     });
     if (ok) setBody("");
@@ -266,12 +268,13 @@ export function ShareTab({
                 </select>
               )}
             </div>
-            <textarea
+            <MentionTextarea
               aria-label="Comment"
               rows={3}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Leave a comment for your collaborators…"
+              onValue={setBody}
+              members={bundle.members}
+              placeholder="Leave a comment. Type @ to mention someone…"
               className="w-full border border-line bg-panel-2 p-3 text-sm leading-6 text-fg focus:border-pink focus:outline-none"
             />
             <Button size="sm" type="submit" loading={busy === "comment"} disabled={!body.trim()}>
