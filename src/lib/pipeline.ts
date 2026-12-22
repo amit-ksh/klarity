@@ -1,6 +1,7 @@
 import "server-only";
 import * as repo from "./repo";
 import { getEntitlement } from "./billing";
+import { cacheKey, readCache, SEARCH_TTL_MS, writeCache } from "./cache";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
   analyzePaper,
@@ -53,8 +54,27 @@ export async function validateProject(projectId: string): Promise<Project> {
   return project;
 }
 
+const DISCOVERY_LIMIT = 12;
+
+/**
+ * Find papers for a new project, reusing a search for the same question from the last day.
+ * The research monitor searches directly instead: it exists to notice new papers.
+ */
 export async function discover(project: Project): Promise<Paper[]> {
-  const { papers } = await searchLiterature(project.question, { limit: 12 });
+  const normalized = project.question.trim().toLowerCase().replace(/\s+/g, " ");
+  const key = cacheKey(normalized, DISCOVERY_LIMIT);
+  // Fixtures are already instant, and a stale copy would hide edits to them.
+  const cacheable = process.env.KLARITY_FIXTURES !== "1";
+  const hit = cacheable ? await readCache<Paper[]>("SEARCH", key) : null;
+  if (hit) {
+    await repo.log(project.id, "discover-literature", "Reused a recent search for this question", {
+      primitive: "cache",
+    });
+    const addedAt = new Date().toISOString();
+    return hit.data.map((paper) => ({ ...paper, addedAt }));
+  }
+  const { papers } = await searchLiterature(project.question, { limit: DISCOVERY_LIMIT });
+  if (cacheable && papers.length) await writeCache("SEARCH", key, papers, SEARCH_TTL_MS);
   return papers;
 }
 
@@ -131,31 +151,32 @@ export async function initProgress(projectId: string, total: number) {
 
 /* ── stage 4: fan-out analysis ─────────────────────────────────────── */
 
+/** How an analysis was produced, for the pipeline log. */
+export const analysisLabel = (i: PaperInsight) => (i.cached ? `${i.engine}, cached` : i.engine);
+
 export async function analyzeOne(
-  projectId: string,
+  project: Project,
   paperId: string,
-  question: string,
-  fullText?: string[] | null,
+  opts: { fresh?: boolean } = {},
 ): Promise<PaperInsight> {
+  const projectId = project.id;
   const paper = await repo.getPaper(projectId, paperId);
   if (!paper) throw new Error(`Paper ${paperId} not found in project ${projectId}`);
-  const text = fullText === undefined ? await repo.getFullText(projectId, paperId) : fullText;
-  const insight = await analyzePaper(paper, question, text);
+  const text = await repo.getFullText(projectId, paperId);
+  const insight = await analyzePaper(paper, text, { ownerId: project.ownerId, fresh: opts.fresh });
   await repo.saveInsight(projectId, insight);
   return insight;
 }
 
-/** Re-run one paper's analysis using its uploaded full text. */
-export async function reanalyzeOne(projectId: string, paperId: string) {
+/** Re-run one paper's analysis. `fresh` ignores the cached result and replaces it. */
+export async function reanalyzeOne(projectId: string, paperId: string, fresh = false) {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const text = await repo.getFullText(projectId, paperId);
-  if (!text?.length) throw new Error(`No full text uploaded for ${paperId}`);
-  const insight = await analyzeOne(projectId, paperId, project.question, text);
+  const insight = await analyzeOne(project, paperId, { fresh });
   await repo.log(
     projectId,
     "reanalyze-paper",
-    `Re-analysed ${paperId} with ${text.length} full-text pages (${insight.engine})`,
+    `Re-analysed ${paperId} from its ${insight.fullTextUsed ? "full text" : "abstract"} (${analysisLabel(insight)})`,
     { primitive: "step.run" },
   );
   return insight;
@@ -167,15 +188,16 @@ export async function tallyAnalyses(projectId: string, batchSize: number) {
 }
 
 /** Inline equivalent of the fan-out: analyse with concurrency 3, like the Inngest limit. */
-export async function analyzeAll(projectId: string, papers: Paper[], question: string) {
+export async function analyzeAll(project: Project, papers: Paper[]) {
+  const projectId = project.id;
   const queue = [...papers];
   const worker = async () => {
     for (;;) {
       const paper = queue.shift();
       if (!paper) return;
       try {
-        const insight = await analyzeOne(projectId, paper.id, question);
-        await repo.log(projectId, "analyze-paper", `Analysed “${paper.title}” (${insight.engine})`, {
+        const insight = await analyzeOne(project, paper.id);
+        await repo.log(projectId, "analyze-paper", `Analysed “${paper.title}” (${analysisLabel(insight)})`, {
           primitive: "step.run",
         });
       } catch (e) {
@@ -425,7 +447,7 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
     await repo.saveProgress(projectId, { ...progress, total: progress.total + fresh.length });
     for (const p of fresh) {
       try {
-        await analyzeOne(projectId, p.id, project.question);
+        await analyzeOne(project, p.id);
       } catch (e) {
         console.warn(`[monitor] analysis failed for ${p.id}:`, (e as Error).message);
       }

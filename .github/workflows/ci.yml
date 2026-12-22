@@ -55,6 +55,9 @@ jobs:
           npm run test:e2e
           npm run test:e2e:features
 
+      - name: E2E — analysis cache (fake LLM, own server)
+        run: npm run test:e2e:cache
+
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/klarity.log"

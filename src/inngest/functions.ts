@@ -222,8 +222,8 @@ export const analyzePaperFn = inngest.createFunction(
     const { projectId, paperId } = event.data as { projectId: string; paperId: string };
     const result = await step.run("summarise", async () => {
       const project = await pipe.validateProject(projectId);
-      const insight = await pipe.analyzeOne(projectId, paperId, project.question);
-      await repo.log(projectId, "analyze-paper", `Analysed ${paperId} (${insight.engine})`, {
+      const insight = await pipe.analyzeOne(project, paperId);
+      await repo.log(projectId, "analyze-paper", `Analysed ${paperId} (${pipe.analysisLabel(insight)})`, {
         primitive: "step.run",
       });
       return { engine: insight.engine };
@@ -236,7 +236,7 @@ export const analyzePaperFn = inngest.createFunction(
   },
 );
 
-/* 3b · full-text re-analysis ──────────────────────────────────────── */
+/* 3b · re-analysis: new full text, or a fresh run on request ─────── */
 
 export const reanalyzePaperFn = inngest.createFunction(
   {
@@ -245,8 +245,12 @@ export const reanalyzePaperFn = inngest.createFunction(
     concurrency: { limit: 2, key: "event.data.projectId" },
   },
   async ({ event, step }) => {
-    const { projectId, paperId } = event.data as { projectId: string; paperId: string };
-    return step.run("reanalyze", () => pipe.reanalyzeOne(projectId, paperId));
+    const { projectId, paperId, fresh } = event.data as {
+      projectId: string;
+      paperId: string;
+      fresh?: boolean;
+    };
+    return step.run("reanalyze", () => pipe.reanalyzeOne(projectId, paperId, fresh));
   },
 );
 

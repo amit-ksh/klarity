@@ -65,6 +65,8 @@ export const PaperInsightSchema = PaperInsightLLMSchema.extend({
   engine: z.enum(["llm", "heuristic"]),
   analyzedAt: z.string(),
   fullTextUsed: z.boolean().default(false),
+  /** true when the analysis was reused from an earlier run instead of calling the LLM */
+  cached: z.boolean().default(false),
 });
 export type PaperInsight = z.infer<typeof PaperInsightSchema>;
 

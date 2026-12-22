@@ -44,6 +44,13 @@ aws amplifygen3 var upload <your-env-file> --env production --secrets ""
 
 Data: the production app uses a DynamoDB table with a `pk`/`sk` single-table layout (`KLARITY_TABLE` switches the app from the local file store to DynamoDB).
 
+Cached analyses carry an `expiresAt` attribute. The app ignores expired entries by itself; turn on TTL once so DynamoDB also deletes them:
+
+```bash
+aws dynamodb update-time-to-live --table-name <table> \
+  --time-to-live-specification "Enabled=true, AttributeName=expiresAt"
+```
+
 Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
 
 Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.

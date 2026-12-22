@@ -20,6 +20,8 @@ function PaperCard({
   analysisComplete,
   onVerify,
   onRead,
+  onReanalyze,
+  reanalyzing,
 }: {
   paper: Paper;
   insight?: PaperInsight;
@@ -27,6 +29,8 @@ function PaperCard({
   analysisComplete: boolean;
   onVerify: (target: SourceTarget) => void;
   onRead: (paper: Paper) => void;
+  onReanalyze: (paper: Paper) => void;
+  reanalyzing: boolean;
 }) {
   const [open, setOpen] = useState(paper.pinned);
   const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
@@ -133,7 +137,17 @@ function PaperCard({
               )}
               <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
                 <Tag tone="neutral">sample: {insight.sampleSize ?? "n/a"}</Tag>
-                <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleTimeString()}</Tag>
+                <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleString()}</Tag>
+                {insight.cached && <Tag tone="lilac">reused</Tag>}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  loading={reanalyzing}
+                  onClick={() => onReanalyze(paper)}
+                  title="Run the analysis again instead of reusing an earlier result"
+                >
+                  Re-analyse
+                </Button>
                 {paper.hasFullText && (
                   <Button size="sm" variant="secondary" onClick={() => onRead(paper)}>
                     Read &amp; annotate
@@ -353,6 +367,34 @@ export function LibraryTab({
   const { project, papers, insights, progress } = bundle;
   const [source, setSource] = useState<SourceTarget | null>(null);
   const [readerPaper, setReaderPaper] = useState<Paper | null>(null);
+  const [reanalyzing, setReanalyzing] = useState<string | null>(null);
+  const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
+
+  /** The new analysis is written in the background, so refresh until it replaces the old one. */
+  async function reanalyze(paper: Paper) {
+    setReanalyzing(paper.id);
+    setReanalyzeError(null);
+    try {
+      const url = `/api/projects/${project.id}`;
+      const res = await fetch(`${url}/papers/${encodeURIComponent(paper.id)}/reanalyze`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not re-analyse the paper");
+      const before = insights[paper.id]?.analyzedAt;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        const next = (await fetch(url).then((r) => r.json()).catch(() => null)) as ProjectBundle | null;
+        if (next?.insights?.[paper.id]?.analyzedAt !== before && next?.insights) {
+          onUploaded();
+          return;
+        }
+      }
+      throw new Error("The analysis is taking longer than usual. Check the Logs tab.");
+    } catch (e) {
+      setReanalyzeError((e as Error).message);
+    } finally {
+      setReanalyzing(null);
+    }
+  }
 
   if (!papers.length) {
     return (
@@ -409,6 +451,11 @@ export function LibraryTab({
           label="Analysis progress"
           tone={progress.analyzed >= progress.total ? "mint" : "pink"}
         />
+        {reanalyzeError && (
+          <p className="mt-3 text-xs text-ember" role="alert">
+            {reanalyzeError}
+          </p>
+        )}
         <div className="mt-4 divide-y divide-line border-t border-line">
           {papers.map((paper, i) => (
             <PaperCard
@@ -419,6 +466,8 @@ export function LibraryTab({
               analysisComplete={progress.analyzed >= (progress.total || papers.length)}
               onVerify={setSource}
               onRead={setReaderPaper}
+              onReanalyze={reanalyze}
+              reanalyzing={reanalyzing === paper.id}
             />
           ))}
         </div>
