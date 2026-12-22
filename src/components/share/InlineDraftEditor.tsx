@@ -24,12 +24,15 @@ export function InlineDraftEditor({
   onCommit,
   onCitation,
   renderFigure,
+  styleBlock = (block) => block,
   disabled,
 }: {
   markdown: string;
   onCommit: (markdown: string) => void;
   onCitation: (n: number) => void;
   renderFigure: (id: string, title: string) => React.ReactNode;
+  /** shows a block in the project's citation style; editing still works on the stored text */
+  styleBlock?: (block: string) => string;
   disabled?: boolean;
 }) {
   const blocks = splitBlocks(markdown);
@@ -122,7 +125,7 @@ export function InlineDraftEditor({
             }}
             className="-mx-2 cursor-text border border-transparent px-2 py-0.5 transition-colors hover:border-dashed hover:border-line focus-visible:border-pink focus-visible:outline-none"
           >
-            <Markdown markdown={block} onCitation={onCitation} renderFigure={renderFigure} />
+            <Markdown markdown={styleBlock(block)} onCitation={onCitation} renderFigure={renderFigure} />
           </div>
         ),
       )}

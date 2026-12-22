@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
-import { toBibtex } from "@/lib/citations";
+import { MARK, resolveReferences, styleDraft } from "@/lib/citation-style";
+import { formatCitation, toBibtex } from "@/lib/citations";
 import { toDocx, toJatsXml, toLatex, toMarkdownFile, toPdf, toRis, zipWithFigures } from "@/lib/export";
 import { collectFigures } from "@/lib/export-figures";
 import { guard } from "@/lib/security";
@@ -48,14 +49,17 @@ async function exportDraft(
     return file(toRis(papers), "application/x-research-info-systems; charset=utf-8", `${base}.ris`);
   }
 
-  const source = manuscript?.markdown ?? review?.markdown;
-  if (!source) {
+  const draft = manuscript ?? review;
+  if (!draft) {
     return NextResponse.json(
       { error: "Write a review or manuscript before exporting" },
       { status: 404 },
     );
   }
-  const figures = await collectFigures(id, source, rendered);
+  const figures = await collectFigures(id, draft.markdown, rendered);
+  const references = resolveReferences(draft.markdown, draft.references ?? review?.references, papers);
+  const style = project.citationStyle;
+  const source = styleDraft(draft.markdown, references, papers, style).markdown;
 
   if (format === "docx") {
     return file(
@@ -78,7 +82,12 @@ async function exportDraft(
   if (format === "md") return text(toMarkdownFile(source, figures), "text/markdown", "md");
   if (format === "tex") return text(toLatex(source, project.title, figures), "application/x-tex", "tex");
   if (format === "jats" || format === "xml") {
-    return text(toJatsXml(source, project.title, papers, figures), "application/xml", "jats.xml");
+    const cited = new Set([...source.matchAll(MARK)].map((m) => Number(m[1])));
+    const listed = references.flatMap(({ n, paperId }) => {
+      const paper = papers.find((p) => p.id === paperId);
+      return paper && (!style || cited.has(n)) ? [{ n, text: formatCitation(paper, style ?? "apa") }] : [];
+    });
+    return text(toJatsXml(source, project.title, listed, figures), "application/xml", "jats.xml");
   }
   return NextResponse.json(
     { error: "format must be one of md, tex, docx, pdf, jats, bib, ris" },

@@ -83,8 +83,9 @@ const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,
 /**
  * Whether a passage quoted from the rendered draft is gone from its markdown. Math renders
  * to different characters than its source, so a miss there proves nothing: report false.
+ * `shown` holds other renderings the quote may come from, such as each citation style.
  */
-export function quoteIsGone(markdown: string, quote: string) {
-  if (letters(markdown.replace(/\]\([^)]*\)/g, "]")).includes(letters(quote))) return false;
-  return !markdown.includes("$");
+export function quoteIsGone(markdown: string, quote: string, shown: string[] = []) {
+  const holds = (text: string) => letters(text.replace(/\]\([^)]*\)/g, "]")).includes(letters(quote));
+  return ![markdown, ...shown].some(holds) && !markdown.includes("$");
 }

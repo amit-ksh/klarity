@@ -8,6 +8,7 @@ import { useEmbeddedFigures } from "@/components/workspace/EmbeddedFigure";
 import { FigureView } from "@/components/workspace/FigureView";
 import { figureHeading } from "@/lib/embeds";
 import { SourceSheet, type SourceTarget } from "@/components/workspace/SourceSheet";
+import { everyStyle, resolveReferences, styleDraft } from "@/lib/citation-style";
 import { quoteIsGone } from "@/lib/diff";
 import { CommentSidebar, NAME_KEY, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
 import { InlineDraftEditor } from "./InlineDraftEditor";
@@ -95,19 +96,30 @@ export function SharedProjectView({ token, project }: { token: string; project: 
   const integrityByPaper = useMemo(() => new Map(integrity.map((r) => [r.paperId, r])), [integrity]);
   const retracted = integrity.filter((r) => r.retracted || r.parody);
   const byId = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
-  const refs = useMemo(
-    () =>
-      review?.references?.length
-        ? [...review.references].sort((a, b) => a.n - b.n)
-        : papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
+  const style = project.project.citationStyle;
+  const reviewRefs = useMemo(
+    () => resolveReferences(review?.markdown ?? "", review?.references, papers),
     [review, papers],
+  );
+  const draftRefs = useMemo(
+    () => resolveReferences(manuscript?.markdown ?? "", manuscript?.references ?? review?.references, papers),
+    [manuscript, review, papers],
+  );
+  const refs = manuscript ? draftRefs : reviewRefs;
+  const shownReview = useMemo(
+    () => (review ? styleDraft(review.markdown, reviewRefs, papers, style) : null),
+    [review, reviewRefs, papers, style],
+  );
+  const shownDraft = useMemo(
+    () => (manuscript ? styleDraft(manuscript.markdown, draftRefs, papers, style) : null),
+    [manuscript, draftRefs, papers, style],
   );
   const citedIds = new Set(refs.map((r) => r.paperId));
   const uncited = papers.filter((p) => !citedIds.has(p.id));
 
   const openCitation = useCallback(
-    (n: number, engine?: string) => {
-      const ref = refs.find((r) => r.n === n);
+    (n: number, engine?: string, list = refs) => {
+      const ref = list.find((r) => r.n === n);
       const paper = ref ? byId.get(ref.paperId) : papers[n - 1];
       if (paper) setSource({ paper, citationNumber: n, engine });
     },
@@ -329,8 +341,9 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     activeId,
     onActivate: activate,
     textChanged: (c: SharedComment) => {
-      const text = c.target === "review" ? review?.markdown : c.target === "manuscript" ? manuscript?.markdown : null;
-      return Boolean(c.quote && text && quoteIsGone(text, c.quote));
+      const draft = c.target === "review" ? review : c.target === "manuscript" ? manuscript : null;
+      if (!c.quote || !draft || !quoteIsGone(draft.markdown, c.quote)) return false;
+      return quoteIsGone(draft.markdown, c.quote, everyStyle(draft.markdown, draft.references ?? review?.references, papers));
     },
   };
 
@@ -414,8 +427,8 @@ export function SharedProjectView({ token, project }: { token: string; project: 
               >
                 <article className="max-w-3xl" data-comment-target="review">
                   <Markdown
-                    markdown={review.markdown}
-                    onCitation={(n) => openCitation(n, review.engine)}
+                    markdown={shownReview?.markdown ?? ""}
+                    onCitation={(n) => openCitation(n, review.engine, reviewRefs)}
                     renderFigure={inReview.renderFigure}
                   />
                 </article>
@@ -506,11 +519,12 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                       onCommit={(md) => persist(md)}
                       onCitation={(n) => openCitation(n, manuscript.engine)}
                       renderFigure={inDraft.renderFigure}
+                      styleBlock={shownDraft?.block}
                       disabled={save.kind === "conflict" || !editorName}
                     />
                   ) : (
                     <Markdown
-                      markdown={manuscript.markdown}
+                      markdown={shownDraft?.markdown ?? ""}
                       onCitation={(n) => openCitation(n, manuscript.engine)}
                       renderFigure={inDraft.renderFigure}
                     />

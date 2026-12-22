@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CITATION_STYLES } from "./citation-style";
 
 /* ───────────────────────── Literature ───────────────────────── */
 
@@ -546,7 +547,7 @@ export type SharedComment = Omit<Comment, "authorId">;
 /** Read-only project view served to anyone holding a share link. */
 export type SharedProject = {
   share: { permission: SharePermission; allowComments: boolean; createdAt: string };
-  project: Pick<Project, "title" | "question" | "status" | "updatedAt">;
+  project: Pick<Project, "title" | "question" | "status" | "updatedAt" | "citationStyle">;
   papers: Paper[];
   review: Review | null;
   manuscript: Manuscript | null;
@@ -585,6 +586,8 @@ export const ManuscriptSchema = z.object({
   createdAt: z.string(),
   editedAt: z.string().optional(),
   editedBy: z.string().optional(),
+  /** which paper each citation number meant when the draft was written */
+  references: z.array(z.object({ n: z.number(), paperId: z.string() })).optional(),
 });
 export type Manuscript = z.infer<typeof ManuscriptSchema>;
 
@@ -645,6 +648,8 @@ export const ProjectSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   runtime: z.enum(["inngest", "inline"]),
+  /** null shows citations as [n], the way drafts store them */
+  citationStyle: z.enum(CITATION_STYLES).nullable().optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 

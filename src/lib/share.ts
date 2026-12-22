@@ -43,6 +43,7 @@ export async function getSharedProject(token: string): Promise<SharedProject | n
       question: bundle.project.question,
       status: bundle.project.status,
       updatedAt: bundle.project.updatedAt,
+      citationStyle: bundle.project.citationStyle ?? null,
     },
     papers: bundle.papers,
     review: bundle.review && publicDraft(bundle.review),

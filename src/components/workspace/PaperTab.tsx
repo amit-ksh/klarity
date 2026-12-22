@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { draftStamp, type ProjectBundle } from "@/lib/schemas";
+import { plainCitations, resolveReferences, styleDraft } from "@/lib/citation-style";
 import { toBibtex } from "@/lib/citations";
 import { preflightChecks, preflightSummary, type PreflightStatus } from "@/lib/preflight";
 import { suggestVenues } from "@/lib/venues";
@@ -14,6 +15,7 @@ import type { ExportFormat } from "./exportDraft";
 import { DraftConflictNotice } from "./DraftConflictNotice";
 import { useEmbeddedFigures } from "./EmbeddedFigure";
 import { HistoryPanel } from "./HistoryPanel";
+import { StyleSelect } from "./StyleSelect";
 import { useDraftSave } from "./useDraftSave";
 
 const TEMPLATES: { label: string; file: string }[] = [
@@ -204,10 +206,8 @@ export function PaperTab({
     );
   }
 
-  const refs =
-    review.references && review.references.length
-      ? review.references
-      : papers.map((p, i) => ({ n: i + 1, paperId: p.id }));
+  const refs = resolveReferences(manuscript?.markdown ?? "", manuscript?.references ?? review.references, papers);
+  const styled = manuscript && styleDraft(manuscript.markdown, refs, papers, bundle.project.citationStyle).markdown;
   const byId = new Map(papers.map((p) => [p.id, p]));
 
   function openCitation(n: number) {
@@ -227,9 +227,9 @@ export function PaperTab({
   }
 
   async function copy() {
-    if (!manuscript) return;
+    if (!styled) return;
     try {
-      await navigator.clipboard.writeText(manuscript.markdown);
+      await navigator.clipboard.writeText(plainCitations(styled));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
     } catch {
@@ -270,6 +270,7 @@ export function PaperTab({
           <Tag tone="mint">Full paper draft</Tag>
           <Tag tone="outline">{manuscript.engine}</Tag>
           {dataset && <Tag tone="pink">Dataset · {dataset.rows} rows</Tag>}
+          <StyleSelect project={bundle.project} onChanged={onChanged} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {EXPORTS.map(({ format, label }) => (
@@ -399,7 +400,7 @@ export function PaperTab({
           </div>
         ) : (
           <article className="max-w-3xl">
-            <Markdown markdown={manuscript.markdown} onCitation={openCitation} renderFigure={renderFigure} />
+            <Markdown markdown={styled ?? ""} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}
       </Panel>

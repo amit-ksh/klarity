@@ -16,10 +16,13 @@ import {
 } from "docx";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { zipSync } from "fflate";
-import { toApa } from "./citations";
+import { MARK, readMark } from "./citation-style";
 import { parseEmbed } from "./embeds";
 import type { ExportFigure, ExportFigures } from "./export-figures";
 import type { Paper } from "./schemas";
+
+/** An entry of the reference list, under the number the draft uses for it. */
+export type ExportReference = { n: number; text: string };
 
 type Block =
   | { kind: "h1"; text: string }
@@ -145,13 +148,16 @@ function pdfSafe(text: string) {
 
 function inlineRuns(text: string): TextRun[] {
   const runs: TextRun[] = [];
-  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const re = new RegExp(`(${MARK.source}|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\`[^\`]+\`)`, "g");
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) runs.push(new TextRun(text.slice(last, m.index)));
     const token = m[0];
-    if (token.startsWith("**")) runs.push(new TextRun({ text: token.slice(2, -2), bold: true }));
+    if (m[3] !== undefined) {
+      const { text: label, superscript } = readMark(token);
+      runs.push(new TextRun({ text: label, superScript: superscript }));
+    } else if (token.startsWith("**")) runs.push(new TextRun({ text: token.slice(2, -2), bold: true }));
     else if (token.startsWith("`"))
       runs.push(new TextRun({ text: token.slice(1, -1), font: "Courier New" }));
     else runs.push(new TextRun({ text: token.slice(1, -1), italics: true }));
@@ -335,13 +341,26 @@ export async function toPdf(
     if (y - needed < margin) newPage();
   };
 
+  // Superscripts travel between control characters, which never appear in real text.
+  const pieces = (text: string) =>
+    text.split(/(\u0001[^\u0002]*\u0002)/).filter(Boolean).map((t) =>
+      t[0] === "\u0001" ? { text: t.slice(1, -1), sup: true } : { text: t, sup: false },
+    );
+  const measure = (text: string, font: typeof regular, fontSize: number) =>
+    pieces(text).reduce((w, p) => w + font.widthOfTextAtSize(p.text, p.sup ? fontSize * 0.65 : fontSize), 0);
+  const marked = (text: string) =>
+    text.replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `\u0001${label}\u0002` : label;
+    });
+
   const wrap = (text: string, font: typeof regular, fontSize: number, width: number) => {
-    const words = pdfSafe(stripInline(text)).split(/\s+/).filter(Boolean);
+    const words = pdfSafe(stripInline(marked(text))).split(/\s+/).filter(Boolean);
     const lines: string[] = [];
     let line = "";
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, fontSize) > width && line) {
+      if (measure(candidate, font, fontSize) > width && line) {
         lines.push(line);
         line = word;
       } else {
@@ -362,13 +381,18 @@ export async function toPdf(
     const indent = opts.indent ?? 0;
     for (const line of wrap(text, font, fontSize, maxWidth - indent)) {
       ensure(lineHeight);
-      page.drawText(line, {
-        x: margin + indent,
-        y: y - fontSize,
-        size: fontSize,
-        font,
-        color: rgb(0.12, 0.12, 0.15),
-      });
+      let x = margin + indent;
+      for (const piece of pieces(line)) {
+        const pieceSize = piece.sup ? fontSize * 0.65 : fontSize;
+        page.drawText(piece.text, {
+          x,
+          y: y - fontSize + (piece.sup ? fontSize * 0.35 : 0),
+          size: pieceSize,
+          font,
+          color: rgb(0.12, 0.12, 0.15),
+        });
+        x += font.widthOfTextAtSize(piece.text, pieceSize);
+      }
       y -= lineHeight;
     }
     y -= opts.spaceAfter ?? 6;
@@ -515,7 +539,11 @@ function latexInline(text: string) {
     .replace(/\*\*([^*]+)\*\*/g, "\\textbf{$1}")
     .replace(/\*([^*]+)\*/g, "\\emph{$1}")
     .replace(/`([^`]+)`/g, "\\texttt{$1}")
-    .replace(/\[(\d+)\]/g, "~[$1]");
+    .replace(/\[(\d+)\]/g, "~[$1]")
+    .replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `\\textsuperscript{${label}}` : label.replace(/^~/, "");
+    });
 }
 
 function latexFigure(block: { title: string }, figure?: ExportFigure): string {
@@ -553,6 +581,10 @@ function latexFigure(block: { title: string }, figure?: ExportFigure): string {
 /** Portable Markdown: embeds become image links and Markdown tables. */
 export function toMarkdownFile(markdown: string, figures: ExportFigures = NO_FIGURES): string {
   return markdown
+    .replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `<sup>${label}</sup>` : label;
+    })
     .split("\n")
     .map((line) => {
       const embed = parseEmbed(line);
@@ -679,9 +711,15 @@ function jatsFigure(block: { title: string }, figure?: ExportFigure): string {
 export function toJatsXml(
   markdown: string,
   title: string,
-  papers: Paper[],
+  references: ExportReference[],
   figures: ExportFigures = NO_FIGURES,
 ): string {
+  const inline = (text: string) =>
+    xmlEscape(stripInline(text)).replace(MARK, (token) => {
+      const { n, text: label, superscript } = readMark(token);
+      const link = n ? `<xref ref-type="bibr" rid="ref-${n}">${label}</xref>` : label;
+      return superscript ? `<sup>${link}</sup>` : link;
+    });
   const blocks = parseBlocks(markdown);
   let body = "";
   let openSections = 0;
@@ -692,17 +730,17 @@ export function toJatsXml(
         body += "</sec>\n";
         openSections--;
       }
-      body += `<sec><title>${xmlEscape(stripInline(block.text))}</title>\n`;
+      body += `<sec><title>${inline(block.text)}</title>\n`;
       openSections++;
     } else if (block.kind === "p") {
-      body += `<p>${xmlEscape(stripInline(block.text))}</p>\n`;
+      body += `<p>${inline(block.text)}</p>\n`;
     } else if (block.kind === "figure") {
       body += jatsFigure(block, figures.get(block.id));
     } else {
       const listType = block.kind === "ol" ? "order" : "bullet";
       body += `<list list-type="${listType}">\n`;
       for (const item of block.items) {
-        body += `<list-item><p>${xmlEscape(stripInline(item))}</p></list-item>\n`;
+        body += `<list-item><p>${inline(item)}</p></list-item>\n`;
       }
       body += "</list>\n";
     }
@@ -712,11 +750,8 @@ export function toJatsXml(
     openSections--;
   }
 
-  const refs = papers
-    .map(
-      (p, i) =>
-        `      <ref id="ref-${i + 1}"><mixed-citation>${xmlEscape(toApa(p))}</mixed-citation></ref>`,
-    )
+  const refs = references
+    .map((r) => `      <ref id="ref-${r.n}"><mixed-citation>${xmlEscape(r.text)}</mixed-citation></ref>`)
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>

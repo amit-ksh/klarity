@@ -107,6 +107,29 @@ try {
   check("outsiders can't export", (await send("outsider", "docx", drawn)).status === 404);
   check("oversized pictures are refused", (await send("owner", "docx", { [flow.id]: Buffer.alloc(2_200_000) })).status === 413);
 
+  /* ── citation styles ── */
+  const papers = (await call("owner", "GET", P)).body.papers;
+  const [one, two] = papers;
+  const entry = (p, i) => `${i}. ${p.authors[0]} (${p.year}). *${p.title}*.`;
+  const cited = `# T\n\nFirst [2]. Then [1, 2].\n\n## References\n\n${entry(one, 1)}\n${entry(two, 2)}`;
+  await call("owner", "PATCH", `${P}/manuscript`, { markdown: cited });
+  const setStyle = (who, citationStyle) => call(who, "PATCH", P, { citationStyle });
+  const text = async (format) => new TextDecoder().decode((await send("owner", format)).data);
+  const word = async () => strFromU8(unzipSync((await send("owner", "docx")).data)["word/document.xml"]).replace(/<[^>]+>/g, "|");
+  check("viewers can't change the style, unknown styles are refused", (await setStyle("vera", "apa")).status === 403 && (await setStyle("owner", "nope")).status === 400);
+  await setStyle("owner", "apa");
+  const apa = await text("md");
+  check("APA: author and year in the text, and in the list", /First \(.+?, \d{4}\)\./.test(apa) && apa.includes(`(${one.year}`) && !/\[\d\]/.test(apa), apa.slice(0, 300));
+  check("APA: same in Word and LaTeX", /First \(.+?, \d{4}\)\./.test((await word()).replace(/\|/g, "")) && /First \(.+?, \d{4}\)\./.test(await text("tex")));
+  await setStyle("owner", "ama");
+  check("AMA: superscripts, renumbered by first use", (await text("md")).includes("First.<sup>1</sup> Then.<sup>1</sup><sup>,</sup><sup>2</sup>") && (await text("tex")).includes("First.\\textsuperscript{1}"));
+  const amaPdf = (await extractText((await send("owner", "pdf")).data, { mergePages: true })).text.replace(/\s+/g, " ");
+  check("AMA: PDF draws them too", /First\.\s?1/.test(amaPdf) && !/[\u0001\u0002?]\s?1/.test(amaPdf), amaPdf.slice(0, 120));
+  const amaJats = await text("jats");
+  check("JATS: citations link to entries that exist", [...amaJats.matchAll(/rid="(ref-\d+)"/g)].length === 3 && [...amaJats.matchAll(/rid="(ref-\d+)"/g)].every(([, r]) => amaJats.includes(`<ref id="${r}">`)));
+  await setStyle("owner", null);
+  check("no style gives back the text as written", (await text("md")).trim() === cited);
+
   /* ── older drafts ── */
   await call("owner", "PATCH", `${P}/manuscript`, { markdown: "# Old\n\n## Figures\n\n**Figure 1. Study flow.** Caption" });
   const plain = await fetch(`http://localhost:${PORT}${P}/export?format=md`);

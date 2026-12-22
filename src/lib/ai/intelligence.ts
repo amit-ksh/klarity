@@ -632,7 +632,12 @@ Use citations [n] throughout. Keep it coherent and specific to the question.`;
 
   const body = value.split(/\n##\s+References\b/i)[0].trim();
   const refs = `\n\n## References\n\n${referenceList(papers)}`;
-  return { markdown: body + refs, engine, createdAt: at() };
+  return {
+    markdown: body + refs,
+    engine,
+    createdAt: at(),
+    references: papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
+  };
 }
 
 function heuristicManuscript({

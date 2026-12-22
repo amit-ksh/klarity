@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { CITATION_STYLES } from "@/lib/citation-style";
 import { bundleFor, getProjectAccess } from "@/lib/access";
 import * as repo from "@/lib/repo";
 import { projectDeleted } from "@/lib/runtime";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 const UpdateProjectInput = z.object({
   title: z.string().trim().min(3).max(120).optional(),
   question: z.string().trim().min(12).max(600).optional(),
+  citationStyle: z.enum(CITATION_STYLES).nullable().optional(),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -26,8 +28,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Expected a JSON body" }, { status: 400 });
   }
   const parsed = UpdateProjectInput.safeParse(body);
-  if (!parsed.success || (!parsed.data.title && !parsed.data.question)) {
-    return NextResponse.json({ error: "Provide a new title or research question" }, { status: 400 });
+  if (!parsed.success || Object.values(parsed.data).every((v) => v === undefined)) {
+    return NextResponse.json({ error: "Provide a new title, research question or citation style" }, { status: 400 });
   }
   const project = await repo.updateProject(id, parsed.data);
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });

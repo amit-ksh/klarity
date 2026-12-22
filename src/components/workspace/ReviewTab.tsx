@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { draftStamp, type ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
-import { CITATION_STYLES, formatCitation, toBibtex, type CitationStyle } from "@/lib/citations";
+import { plainCitations, resolveReferences, styleDraft } from "@/lib/citation-style";
+import { formatCitation, toBibtex } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { RichDraftEditor } from "./RichDraftEditor";
@@ -12,6 +13,7 @@ import { Can } from "./role";
 import { DraftConflictNotice } from "./DraftConflictNotice";
 import { useEmbeddedFigures } from "./EmbeddedFigure";
 import { HistoryPanel } from "./HistoryPanel";
+import { StyleSelect } from "./StyleSelect";
 import { useDraftSave } from "./useDraftSave";
 
 export function ReviewTab({
@@ -29,7 +31,6 @@ export function ReviewTab({
   const [copied, setCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
-  const [style, setStyle] = useState<CitationStyle>("apa");
   const editor = useDraftSave(bundle.project.id, "review", onChanged);
   const [showHistory, setShowHistory] = useState(false);
   const { renderFigure } = useEmbeddedFigures({
@@ -53,10 +54,8 @@ export function ReviewTab({
   }
 
   const byId = new Map(papers.map((p) => [p.id, p]));
-  const refs =
-    review.references && review.references.length
-      ? review.references
-      : papers.map((p, i) => ({ n: i + 1, paperId: p.id }));
+  const refs = resolveReferences(review.markdown, review.references, papers);
+  const styled = styleDraft(review.markdown, refs, papers, project.citationStyle).markdown;
 
   function openCitation(n: number) {
     const ref = refs.find((r) => r.n === n);
@@ -67,7 +66,7 @@ export function ReviewTab({
   async function copy() {
     if (!review) return;
     try {
-      await navigator.clipboard.writeText(review.markdown);
+      await navigator.clipboard.writeText(plainCitations(styled));
       track("review_copied", { variant: review.variant });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
@@ -203,7 +202,7 @@ export function ReviewTab({
           </div>
         ) : (
           <article className="max-w-3xl">
-            <Markdown markdown={review.markdown} onCitation={openCitation} renderFigure={renderFigure} />
+            <Markdown markdown={styled} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}
       </Panel>
@@ -211,23 +210,7 @@ export function ReviewTab({
       <Panel
         title="Sources"
         subtitle="Every citation links to the paper it came from"
-        action={
-          <label className="flex items-center gap-2 text-xs text-muted">
-            <span className="label">Style</span>
-            <select
-              aria-label="Citation style"
-              value={style}
-              onChange={(e) => setStyle(e.target.value as CitationStyle)}
-              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg focus:border-pink focus:outline-none"
-            >
-              {CITATION_STYLES.map((s) => (
-                <option key={s} value={s}>
-                  {s.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-        }
+        action={<StyleSelect project={project} onChanged={onChanged} />}
       >
         {refs.length === 0 ? (
           <p className="text-sm text-muted">No references recorded.</p>
@@ -242,7 +225,7 @@ export function ReviewTab({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium leading-6 text-fg">{paper.title}</p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {formatCitation(paper, style)}
+                      {formatCitation(paper, project.citationStyle ?? "apa")}
                     </p>
                   </div>
                   <Button

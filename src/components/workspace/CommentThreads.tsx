@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { everyStyle } from "@/lib/citation-style";
 import { quoteIsGone } from "@/lib/diff";
 import type { Comment, ProjectBundle } from "@/lib/schemas";
 import { Button, Tag } from "@/components/ui";
@@ -22,7 +23,7 @@ export function CommentThreads({
   call: Call;
   busy: string | null;
 }) {
-  const { comments, project, review, manuscript, viewer } = bundle;
+  const { comments, project, review, manuscript, papers, viewer } = bundle;
   const canEdit = useCan("editor");
   const canComment = useCan("commenter");
   const [showResolved, setShowResolved] = useState(false);
@@ -44,8 +45,9 @@ export function CommentThreads({
   const shown = threads.filter((c) => showResolved || !c.resolvedAt);
 
   const quoteChanged = (c: Comment) => {
-    const text = c.target === "review" ? review?.markdown : c.target === "manuscript" ? manuscript?.markdown : null;
-    return Boolean(c.quote && text && quoteIsGone(text, c.quote));
+    const draft = c.target === "review" ? review : c.target === "manuscript" ? manuscript : null;
+    if (!c.quote || !draft || !quoteIsGone(draft.markdown, c.quote)) return false;
+    return quoteIsGone(draft.markdown, c.quote, everyStyle(draft.markdown, draft.references ?? review?.references, papers));
   };
 
   const item = (c: Comment) => {

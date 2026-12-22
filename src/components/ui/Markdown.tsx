@@ -2,6 +2,7 @@ import clsx from "clsx";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
+import { MARK, readMark } from "@/lib/citation-style";
 import { parseEmbed } from "@/lib/embeds";
 
 /**
@@ -34,7 +35,7 @@ function renderMath(tex: string, displayMode: boolean) {
 
 function inline(text: string, key: string, onCitation?: (n: number) => void): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d+\]|\$[^$\n]+\$)/g;
+  const re = new RegExp(`(${MARK.source}|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\`[^\`]+\`|\\[\\d+\\]|\\$[^$\\n]+\\$)`, "g");
   let last = 0;
   let match: RegExpExecArray | null;
   let i = 0;
@@ -42,7 +43,24 @@ function inline(text: string, key: string, onCitation?: (n: number) => void): Re
     if (match.index > last) out.push(text.slice(last, match.index));
     const token = match[0];
     const k = `${key}-i${i++}`;
-    if (token.startsWith("$") && token.endsWith("$") && token.length > 2) {
+    if (match[3] !== undefined) {
+      // A citation in the project's style; it still opens the source it stands for.
+      const { n, text: label, superscript } = readMark(token);
+      const node =
+        n && onCitation ? (
+          <button
+            type="button"
+            onClick={() => onCitation(n)}
+            aria-label={`Open source ${label}`}
+            className="text-pink underline-offset-2 hover:underline"
+          >
+            {label}
+          </button>
+        ) : (
+          label
+        );
+      out.push(superscript ? <sup key={k}>{node}</sup> : <span key={k}>{node}</span>);
+    } else if (token.startsWith("$") && token.endsWith("$") && token.length > 2) {
       const html = renderMath(token.slice(1, -1), false);
       out.push(
         html ? (

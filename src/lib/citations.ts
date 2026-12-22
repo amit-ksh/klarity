@@ -1,3 +1,4 @@
+import { formatReference, type CitationStyle } from "./citation-style";
 import type { Paper } from "./schemas";
 
 const clean = (s: string | null | undefined) => (s ?? "").replace(/[{}]/g, "").trim();
@@ -22,92 +23,10 @@ export function toBibtex(papers: Paper[]) {
     .join("\n\n");
 }
 
-/** Simple APA-style reference for one paper. */
-export function toApa(paper: Paper) {
-  const authors =
-    paper.authors.length > 3
-      ? `${clean(paper.authors[0])} et al.`
-      : paper.authors.map(clean).join(", ");
-  const year = paper.year ?? "n.d.";
-  const venue = paper.venue ? ` ${clean(paper.venue)}.` : "";
-  const url = paper.url ? ` ${paper.url}` : "";
-  return `${authors} (${year}). ${clean(paper.title)}.${venue}${url}`.replace(/\s+/g, " ").trim();
-}
-
-export const CITATION_STYLES = ["apa", "mla", "chicago", "vancouver", "harvard"] as const;
-export type CitationStyle = (typeof CITATION_STYLES)[number];
-
-/** Split "First Last" into { last, initials }. */
-function nameParts(name: string) {
-  const parts = clean(name).split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return { last: parts[0] ?? "", initials: "" };
-  const last = parts[parts.length - 1];
-  const initials = parts
-    .slice(0, -1)
-    .map((p) => `${p[0]?.toUpperCase()}.`)
-    .join(" ");
-  return { last, initials };
-}
-
-function invertedName(name: string) {
-  const { last, initials } = nameParts(name);
-  return initials ? `${last}, ${initials}` : last;
-}
-
-function authorList(paper: Paper, style: CitationStyle) {
-  const names = paper.authors.map(clean);
-  if (!names.length) return "";
-  if (style === "vancouver") {
-    return names
-      .slice(0, 6)
-      .map((n) => {
-        const { last, initials } = nameParts(n);
-        return `${last} ${initials.replace(/[.\s]/g, "")}`.trim();
-      })
-      .join(", ");
-  }
-  if (names.length > 3) return `${invertedName(names[0])} et al.`;
-  if (style === "mla" && names.length === 2) {
-    return `${invertedName(names[0])}, and ${names[1]}`;
-  }
-  if (names.length === 1) return invertedName(names[0]);
-  const first = invertedName(names[0]);
-  const rest = names.slice(1).map((n) => clean(n));
-  if (style === "apa") {
-    return `${first}, ${rest.map((n) => {
-      const { last, initials } = nameParts(n);
-      return `${initials} ${last}`;
-    }).join(", ")}`;
-  }
-  return `${first}, ${rest.join(", ")}`;
-}
-
-/** Format a reference in the chosen citation style. */
-export function formatCitation(paper: Paper, style: CitationStyle = "apa") {
-  const authors = authorList(paper, style);
-  const year = paper.year ?? "n.d.";
-  const title = clean(paper.title);
-  const venue = clean(paper.venue);
-  const url = paper.url ? ` ${paper.url}` : "";
-  let out: string;
-  switch (style) {
-    case "mla":
-      out = `${authors}. “${title}.”${venue ? ` ${venue},` : ""} ${year}.${url}`;
-      break;
-    case "chicago":
-      out = `${authors}. “${title}.”${venue ? ` ${venue}` : ""} (${year}).${url}`;
-      break;
-    case "vancouver":
-      out = `${authors}. ${title}.${venue ? ` ${venue}.` : ""} ${year}.${url}`;
-      break;
-    case "harvard":
-      out = `${authors} (${year}) ‘${title}’,${venue ? ` ${venue}.` : ""}${url}`;
-      break;
-    default:
-      out = `${authors} (${year}). ${title}.${venue ? ` ${venue}.` : ""}${url}`;
-  }
-  return out.replace(/\s+/g, " ").replace(/\s+\./g, ".").trim();
-}
+/** A reference in the chosen style, as plain text. */
+export const formatCitation = (paper: Paper, style: CitationStyle = "apa") =>
+  formatReference(paper, style).replace(/\*/g, "");
+export const toApa = (paper: Paper) => formatCitation(paper, "apa");
 
 /* ───────────────────────── Reference import ───────────────────────── */
 
