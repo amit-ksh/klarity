@@ -8,9 +8,10 @@ import { Mascot3D } from "@/components/mascot/Mascot3D";
 import { emitDashActivity } from "@/components/mascot/dash";
 
 const NAV = [
-  { href: "#demo", label: "Demo" },
-  { href: "#dash", label: "Dash" },
+  { href: "#workspace", label: "Workspace" },
+  { href: "#features", label: "Features" },
   { href: "#journey", label: "How it works" },
+  { href: "#dash", label: "Dash" },
   { href: "#pricing", label: "Pricing" },
 ];
 
@@ -129,7 +130,7 @@ export function LandingHero() {
         {/* copy */}
         <div className="relative">
           <p className="hero-rise label flex items-center gap-2 text-ink/50" style={d(120)}>
-            <span className="h-1.5 w-1.5 bg-pink" /> Research workspace for PhD students
+            <span className="h-1.5 w-1.5 bg-pink" /> Research workspace for PhD students and their teams
           </p>
           <h1
             aria-label="Read less, cite everything."
@@ -162,9 +163,10 @@ export function LandingHero() {
             </span>
           </h1>
           <p className="hero-rise mt-8 max-w-md text-base leading-7 text-ink/65" style={d(1000)}>
-            Ask one research question. Klarity finds the papers, reads each one, waits for your
-            approval, then drafts a review where{" "}
-            <strong className="font-semibold text-ink">every citation opens the exact sentence</strong> it came from.
+            Ask one research question. Klarity finds and reads the papers, waits for your approval,
+            then drafts a review where{" "}
+            <strong className="font-semibold text-ink">every citation leads back to its source</strong>. You and your
+            co-authors finish it in the same document.
           </p>
           <div className="hero-rise mt-8 flex flex-wrap items-center gap-3" style={d(1120)}>
             <Link href="/projects" className={buttonStyles({ variant: "primary" })}>
@@ -176,9 +178,9 @@ export function LandingHero() {
           </div>
           <dl className="hero-rise mt-10 flex max-w-md divide-x divide-ink/10 border-y border-ink/10" style={d(1240)}>
             {[
-              ["24", "papers read"],
-              ["5", "gaps found"],
-              ["1 click", "to the source"],
+              ["3", "paper indexes"],
+              ["8", "citation styles"],
+              ["7", "export formats"],
             ].map(([n, label]) => (
               <div key={label} className="flex-1 px-4 py-3 first:pl-0">
                 <dt className="sr-only">{label}</dt>
@@ -212,7 +214,7 @@ export function LandingHero() {
           </span>
 
           <StackCard tag="REVIEW READY" tagClass="bg-mint" rotate="2.5deg" delay={450} className="right-0 top-6 z-10 w-[88%]">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/45">PROJECT P-024</p>
+            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/45">SAMPLE PROJECT</p>
             <p className="mt-2 text-lg font-medium tracking-[-0.02em] text-ink">Chain-of-thought reasoning in LLMs</p>
             <div className="mt-4 grid grid-cols-4 border-t border-ink/10 pt-3">
               {[
@@ -239,9 +241,9 @@ export function LandingHero() {
             <p className="mt-2 font-mono text-[10px] text-ink/45">[7] · excerpt · page 7 · OpenAlex</p>
           </StackCard>
 
-          <StackCard tag="DRAFTED" tagClass="bg-lilac" rotate="1.5deg" delay={850} className="right-0 top-[372px] z-10 hidden w-[70%] sm:block">
-            <p className="text-base font-medium tracking-[-0.02em] text-ink">Manuscript · Abstract → References</p>
-            <p className="mt-1 text-xs text-ink/55">28,224 characters · 24 references linked</p>
+          <StackCard tag="WRITING" tagClass="bg-lilac" rotate="1.5deg" delay={850} className="right-0 top-[372px] z-10 hidden w-[70%] sm:block">
+            <p className="text-base font-medium tracking-[-0.02em] text-ink">Maya and Leo are editing</p>
+            <p className="mt-1 text-xs text-ink/55">2 figures, 1 table and 24 references in place</p>
             <div className="mt-3 flex items-center gap-3">
               <span className="bg-pink px-3 py-1.5 text-xs font-medium text-ink">Export DOCX</span>
               <span className="font-mono text-[10px] text-ink/45">PDF · LaTeX · BibTeX</span>

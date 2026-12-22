@@ -5,7 +5,9 @@ import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site";
 import { buttonStyles } from "@/components/ui";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Mascot } from "@/components/mascot/Mascot";
+import { Features } from "@/components/landing/Features";
 import { LandingHero } from "@/components/landing/LandingHero";
+import { WorkspaceMock } from "@/components/landing/WorkspaceMock";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
@@ -31,7 +33,7 @@ export const metadata: Metadata = {
 const DASH_CHAT = [
   { you: "hey Dash, what are the gaps?", dash: "Five. The biggest: benefits shrink on tasks without multi-step structure — 3 studies disagree." },
   { you: "draft the full paper", dash: "Drafting Abstract → References from your approved library. Every claim keeps its citation." },
-  { you: "create a read-only share link", dash: "Done. Your supervisor can read and comment, nothing else." },
+  { you: "across all projects, who studied prompt wording?", dash: "Three papers in two of your projects. Each one is linked below." },
 ];
 
 function SectionHead({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
@@ -56,12 +58,28 @@ export default function Home() {
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 py-5">
-          <p className="mono text-ink/50">Discover · Analyse · Connect · Review · Monitor</p>
+          <p className="mono text-ink/50">Discover · Screen · Connect · Write · Monitor</p>
           <p className="mono text-ink/50">Papers from OpenAlex, arXiv and Semantic Scholar</p>
         </div>
 
-        <section id="demo" className="scroll-mt-6 py-20 md:py-28">
-          <SectionHead eyebrow="See it work" title="One question in. A cited review out." />
+        <section id="workspace" className="scroll-mt-6 py-20 md:py-28">
+          <SectionHead eyebrow="The workspace" title="From first question to final draft.">
+            Reading, screening, evidence and writing share one project, so nothing gets copied between tools.
+          </SectionHead>
+          <div className="mt-10">
+            <WorkspaceMock />
+          </div>
+        </section>
+
+        <section id="features" className="scroll-mt-6 pb-20 md:pb-28">
+          <SectionHead eyebrow="Features" title="Made for work you have to defend." />
+          <div className="mt-10">
+            <Features />
+          </div>
+        </section>
+
+        <section id="demo" className="scroll-mt-6 pb-20 md:pb-28">
+          <SectionHead eyebrow="Demo" title="Watch one project, start to finish." />
           <div className="mt-10 overflow-hidden border border-ink/15 bg-ink shadow-[0_40px_90px_-45px_rgba(10,10,12,0.55)]">
             <video
               className="block aspect-[16/10] w-full"
@@ -76,7 +94,8 @@ export default function Home() {
             </video>
           </div>
           <p className="mono mt-3 text-ink/45">
-            Recorded in the real app with a sample project. Waits are sped up.
+            Recorded in the real app with a sample project. Waits are sped up. Teams, live editing and
+            inserted figures are newer than this recording.
           </p>
         </section>
 
@@ -89,8 +108,8 @@ export default function Home() {
               </h2>
               <p className="mt-4 max-w-md text-sm leading-6 text-ink/60">
                 Type or talk. Dash switches tabs, drafts your paper, approves the library, runs
-                integrity checks, creates share links, adds comments and starts new projects. It
-                stays out of your way until you call it.
+                integrity checks, creates share links and adds comments. Ask about one project or
+                all of them, and it links the papers behind the answer.
               </p>
               <Link href="/projects" className={`${buttonStyles({ variant: "primary" })} mt-6 inline-flex`}>
                 Try Dash
@@ -111,13 +130,13 @@ export default function Home() {
         </section>
 
         <section id="journey" className="scroll-mt-6 pb-20 md:pb-28">
-          <SectionHead eyebrow="The loop" title="One question in. A living review out.">
-            Eight steps, one workspace. You approve the library before anything is synthesised.
+          <SectionHead eyebrow="How it works" title="One question in. A living review out.">
+            Klarity does the searching, reading and first drafts. You decide what counts.
           </SectionHead>
           <ol className="mt-10 grid grid-cols-1 border-l border-t border-ink/15 sm:grid-cols-2 lg:grid-cols-4">
-            {JOURNEY.map((step) => (
-              <li key={step.n} className="group border-b border-r border-ink/15 bg-white/50 p-6 transition-colors hover:bg-white">
-                <span className="font-mono text-xs text-ink/45 transition-colors group-hover:text-pink">{step.n}</span>
+            {JOURNEY.map((step, i) => (
+              <li key={step.title} className="group border-b border-r border-ink/15 bg-white/50 p-6 transition-colors hover:bg-white">
+                <span className="font-mono text-xs text-ink/45 transition-colors group-hover:text-pink">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="mt-10 text-xl font-semibold tracking-[-0.03em]">{step.title}</h3>
                 <p className="mt-1.5 text-sm leading-5 text-ink/60">{step.body}</p>
               </li>
@@ -184,6 +203,18 @@ export default function Home() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="mb-20 flex flex-wrap items-end justify-between gap-8 bg-ink p-8 text-fg sm:p-12 md:mb-28">
+          <div>
+            <h2 className="max-w-xl text-4xl font-semibold leading-[0.98] tracking-[-0.045em] md:text-5xl">
+              Start with the question you&apos;re stuck on.
+            </h2>
+            <p className="mt-4 text-sm leading-6 text-fg/70">Your first project is free, and so is bringing your team.</p>
+          </div>
+          <Link href="/projects" className={buttonStyles({ variant: "primary" })}>
+            Start a review
+          </Link>
         </section>
 
         <footer className="flex flex-wrap justify-between gap-3 border-t border-ink/15 py-6 pb-24">

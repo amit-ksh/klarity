@@ -124,8 +124,8 @@ export function BillingPanel() {
       ) : (
         <div className="space-y-4">
           <p className="max-w-xl text-sm leading-6 text-muted">
-            Free includes one research project, 25 papers, the evidence graph, gaps and the
-            literature review. Pro adds unlimited projects and papers, full-text PDFs, data
+            Free includes one research project, 25 papers, the evidence graph, gaps, the
+            literature review, teams and exports. Pro adds unlimited projects and papers, full-text PDFs, data
             analysis, full manuscripts and the research monitor.
           </p>
           <div className="flex flex-wrap items-center gap-3">
