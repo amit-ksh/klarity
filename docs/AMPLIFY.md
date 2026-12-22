@@ -65,6 +65,13 @@ Set `NEXT_PUBLIC_SITE_URL` too if you use a custom domain, because emails link t
 
 Zotero and Mendeley sync (optional): set `KLARITY_SECRET` to at least 32 random characters. It encrypts the stored credentials, so keep it stable: changing it means everyone has to reconnect. That is all Zotero needs. For Mendeley, register an app at https://dev.mendeley.com/myapps.html with the redirect URL `https://<your-app-url>/api/connections/mendeley/callback`, then set `MENDELEY_CLIENT_ID` and `MENDELEY_CLIENT_SECRET`. The redirect is built from `NEXT_PUBLIC_SITE_URL`, so both must match.
 
+Cached analyses carry an `expiresAt` attribute. The app ignores expired entries by itself; turn on TTL once so DynamoDB also deletes them:
+
+```bash
+aws dynamodb update-time-to-live --table-name <table> \
+  --time-to-live-specification "Enabled=true, AttributeName=expiresAt"
+```
+
 Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
 
 Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.

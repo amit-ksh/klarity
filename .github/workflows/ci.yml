@@ -67,6 +67,9 @@ jobs:
       - name: E2E — embedded figures and exports (own servers)
         run: npm run test:e2e:embeds
 
+      - name: E2E — analysis cache (fake LLM, own server)
+        run: npm run test:e2e:cache
+
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/klarity.log"

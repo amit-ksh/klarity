@@ -25,6 +25,7 @@
     "test:e2e:team": "node scripts/e2e-team.mjs",
     "test:e2e:history": "node scripts/e2e-history.mjs",
     "test:e2e:embeds": "node scripts/e2e-embeds.mjs",
+    "test:e2e:cache": "node scripts/e2e-cache.mjs",
     "test:e2e:collab": "node scripts/e2e-collab.mjs",
     "test:e2e:deployed": "node scripts/e2e-deployed.mjs",
     "test:e2e:deployed:smoke": "node scripts/e2e-deployed-smoke.mjs",

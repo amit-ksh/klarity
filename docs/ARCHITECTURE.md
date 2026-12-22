@@ -66,6 +66,7 @@ Both run on AWS Amplify Gen 3 and read/write the same `KlarityTable` in DynamoDB
 | `OPENALEX_API_KEY`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | server | Discovery and durable workflows |
 | `PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_ENV`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRO_PRODUCT_ID`, `PADDLE_PRO_MONTHLY_PRICE_ID`, `PADDLE_PRO_ANNUAL_PRICE_ID`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | mixed | Billing; see [BILLING.md](./BILLING.md) |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | client | Analytics (optional) |
+| `KLARITY_CACHE` | server | `0` turns off reuse of analyses and searches |
 | `KLARITY_TABLE`, `MAX_PROJECTS_PER_DAY`, `MAX_ACTIVE_PROJECTS`, `MONITOR_INTERVAL` | server | Table name and cost protection |
 | `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | injected | Amplify Gen 3 auth backend |
 
@@ -162,6 +163,15 @@ Projects with more than one member edit drafts live. Browsers exchange [Yjs](htt
 | `DIGEST` | `<userId>` | People who want the weekly summary |
 
 `src/lib/notifications.ts` checks membership when it sends, never tells people about their own actions, and never fails the action that caused it. Comment and reply emails are limited to one per project in 10 minutes.
+
+### Cache (shared across projects)
+
+| pk | sk | value |
+|---|---|---|
+| `CACHE#INSIGHT#<hash>` | `ENTRY` | LLM paper analysis, kept 90 days. The hash covers the model and exact prompt, so new text, prompt or model is a miss |
+| `CACHE#SEARCH#<hash>` | `ENTRY` | Discovery results for a normalised question, kept 24 hours |
+
+Abstract-only analyses are shared by all projects. For uploaded PDFs the owner id is part of the hash, so results stay within one account. Heuristic results are never cached, and the research monitor never reads the search cache. Entries also outlive the project that created them, until they expire. See `src/lib/cache.ts`.
 
 ### Figure assets (uploaded images)
 

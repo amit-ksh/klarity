@@ -25,6 +25,8 @@ function PaperCard({
   members,
   assigneeId,
   onAssign,
+  onReanalyze,
+  reanalyzing,
 }: {
   paper: Paper;
   insight?: PaperInsight;
@@ -35,6 +37,8 @@ function PaperCard({
   members: ProjectMember[];
   assigneeId: string | null;
   onAssign: (paper: Paper, userId: string | null) => void;
+  onReanalyze: (paper: Paper) => void;
+  reanalyzing: boolean;
 }) {
   const canEdit = useCan("editor");
   const assignee = members.find((m) => m.userId === assigneeId);
@@ -162,7 +166,19 @@ function PaperCard({
               )}
               <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
                 <Tag tone="neutral">sample: {insight.sampleSize ?? "n/a"}</Tag>
-                <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleTimeString()}</Tag>
+                <Tag tone="outline">analysed {new Date(insight.analyzedAt).toLocaleString()}</Tag>
+                {insight.cached && <Tag tone="lilac">reused</Tag>}
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={reanalyzing}
+                    onClick={() => onReanalyze(paper)}
+                    title="Run the analysis again instead of reusing an earlier result"
+                  >
+                    Re-analyse
+                  </Button>
+                )}
                 {paper.hasFullText && (
                   <Button size="sm" variant="secondary" onClick={() => onRead(paper)}>
                     Read &amp; annotate
@@ -398,6 +414,35 @@ export function LibraryTab({
     }
   }
 
+  const [reanalyzing, setReanalyzing] = useState<string | null>(null);
+  const [reanalyzeError, setReanalyzeError] = useState<string | null>(null);
+
+  /** The new analysis is written in the background, so refresh until it replaces the old one. */
+  async function reanalyze(paper: Paper) {
+    setReanalyzing(paper.id);
+    setReanalyzeError(null);
+    try {
+      const url = `/api/projects/${project.id}`;
+      const res = await fetch(`${url}/papers/${encodeURIComponent(paper.id)}/reanalyze`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not re-analyse the paper");
+      const before = insights[paper.id]?.analyzedAt;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        const next = (await fetch(url).then((r) => r.json()).catch(() => null)) as ProjectBundle | null;
+        if (next?.insights?.[paper.id]?.analyzedAt !== before && next?.insights) {
+          onUploaded();
+          return;
+        }
+      }
+      throw new Error("The analysis is taking longer than usual. Check the Logs tab.");
+    } catch (e) {
+      setReanalyzeError((e as Error).message);
+    } finally {
+      setReanalyzing(null);
+    }
+  }
+
   if (!papers.length) {
     return (
       <EmptyState
@@ -462,7 +507,12 @@ export function LibraryTab({
             <p className="mt-3 text-xs text-ember" role="alert">
               {assignError}
             </p>
-        )}
+          )}
+          {reanalyzeError && (
+            <p className="mt-3 text-xs text-ember" role="alert">
+              {reanalyzeError}
+            </p>
+          )}
         <div className="mt-4 divide-y divide-line border-t border-line">
           {papers.map((paper, i) => (
             <PaperCard
@@ -476,6 +526,8 @@ export function LibraryTab({
               members={bundle.members}
               assigneeId={bundle.assignments.find((a) => a.paperId === paper.id)?.userId ?? null}
               onAssign={assign}
+              onReanalyze={reanalyze}
+              reanalyzing={reanalyzing === paper.id}
             />
           ))}
         </div>

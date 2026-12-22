@@ -81,7 +81,7 @@ async function runInlinePipeline(projectId: string) {
       { primitive: "step.sendEvent" },
     );
 
-    await pipe.analyzeAll(projectId, papers, project.question);
+    await pipe.analyzeAll(project, papers);
 
     await repo.log(
       projectId,
@@ -159,17 +159,26 @@ export async function reviewRated(
   }
 }
 
-/** Re-run one paper's analysis with its uploaded full text. */
-export async function reanalyzePaper(projectId: string, paperId: string): Promise<RuntimeMode> {
+/** Re-run one paper's analysis; `fresh` skips the cached result. */
+export async function reanalyzePaper(
+  projectId: string,
+  paperId: string,
+  fresh = false,
+): Promise<RuntimeMode> {
   if (runtimeMode() === "inngest") {
     try {
-      await inngest.send({ name: EV.paperReanalyze, data: { projectId, paperId } });
+      await inngest.send({ name: EV.paperReanalyze, data: { projectId, paperId, fresh } });
       return "inngest";
     } catch (e) {
       console.warn("[runtime] Inngest send failed, falling back to inline:", (e as Error).message);
     }
   }
-  void pipe.reanalyzeOne(projectId, paperId).catch((e) => fail(projectId, (e as Error).message));
+  // The earlier analysis is still in place, so a failed re-run must not fail the project.
+  void pipe.reanalyzeOne(projectId, paperId, fresh).catch((e) =>
+    repo.log(projectId, "reanalyze-paper", `Re-analysis failed for ${paperId}: ${(e as Error).message}`, {
+      level: "error",
+    }),
+  );
   return "inline";
 }
 
@@ -212,7 +221,7 @@ export async function ingestPapers(
       console.warn("[runtime] Inngest send failed for explore ingest, falling back to inline:", (e as Error).message);
     }
   }
-  void pipe.analyzeAll(projectId, added, project.question).catch((e) => {
+  void pipe.analyzeAll(project, added).catch((e) => {
     console.warn("[runtime] explore analysis failed:", (e as Error).message);
   });
   return { added, skipped, runtime: "inline" };

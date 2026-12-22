@@ -20,7 +20,8 @@ import {
  */
 interface Backend {
   get<T>(pk: string, sk: string): Promise<T | null>;
-  put<T>(pk: string, sk: string, value: T): Promise<void>;
+  /** `expiresAt` (epoch ms) lets DynamoDB TTL remove the item; readers must still check expiry. */
+  put<T>(pk: string, sk: string, value: T, opts?: { expiresAt?: number }): Promise<void>;
   del(pk: string, sk: string): Promise<void>;
   /** Put only if nothing is there. Atomic: of several callers, exactly one gets true. */
   create<T>(pk: string, sk: string, value: T): Promise<boolean>;
@@ -43,8 +44,10 @@ class DynamoBackend implements Backend {
     const out = await this.doc.send(new GetCommand({ TableName: this.table, Key: { pk, sk } }));
     return (out.Item?.value as T | undefined) ?? null;
   }
-  async put<T>(pk: string, sk: string, value: T) {
-    await this.doc.send(new PutCommand({ TableName: this.table, Item: { pk, sk, value } }));
+  async put<T>(pk: string, sk: string, value: T, opts: { expiresAt?: number } = {}) {
+    // TTL attributes must be top-level epoch seconds.
+    const ttl = opts.expiresAt ? { expiresAt: Math.floor(opts.expiresAt / 1000) } : {};
+    await this.doc.send(new PutCommand({ TableName: this.table, Item: { pk, sk, value, ...ttl } }));
   }
   async del(pk: string, sk: string) {
     await this.doc.send(new DeleteCommand({ TableName: this.table, Key: { pk, sk } }));

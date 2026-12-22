@@ -123,6 +123,8 @@ try {
   check("editor assigns a paper", (await assign("ben", idOf("ana"))).status === 200);
   check("papers can't be assigned to outsiders", (await assign("ben", idOf("outsider"))).status === 400);
 
+  check("editor can re-analyse a paper", (await call("ben", "POST", `${P}/papers/${encodeURIComponent(paperA)}/reanalyze`)).status === 202);
+
   /* ── limits of an editor, leaving, removal, deletion ── */
   check("editor can edit project details", (await call("ben", "PATCH", P, { title: "Renamed by Ben" })).status === 200);
   check("editor cannot delete the project", (await call("ben", "DELETE", P)).status === 403);
