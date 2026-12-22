@@ -10,7 +10,9 @@ import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FigureView } from "./FigureView";
 import { RichDraftEditor } from "./RichDraftEditor";
 import { Can } from "./role";
+import type { ExportFormat } from "./exportDraft";
 import { DraftConflictNotice } from "./DraftConflictNotice";
+import { useEmbeddedFigures } from "./EmbeddedFigure";
 import { HistoryPanel } from "./HistoryPanel";
 import { useDraftSave } from "./useDraftSave";
 
@@ -27,6 +29,14 @@ const PREFLIGHT_ICON: Record<PreflightStatus, { mark: string; tone: "mint" | "ac
   warn: { mark: "!", tone: "acid", label: "Check" },
   fail: { mark: "✕", tone: "ember", label: "Fix" },
 };
+
+const EXPORTS: { format: ExportFormat; label: string }[] = [
+  { format: "docx", label: "DOCX" },
+  { format: "pdf", label: "PDF" },
+  { format: "tex", label: "LaTeX" },
+  { format: "md", label: "Markdown" },
+  { format: "jats", label: "JATS XML" },
+];
 
 function SubmissionPanel({ bundle }: { bundle: ProjectBundle }) {
   const venues = suggestVenues(bundle.papers);
@@ -147,10 +157,43 @@ export function PaperTab({
 }) {
   const { manuscript, review, papers, insights, dataset } = bundle;
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportNote, setExportNote] = useState<string | null>(null);
+
+  async function runExport(format: ExportFormat) {
+    if (!manuscript) return;
+    setExporting(format);
+    setExportNote(null);
+    try {
+      const { exportDraft } = await import("./exportDraft");
+      const failed = await exportDraft({
+        projectId: bundle.project.id,
+        format,
+        markdown: manuscript.markdown,
+        figures: bundle.figures,
+        dataset: bundle.dataset,
+      });
+      if (failed.length) {
+        setExportNote(`Exported, but these figures could not be drawn: ${failed.join(", ")}. Check them in the Figures tab.`);
+      }
+    } catch (e) {
+      setExportNote((e as Error).message);
+    } finally {
+      setExporting(null);
+    }
+  }
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
   const editor = useDraftSave(bundle.project.id, "manuscript", onChanged);
   const [showHistory, setShowHistory] = useState(false);
+  const { renderFigure, labels } = useEmbeddedFigures({
+    numberFrom: manuscript?.markdown,
+    figures: bundle.figures,
+    projectId: bundle.project.id,
+    dataset: bundle.dataset,
+  });
+
+  const unplaced = bundle.figures.filter((f) => !labels.has(f.id));
 
   if (!review) {
     return (
@@ -229,36 +272,17 @@ export function PaperTab({
           {dataset && <Tag tone="pink">Dataset · {dataset.rows} rows</Tag>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/projects/${bundle.project.id}/export?format=docx`}
-            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-          >
-            Export DOCX
-          </a>
-          <a
-            href={`/api/projects/${bundle.project.id}/export?format=pdf`}
-            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-          >
-            Export PDF
-          </a>
-          <a
-            href={`/api/projects/${bundle.project.id}/export?format=tex`}
-            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-          >
-            Export LaTeX
-          </a>
-          <a
-            href={`/api/projects/${bundle.project.id}/export?format=md`}
-            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-          >
-            Export Markdown
-          </a>
-          <a
-            href={`/api/projects/${bundle.project.id}/export?format=jats`}
-            className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-          >
-            Export JATS XML
-          </a>
+          {EXPORTS.map(({ format, label }) => (
+            <button
+              key={format}
+              type="button"
+              disabled={exporting !== null}
+              onClick={() => runExport(format)}
+              className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink disabled:opacity-50"
+            >
+              {exporting === format ? "Preparing…" : `Export ${label}`}
+            </button>
+          ))}
           <a
             href={`/api/projects/${bundle.project.id}/export?format=bib`}
             className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
@@ -300,12 +324,18 @@ export function PaperTab({
         </div>
       </div>
 
+      {exportNote && (
+        <p className="border border-ember/40 bg-ember/10 px-4 py-2 text-xs text-ember" role="alert">
+          {exportNote}
+        </p>
+      )}
+
       <p className="border border-line bg-panel px-4 py-2.5 text-[11px] leading-4 text-muted">
         Publication formats: most journals accept Word (.docx) or LaTeX (.tex) source with a PDF and
         references in BibTeX/RIS; JATS XML suits journals that require structured XML. Exports use a
         standard manuscript format — 12 pt Times, double-spaced, 1-inch margins, page numbers (and
-        line numbers in LaTeX). Figures are referenced by caption — add them in the journal&apos;s
-        submission system from the Figures tab.
+        line numbers in LaTeX). Figures and tables in the text are included; LaTeX, Markdown and JATS
+        exports with pictures come as a zip.
       </p>
 
       <MetaRow
@@ -338,7 +368,15 @@ export function PaperTab({
       >
         {editor.editing ? (
           <div className="space-y-3">
-            <RichDraftEditor value={editor.draft} onChange={editor.setDraft} ariaLabel="Manuscript draft" />
+            <RichDraftEditor
+              value={editor.draft}
+              onChange={editor.setDraft}
+              ariaLabel="Manuscript draft"
+              projectId={bundle.project.id}
+              figures={bundle.figures}
+              dataset={bundle.dataset}
+              onFigureAdded={onChanged}
+            />
             {editor.theirs && (
               <DraftConflictNotice
                 onKeepMine={editor.keepMine}
@@ -361,24 +399,24 @@ export function PaperTab({
           </div>
         ) : (
           <article className="max-w-3xl">
-            <Markdown markdown={manuscript.markdown} onCitation={openCitation} />
+            <Markdown markdown={manuscript.markdown} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}
       </Panel>
 
-      {bundle.figures.length > 0 && (
+      {unplaced.length > 0 && (
         <Panel
-          title="Figures"
-          subtitle="Numbered in the manuscript's Figures section · edit them in the Figures tab"
+          title="Not in the text yet"
+          subtitle="Exports leave these out. Use Edit draft, then Insert, to place them."
         >
           <div className="space-y-5">
-            {bundle.figures.map((figure, i) => (
+            {unplaced.map((figure) => (
               <figure key={figure.id} className="space-y-2">
                 <div className="rounded-[2px] border border-line bg-panel-2/40 p-4">
                   <FigureView figure={figure} projectId={bundle.project.id} dataset={dataset} />
                 </div>
                 <figcaption className="text-xs leading-5 text-muted">
-                  <span className="font-medium text-fg">Figure {i + 1}.</span> {figure.title}
+                  <span className="font-medium text-fg">{figure.title}</span>
                   {figure.caption ? ` — ${figure.caption}` : ""}
                 </figcaption>
               </figure>

@@ -4,6 +4,12 @@
  * links, bullet and ordered lists, blockquotes, code fences and rules.
  */
 
+import { embedLine, parseEmbed } from "./embeds";
+
+/** An embedded figure in the rich editor: one block, filled in and controlled by the editor. */
+export const figureBlockHtml = (id: string, title: string) =>
+  `<figure contenteditable="false" data-figure="${escapeHtml(id)}" data-title="${escapeHtml(title)}"></figure>`;
+
 const escapeHtml = (value: string) =>
   value
     .replace(/&/g, "&amp;")
@@ -75,6 +81,12 @@ export function markdownToHtml(markdown: string): string {
     }
     if (!line.trim()) {
       flushAll();
+      continue;
+    }
+    const embed = parseEmbed(line);
+    if (embed) {
+      flushAll();
+      out.push(figureBlockHtml(embed.id, embed.title));
       continue;
     }
     const heading = line.match(/^(#{1,3})\s+(.*)$/);
@@ -174,6 +186,10 @@ function blockFromNode(node: Node, indent = ""): string {
   const el = node as HTMLElement;
   const tag = el.tagName.toLowerCase();
 
+  if (tag === "figure") {
+    const id = el.dataset.figure;
+    return id ? embedLine({ id, title: el.dataset.title ?? "" }) : "";
+  }
   if (/^h[1-6]$/.test(tag)) {
     const level = Number(tag[1]);
     const text = Array.from(el.childNodes).map(inlineFromNode).join("").trim();
@@ -219,7 +235,7 @@ function blockFromNode(node: Node, indent = ""): string {
   if (tag === "div") {
     // ContentEditable often wraps paragraphs in divs.
     const hasBlockChildren = Array.from(el.children).some((c) =>
-      /^(p|div|h[1-6]|ul|ol|blockquote|pre|hr)$/.test(c.tagName.toLowerCase()),
+      /^(p|div|h[1-6]|ul|ol|blockquote|pre|hr|figure)$/.test(c.tagName.toLowerCase()),
     );
     if (hasBlockChildren) return blockFromChildren(el, indent);
     const text = Array.from(el.childNodes).map(inlineFromNode).join("").trim();
@@ -236,13 +252,9 @@ function blockFromChildren(el: Element, indent = ""): string {
     .join("\n\n");
 }
 
-export function htmlToMarkdown(html: string): string {
-  if (typeof DOMParser === "undefined") return html;
-  const doc = new DOMParser().parseFromString(`<div id="root">${html}</div>`, "text/html");
-  const root = doc.getElementById("root");
-  if (!root) return "";
-  const md = blockFromChildren(root);
-  return md
+/** Read the editor's live DOM; embedded drawings are skipped, so this stays fast. */
+export function elementToMarkdown(root: Element): string {
+  return blockFromChildren(root)
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]+\n/g, "\n")
     .trim();

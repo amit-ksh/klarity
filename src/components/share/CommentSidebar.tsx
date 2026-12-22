@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { figureHeading } from "@/lib/embeds";
 import type { CommentTarget, Figure, SharedComment } from "@/lib/schemas";
 import { Button, Tag } from "@/components/ui";
 
@@ -20,10 +21,14 @@ const fmtDateTime = (iso: string) =>
     timeZone: "UTC",
   });
 
-export function targetName(target: CommentTarget, targetId: string | null, figures: Figure[]) {
+export function targetName(
+  target: CommentTarget,
+  targetId: string | null,
+  figures: Figure[],
+  labels: Map<string, string>,
+) {
   if (target === "figure") {
-    const i = figures.findIndex((f) => f.id === targetId);
-    return i >= 0 ? `Figure ${i + 1}` : "Figure";
+    return labels.get(targetId ?? "") ?? figures.find((f) => f.id === targetId)?.title ?? "Figure";
   }
   if (target === "review") return "Review";
   if (target === "manuscript") return "Draft";
@@ -34,6 +39,7 @@ type Props = {
   token: string;
   comments: SharedComment[];
   figures: Figure[];
+  figureLabels: Map<string, string>;
   canComment: boolean;
   hasReview: boolean;
   hasManuscript: boolean;
@@ -53,6 +59,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     token,
     comments,
     figures,
+    figureLabels,
     canComment,
     hasReview,
     hasManuscript,
@@ -96,7 +103,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     { value: "general", label: "General" },
     ...(hasReview ? [{ value: "review", label: "Review" }] : []),
     ...(hasManuscript ? [{ value: "manuscript", label: "Draft" }] : []),
-    ...figures.map((f, i) => ({ value: `figure:${f.id}`, label: `Figure ${i + 1} · ${f.title}` })),
+    ...figures.map((f) => ({ value: `figure:${f.id}`, label: figureHeading(figureLabels.get(f.id), f.title) })),
   ];
   const selected = composer.target === "figure" ? `figure:${composer.targetId}` : composer.target;
 
@@ -263,7 +270,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
               >
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="font-medium text-fg">{c.authorName}</span>
-                  <Tag tone="outline">{targetName(c.target, c.targetId, figures)}</Tag>
+                  <Tag tone="outline">{targetName(c.target, c.targetId, figures, figureLabels)}</Tag>
                   <span className="font-mono text-[10px] text-muted">{fmtDateTime(c.createdAt)}</span>
                   {c.resolvedAt && <Tag tone="mint">Resolved</Tag>}
                 </span>

@@ -1,6 +1,7 @@
 import "server-only";
 import * as repo from "./repo";
 import { getEntitlement } from "./billing";
+import { embedLine } from "./embeds";
 import { saveGenerated } from "./history";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
@@ -343,10 +344,8 @@ export async function writeManuscriptStep(projectId: string): Promise<Manuscript
     const figures = await repo.listFigures(projectId);
     let markdown = manuscript.markdown;
     if (figures.length) {
-      const lines = figures.map(
-        (f, i) => `**Figure ${i + 1}. ${f.title}.** ${f.caption || "See the Figures tab for the full rendering."}`,
-      );
-      markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${lines.join("\n\n")}`;
+      // The author moves these to where they belong in the text.
+      markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${figures.map(embedLine).join("\n\n")}`;
     }
     const finalManuscript = { ...manuscript, markdown };
     await saveGenerated(projectId, "manuscript", finalManuscript);

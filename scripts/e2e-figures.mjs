@@ -197,7 +197,7 @@ try {
     return body?.manuscript?.markdown?.includes("## Figures") ? body : null;
   }, "manuscript figures section");
   const md = withPaper.manuscript.markdown;
-  check("manuscript lists figures", md.includes("Figure 1. Study flow (v2)") && md.includes("Figure 2. Aspirin") && md.includes("Figure 6. Uploaded structure"));
+  check("manuscript lists figures", ["Study flow (v2)", "Aspirin", "Uploaded structure"].every((t) => md.includes(`![${t}](figure:`)));
 
   // Browser rendering of diagrams, molecule and chart
   await page.goto(`${BASE}/projects/${projectId}?tab=figures`, { waitUntil: "domcontentloaded" });
@@ -210,7 +210,7 @@ try {
   await page.waitForSelector("text=Figure 3. Aspirin hydrolysis", { timeout: 30_000 });
   const moleculeSvgs = await page.locator('svg[aria-label^="Molecular structure"]').count();
   check("reaction scheme renders multiple structures", moleculeSvgs >= 3, String(moleculeSvgs));
-  await page.waitForSelector("text=Figure 5. Scores table", { timeout: 30_000 });
+  await page.waitForSelector("text=Table 1. Scores table", { timeout: 30_000 });
   const tableCells = await page.locator('[data-figure-card] table td').count();
   check("table figure renders rows", tableCells >= 4, String(tableCells));
   const downloadButtons = await page.getByRole("button", { name: /^(SVG|PNG)$/ }).count();

@@ -10,6 +10,7 @@ import type {
   TableSpec,
 } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
+import { embeddedIds, figureHeading, numberEmbeds } from "@/lib/embeds";
 import { FigureView, ChartSvg } from "./FigureView";
 import { Can, useCan } from "./role";
 
@@ -115,6 +116,7 @@ export function FiguresTab({
 }) {
   const canEdit = useCan("editor");
   const { project, figures, dataset } = bundle;
+  const labels = numberEmbeds(bundle.manuscript?.markdown, figures);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [kind, setKind] = useState<CreateKind>("diagram");
@@ -465,7 +467,13 @@ export function FiguresTab({
   }
 
   async function remove(figureId: string) {
-    if (!window.confirm("Delete this figure?")) return;
+    const used = [bundle.review && "review", bundle.manuscript && "paper"].filter(
+      (doc) => doc && embeddedIds(doc === "review" ? bundle.review?.markdown : bundle.manuscript?.markdown).includes(figureId),
+    );
+    const question = used.length
+      ? `This figure is used in the ${used.join(" and the ")}. Delete it anyway? A placeholder will show where it was.`
+      : "Delete this figure?";
+    if (!window.confirm(question)) return;
     setBusy(true);
     try {
       await fetch(`/api/projects/${project.id}/figures/${figureId}`, { method: "DELETE" });
@@ -926,17 +934,18 @@ export function FiguresTab({
       {figures.length === 0 ? (
         <EmptyState
           title="No figures yet"
-          description="Describe a diagram or paste data and let AI create the figure, or upload an image. Figures are numbered in order and added to the Figures section of the manuscript."
+          description="Describe a diagram or paste data and let AI create the figure, or upload an image. Place them in the review or paper with the editor's Insert menu; they are numbered automatically."
         />
       ) : (
         <div className="space-y-4">
-          {figures.map((figure, index) => (
+          {figures.map((figure) => (
             <Panel
               key={figure.id}
-              title={`Figure ${index + 1}. ${figure.title}`}
+              title={figureHeading(labels.get(figure.id), figure.title)}
               subtitle={figure.caption || `${kindLabel(figure.kind)} · no caption`}
               action={
                 <div className="flex items-center gap-2">
+                  {bundle.manuscript && !labels.has(figure.id) && <Tag tone="outline">Not in the paper</Tag>}
                   <Tag tone="lilac">{kindLabel(figure.kind)}</Tag>
                   {figure.kind === "image" ? (
                     <a

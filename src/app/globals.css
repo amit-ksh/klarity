@@ -459,3 +459,11 @@
   .hero-highlight { transform: none; animation: none !important; }
   .hero-squiggle { text-decoration-color: #ff3ea5; }
 }
+
+/* Mermaid names its own classes "label"; keep our caption style off diagram text,
+   which mermaid has already measured to fit its boxes. */
+svg .label {
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}

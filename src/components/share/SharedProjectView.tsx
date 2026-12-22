@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Paper, SharedComment, SharedProject } from "@/lib/schemas";
 import { Button, Logo, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
+import { useEmbeddedFigures } from "@/components/workspace/EmbeddedFigure";
 import { FigureView } from "@/components/workspace/FigureView";
+import { figureHeading } from "@/lib/embeds";
 import { SourceSheet, type SourceTarget } from "@/components/workspace/SourceSheet";
 import { quoteIsGone } from "@/lib/diff";
 import { CommentSidebar, NAME_KEY, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
@@ -84,6 +86,11 @@ export function SharedProjectView({ token, project }: { token: string; project: 
   const sidebar = useRef<CommentSidebarHandle>(null);
   const drawer = useRef<CommentSidebarHandle>(null);
   const ranges = useRef(new Map<string, Range>());
+
+  const embed = { figures, projectId: token, dataset, imageBase: `/api/share/${token}` };
+  const inReview = useEmbeddedFigures({ ...embed, numberFrom: review?.markdown });
+  const inDraft = useEmbeddedFigures({ ...embed, numberFrom: manuscript?.markdown });
+  const labels = manuscript ? inDraft.labels : inReview.labels;
 
   const integrityByPaper = useMemo(() => new Map(integrity.map((r) => [r.paperId, r])), [integrity]);
   const retracted = integrity.filter((r) => r.retracted || r.parody);
@@ -309,6 +316,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     token,
     comments,
     figures,
+    figureLabels: labels,
     canComment,
     hasReview: Boolean(review),
     hasManuscript: Boolean(manuscript),
@@ -405,7 +413,11 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                 }
               >
                 <article className="max-w-3xl" data-comment-target="review">
-                  <Markdown markdown={review.markdown} onCitation={(n) => openCitation(n, review.engine)} />
+                  <Markdown
+                    markdown={review.markdown}
+                    onCitation={(n) => openCitation(n, review.engine)}
+                    renderFigure={inReview.renderFigure}
+                  />
                 </article>
               </Panel>
             </section>
@@ -493,10 +505,15 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                       markdown={manuscript.markdown}
                       onCommit={(md) => persist(md)}
                       onCitation={(n) => openCitation(n, manuscript.engine)}
+                      renderFigure={inDraft.renderFigure}
                       disabled={save.kind === "conflict" || !editorName}
                     />
                   ) : (
-                    <Markdown markdown={manuscript.markdown} onCitation={(n) => openCitation(n, manuscript.engine)} />
+                    <Markdown
+                      markdown={manuscript.markdown}
+                      onCitation={(n) => openCitation(n, manuscript.engine)}
+                      renderFigure={inDraft.renderFigure}
+                    />
                   )}
                 </article>
               </Panel>
@@ -513,7 +530,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
             <section id="figures" className="scroll-mt-20">
               <Panel title="Figures & tables" subtitle={`${figures.length} item(s)`}>
                 <div className="space-y-6">
-                  {figures.map((figure, i) => {
+                  {figures.map((figure) => {
                     const n = figureComments(figure.id);
                     return (
                       <figure key={figure.id} id={`figure-${figure.id}`} className="scroll-mt-20 space-y-2">
@@ -522,7 +539,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                         </div>
                         <figcaption className="flex flex-wrap items-start justify-between gap-2 text-xs leading-5 text-muted">
                           <span className="min-w-0 flex-1">
-                            <span className="font-medium text-fg">Figure {i + 1}.</span> {figure.title}
+                            <span className="font-medium text-fg">{figureHeading(labels.get(figure.id), figure.title)}</span>
                             {figure.caption ? ` — ${figure.caption}` : ""}
                           </span>
                           {(canComment || n > 0) && (

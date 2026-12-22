@@ -1,4 +1,5 @@
 import type { ProjectBundle } from "./schemas";
+import { embeddedIds } from "./embeds";
 
 export type PreflightStatus = "pass" | "warn" | "fail";
 export type PreflightCheck = {
@@ -182,8 +183,19 @@ export function preflightChecks(bundle: ProjectBundle): PreflightCheck[] {
   }
 
   /* 7 · Figures */
+  const draftText = manuscript?.markdown ?? review?.markdown;
+  const placed = embeddedIds(draftText);
+  const broken = placed.filter((id) => !figures.some((f) => f.id === id)).length;
+  const unplaced = figures.filter((f) => !placed.includes(f.id)).length;
   const uncaptioned = figures.filter((f) => !f.caption.trim()).length;
-  if (!figures.length) {
+  if (broken) {
+    checks.push({
+      id: "figures",
+      label: "Figures numbered and captioned",
+      status: "fail",
+      detail: `${broken} figure${broken === 1 ? " in the text was" : "s in the text were"} deleted. Remove or replace the placeholder.`,
+    });
+  } else if (!figures.length) {
     checks.push({ id: "figures", label: "Figures numbered and captioned", status: "warn", detail: "No figures or tables added." });
   } else if (uncaptioned) {
     checks.push({
@@ -191,6 +203,13 @@ export function preflightChecks(bundle: ProjectBundle): PreflightCheck[] {
       label: "Figures numbered and captioned",
       status: "warn",
       detail: `${uncaptioned} of ${figures.length} figures have no caption.`,
+    });
+  } else if (unplaced) {
+    checks.push({
+      id: "figures",
+      label: "Figures numbered and captioned",
+      status: "warn",
+      detail: `${unplaced} of ${figures.length} figures are not placed in the text, so exports leave them out.`,
     });
   } else {
     checks.push({

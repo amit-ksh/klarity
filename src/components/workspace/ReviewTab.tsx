@@ -10,6 +10,7 @@ import { RichDraftEditor } from "./RichDraftEditor";
 import { statusLabel } from "./status";
 import { Can } from "./role";
 import { DraftConflictNotice } from "./DraftConflictNotice";
+import { useEmbeddedFigures } from "./EmbeddedFigure";
 import { HistoryPanel } from "./HistoryPanel";
 import { useDraftSave } from "./useDraftSave";
 
@@ -31,6 +32,12 @@ export function ReviewTab({
   const [style, setStyle] = useState<CitationStyle>("apa");
   const editor = useDraftSave(bundle.project.id, "review", onChanged);
   const [showHistory, setShowHistory] = useState(false);
+  const { renderFigure } = useEmbeddedFigures({
+    numberFrom: review?.markdown,
+    figures: bundle.figures,
+    projectId: bundle.project.id,
+    dataset: bundle.dataset,
+  });
 
   if (!review) {
     return (
@@ -168,7 +175,15 @@ export function ReviewTab({
       >
         {editor.editing ? (
           <div className="space-y-3">
-            <RichDraftEditor value={editor.draft} onChange={editor.setDraft} ariaLabel="Literature review draft" />
+            <RichDraftEditor
+              value={editor.draft}
+              onChange={editor.setDraft}
+              ariaLabel="Literature review draft"
+              projectId={bundle.project.id}
+              figures={bundle.figures}
+              dataset={bundle.dataset}
+              onFigureAdded={onChanged}
+            />
             {editor.theirs && (
               <DraftConflictNotice
                 onKeepMine={editor.keepMine}
@@ -188,7 +203,7 @@ export function ReviewTab({
           </div>
         ) : (
           <article className="max-w-3xl">
-            <Markdown markdown={review.markdown} onCitation={openCitation} />
+            <Markdown markdown={review.markdown} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}
       </Panel>

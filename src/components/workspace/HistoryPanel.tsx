@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { diffDrafts, type DiffBlock } from "@/lib/diff";
+import { parseEmbed } from "@/lib/embeds";
 import type { DraftKind, DraftVersion } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
 import { useCan } from "./role";
@@ -13,6 +14,16 @@ export const SOURCE_LABEL: Record<DraftVersion["source"], string> = {
   restore: "restored an earlier version",
   earlier: "earlier text",
 };
+
+/** Show embedded figures by title instead of their raw line. */
+const readable = (markdown: string) =>
+  markdown
+    .split("\n")
+    .map((line) => {
+      const embed = parseEmbed(line);
+      return embed ? `[Figure: ${embed.title || embed.id}]` : line;
+    })
+    .join("\n");
 
 function DiffView({ blocks }: { blocks: DiffBlock[] }) {
   if (blocks.every((b) => b.kind === "same")) {
@@ -98,7 +109,7 @@ export function HistoryPanel({
     void load();
   }, [load, stamp]);
 
-  const blocks = useMemo(() => (open ? diffDrafts(open.markdown, current) : []), [open, current]);
+  const blocks = useMemo(() => (open ? diffDrafts(readable(open.markdown), readable(current)) : []), [open, current]);
 
   async function toggle(version: DraftVersion) {
     if (open?.id === version.id) return setOpen(null);

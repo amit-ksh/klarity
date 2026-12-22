@@ -63,6 +63,9 @@ jobs:
       - name: E2E — draft history and comments (own servers)
         run: npm run test:e2e:history
 
+      - name: E2E — embedded figures and exports (own servers)
+        run: npm run test:e2e:embeds
+
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/klarity.log"

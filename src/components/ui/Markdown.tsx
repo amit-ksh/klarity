@@ -2,22 +2,26 @@ import clsx from "clsx";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
+import { parseEmbed } from "@/lib/embeds";
 
 /**
  * Tiny, safe markdown renderer for the review draft.
  * Supports headings, bold/italic/code, bullet and ordered lists, blockquotes,
- * paragraphs and clickable numeric citations — no HTML injection.
+ * paragraphs, embedded figures and clickable numeric citations — no HTML injection.
  */
 export function Markdown({
   markdown,
   className,
   onCitation,
+  renderFigure,
 }: {
   markdown: string;
   className?: string;
   onCitation?: (n: number) => void;
+  /** Draws an embedded figure; without it the figure's title is shown instead. */
+  renderFigure?: (id: string, title: string) => ReactNode;
 }) {
-  return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown, onCitation)}</div>;
+  return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown, onCitation, renderFigure)}</div>;
 }
 
 function renderMath(tex: string, displayMode: boolean) {
@@ -88,7 +92,11 @@ function inline(text: string, key: string, onCitation?: (n: number) => void): Re
   return out;
 }
 
-function renderBlocks(markdown: string, onCitation?: (n: number) => void): ReactNode[] {
+function renderBlocks(
+  markdown: string,
+  onCitation?: (n: number) => void,
+  renderFigure?: (id: string, title: string) => ReactNode,
+): ReactNode[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let bullets: string[] = [];
@@ -137,6 +145,21 @@ function renderBlocks(markdown: string, onCitation?: (n: number) => void): React
     const line = raw.trimEnd();
     if (!line.trim()) {
       flushAll();
+      continue;
+    }
+
+    const embed = parseEmbed(line);
+    if (embed) {
+      flushAll();
+      blocks.push(
+        <div key={`fig-${key++}`}>
+          {renderFigure ? (
+            renderFigure(embed.id, embed.title)
+          ) : (
+            <p className="text-xs text-muted">[{embed.title || "Figure"}]</p>
+          )}
+        </div>,
+      );
       continue;
     }
 
