@@ -9,6 +9,7 @@ import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FigureView } from "./FigureView";
 import { RichDraftEditor } from "./RichDraftEditor";
+import { Can } from "./role";
 
 const TEMPLATES: { label: string; file: string }[] = [
   { label: "IMRaD manuscript", file: "imrad.md" },
@@ -229,9 +230,11 @@ export function PaperTab({
         title="No full manuscript yet"
         description="Draft a complete paper from the review, evidence graph, gaps, research memory and dataset. You still need to add your own interpretation and final data analysis."
         action={
-          <Button onClick={onWrite} loading={writing}>
-            Draft full paper
-          </Button>
+          <Can role="editor">
+            <Button onClick={onWrite} loading={writing}>
+              Draft full paper
+            </Button>
+          </Can>
         }
       />
     );
@@ -294,20 +297,22 @@ export function PaperTab({
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setDraft(manuscript.markdown);
-              setEditing((v) => !v);
-              setSaveError(null);
-            }}
-          >
-            {editing ? "Close editor" : "Edit draft"}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onWrite} loading={writing}>
-            Regenerate
-          </Button>
+          <Can role="editor">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setDraft(manuscript.markdown);
+                setEditing((v) => !v);
+                setSaveError(null);
+              }}
+            >
+              {editing ? "Close editor" : "Edit draft"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={onWrite} loading={writing}>
+              Regenerate
+            </Button>
+          </Can>
         </div>
       </div>
 

@@ -255,14 +255,31 @@ export const ScreeningDecisionSchema = z.object({
   reason: z.string().default(""),
   notes: z.string().default(""),
   updatedAt: z.string(),
+  /** true while reviewers disagree; the decision stays "undecided" until someone settles it */
+  conflict: z.boolean().default(false),
+  /** name of whoever settled a disagreement */
+  resolvedBy: z.string().nullable().default(null),
 });
 export type ScreeningDecision = z.infer<typeof ScreeningDecisionSchema>;
+
+/** One reviewer's own decision. ScreeningDecision is the combined result. */
+export type ScreeningVote = {
+  paperId: string;
+  userId: string;
+  userName: string;
+  decision: ScreeningDecision["decision"];
+  reason: string;
+  notes: string;
+  updatedAt: string;
+};
 
 export const ScreeningInput = z.object({
   paperId: z.string().min(1),
   decision: z.enum(["include", "exclude", "maybe", "undecided"]),
   reason: z.string().max(120).default(""),
   notes: z.string().max(1000).default(""),
+  /** Settle a disagreement instead of recording your own decision. */
+  resolve: z.boolean().default(false),
 });
 export type ScreeningInput = z.infer<typeof ScreeningInput>;
 
@@ -273,6 +290,9 @@ export const AnnotationSchema = z.object({
   quote: z.string().max(1000).default(""),
   note: z.string().min(1).max(4000),
   createdAt: z.string(),
+  /** null on annotations made before teams existed */
+  authorId: z.string().nullable().default(null),
+  authorName: z.string().nullable().default(null),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
 
@@ -372,6 +392,51 @@ export const TableSpecSchema = z.object({
     .max(100),
 });
 export type TableSpec = z.infer<typeof TableSpecSchema>;
+
+/* ───────────────────────── Teams ───────────────────────── */
+
+/** Weakest first. The owner is always `Project.ownerId`; it is never granted by an invite. */
+export const PROJECT_ROLES = ["viewer", "commenter", "editor", "owner"] as const;
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+export const roleAtLeast = (role: ProjectRole, minimum: ProjectRole) =>
+  PROJECT_ROLES.indexOf(role) >= PROJECT_ROLES.indexOf(minimum);
+
+export const MemberRoleSchema = z.enum(["viewer", "commenter", "editor"]);
+export type MemberRole = z.infer<typeof MemberRoleSchema>;
+
+export type ProjectMember = {
+  userId: string;
+  name: string;
+  /** only sent to the project owner */
+  email: string | null;
+  role: ProjectRole;
+  addedAt: string;
+};
+
+export type ProjectInvite = {
+  token: string;
+  projectId: string;
+  role: MemberRole;
+  /** who the owner meant it for; a reminder, not a check */
+  label: string;
+  invitedBy: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export const CreateInviteInput = z.object({
+  role: MemberRoleSchema,
+  label: z.string().trim().max(120).default(""),
+});
+export const UpdateMemberInput = z.object({ role: MemberRoleSchema });
+
+export type PaperAssignment = {
+  paperId: string;
+  userId: string;
+  assignedBy: string;
+  assignedAt: string;
+};
+export const AssignPaperInput = z.object({ userId: z.string().min(1).max(200).nullable() });
 
 /* ───────────────────────── Sharing & comments ───────────────────────── */
 
@@ -562,6 +627,12 @@ export type LogEntry = z.infer<typeof LogEntrySchema>;
 /** Everything the workspace UI needs, assembled from individual records. */
 export type ProjectBundle = {
   project: Project;
+  /** who is reading; null outside the workspace API */
+  viewer: { userId: string; role: ProjectRole } | null;
+  /** the owner first, then everyone else by join date */
+  members: ProjectMember[];
+  assignments: PaperAssignment[];
+  votes: ScreeningVote[];
   papers: Paper[];
   insights: Record<string, PaperInsight>;
   progress: { analyzed: number; total: number; batches: number };

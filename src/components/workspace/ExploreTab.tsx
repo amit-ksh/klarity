@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Paper, ProjectBundle } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
+import { Can, useCan } from "./role";
 
 type ExplorePaper = Paper & { inLibrary: boolean };
 
@@ -24,6 +25,7 @@ export function ExploreTab({
   onApprove: () => void;
   approving: boolean;
 }) {
+  const canEdit = useCan("editor");
   const { project } = bundle;
   const [query, setQuery] = useState(project.question);
   const [results, setResults] = useState<ExplorePaper[] | null>(null);
@@ -183,9 +185,11 @@ export function ExploreTab({
               This project is already synthesised. New papers are analysed right away — re-run
               synthesis to fold them into the evidence graph, gaps and review.
             </p>
-            <Button size="sm" variant="secondary" onClick={onApprove} loading={approving}>
-              Re-run synthesis
-            </Button>
+            <Can role="editor">
+              <Button size="sm" variant="secondary" onClick={onApprove} loading={approving}>
+                Re-run synthesis
+              </Button>
+            </Can>
           </div>
         )}
       </Panel>
@@ -195,21 +199,23 @@ export function ExploreTab({
           title="Search results"
           subtitle={`${results.length} paper${results.length === 1 ? "" : "s"}${source ? ` · ${source}` : ""} · ${results.filter((p) => p.inLibrary).length} already in library`}
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              {selectable.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={toggleAll}>
-                  {allSelected ? "Clear selection" : "Select all"}
+            <Can role="editor">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectable.length > 0 && (
+                  <Button size="sm" variant="ghost" onClick={toggleAll}>
+                    {allSelected ? "Clear selection" : "Select all"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  loading={ingesting}
+                  disabled={selected.size === 0}
+                  onClick={() => void ingest((results ?? []).filter((p) => selected.has(p.id)))}
+                >
+                  Add selected{selected.size ? ` (${selected.size})` : ""}
                 </Button>
-              )}
-              <Button
-                size="sm"
-                loading={ingesting}
-                disabled={selected.size === 0}
-                onClick={() => void ingest((results ?? []).filter((p) => selected.has(p.id)))}
-              >
-                Add selected{selected.size ? ` (${selected.size})` : ""}
-              </Button>
-            </div>
+              </div>
+            </Can>
           }
         >
           {results.length === 0 ? (
@@ -227,7 +233,7 @@ export function ExploreTab({
                       type="checkbox"
                       aria-label={`Select ${paper.title}`}
                       checked={checked || paper.inLibrary}
-                      disabled={paper.inLibrary}
+                      disabled={paper.inLibrary || !canEdit}
                       onChange={() => toggle(paper.id)}
                       className="mt-1 h-3.5 w-3.5 shrink-0 accent-pink"
                     />
@@ -261,7 +267,7 @@ export function ExploreTab({
                             Open source ↗
                           </a>
                         )}
-                        {!paper.inLibrary && (
+                        {canEdit && !paper.inLibrary && (
                           <button
                             type="button"
                             disabled={ingesting}

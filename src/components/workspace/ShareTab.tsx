@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CommentTarget, ProjectBundle, SharePermission } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
+import { Can, useCan } from "./role";
 
 const TARGETS: { value: CommentTarget; label: string }[] = [
   { value: "general", label: "General" },
@@ -41,6 +42,7 @@ export function ShareTab({
   onChanged: () => void;
 }) {
   const { project, shareLinks, comments, figures } = bundle;
+  const canEdit = useCan("editor");
   const [origin, setOrigin] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,150 +136,154 @@ export function ShareTab({
         </p>
       )}
 
-      <Panel
-        title="Share links"
-        subtitle="Public links to this project's review, manuscript, figures, evidence and comments"
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="New link access"
-              value={newPermission}
-              onChange={(e) => setNewPermission(e.target.value as SharePermission)}
-              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
-            >
-              {PERMISSIONS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <Button size="sm" onClick={createLink} loading={busy === "create"}>
-              Create share link
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-3 text-[11px] leading-4 text-muted">
-          {PERMISSIONS.find((p) => p.value === newPermission)?.hint} People using a link do not need
-          a Klarity account. Notes, memory, screening decisions and logs are never shared.
-        </p>
-        {shareLinks.length === 0 ? (
-          <p className="text-xs leading-5 text-muted">
-            No share links yet. Create one to give a collaborator, supervisor or reviewer access.
+      <Can role="owner">
+        <Panel
+          title="Share links"
+          subtitle="Public links to this project's review, manuscript, figures, evidence and comments"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="New link access"
+                value={newPermission}
+                onChange={(e) => setNewPermission(e.target.value as SharePermission)}
+                className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
+              >
+                {PERMISSIONS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" onClick={createLink} loading={busy === "create"}>
+                Create share link
+              </Button>
+            </div>
+          }
+        >
+          <p className="mb-3 text-[11px] leading-4 text-muted">
+            {PERMISSIONS.find((p) => p.value === newPermission)?.hint} People using a link do not need
+            a Klarity account. Notes, memory, screening decisions and logs are never shared.
           </p>
-        ) : (
-          <ul className="space-y-3">
-            {shareLinks.map((link) => {
-              const url = `${origin}/share/${link.token}`;
-              return (
-                <li key={link.token} className="space-y-2 border border-line bg-panel-2/40 p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      readOnly
-                      aria-label="Share link URL"
-                      value={url}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="min-w-0 flex-1 border border-line bg-panel px-2 py-1.5 font-mono text-[11px] text-fg"
-                    />
-                    <Button size="sm" variant="secondary" onClick={() => copy(link.token, url)}>
-                      {copied === link.token ? "Copied" : "Copy"}
-                    </Button>
-                    <a
-                      href={`/share/${link.token}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
-                    >
-                      Open
-                    </a>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => revoke(link.token)}
-                      loading={busy === `revoke-${link.token}`}
-                    >
-                      Revoke
-                    </Button>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <label className="flex items-center gap-2">
-                      Access
-                      <select
-                        aria-label="Link access"
-                        value={link.permission}
-                        disabled={busy === `toggle-${link.token}`}
-                        onChange={(e) => setPermission(link.token, e.target.value as SharePermission)}
-                        className="h-7 border border-line bg-panel px-2 text-xs text-fg"
+          {shareLinks.length === 0 ? (
+            <p className="text-xs leading-5 text-muted">
+              No share links yet. Create one to give a collaborator, supervisor or reviewer access.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {shareLinks.map((link) => {
+                const url = `${origin}/share/${link.token}`;
+                return (
+                  <li key={link.token} className="space-y-2 border border-line bg-panel-2/40 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        readOnly
+                        aria-label="Share link URL"
+                        value={url}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="min-w-0 flex-1 border border-line bg-panel px-2 py-1.5 font-mono text-[11px] text-fg"
+                      />
+                      <Button size="sm" variant="secondary" onClick={() => copy(link.token, url)}>
+                        {copied === link.token ? "Copied" : "Copy"}
+                      </Button>
+                      <a
+                        href={`/share/${link.token}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-8 items-center border border-line bg-panel-2 px-3 text-xs text-fg transition-colors hover:border-pink"
                       >
-                        {PERMISSIONS.map((p) => (
-                          <option key={p.value} value={p.value}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <span className="font-mono text-[11px]">
-                      Created {new Date(link.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+                        Open
+                      </a>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => revoke(link.token)}
+                        loading={busy === `revoke-${link.token}`}
+                      >
+                        Revoke
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                      <label className="flex items-center gap-2">
+                        Access
+                        <select
+                          aria-label="Link access"
+                          value={link.permission}
+                          disabled={busy === `toggle-${link.token}`}
+                          onChange={(e) => setPermission(link.token, e.target.value as SharePermission)}
+                          className="h-7 border border-line bg-panel px-2 text-xs text-fg"
+                        >
+                          {PERMISSIONS.map((p) => (
+                            <option key={p.value} value={p.value}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <span className="font-mono text-[11px]">
+                        Created {new Date(link.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+      </Can>
 
       <Panel
         title="Comments"
         subtitle="Feedback from you and anyone you shared the project with"
         action={<Tag tone="outline">{comments.length}</Tag>}
       >
-        <form onSubmit={addComment} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-muted" htmlFor="comment-target">
-              On
-            </label>
-            <select
-              id="comment-target"
-              aria-label="Comment target"
-              value={target}
-              onChange={(e) => setTarget(e.target.value as CommentTarget)}
-              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
-            >
-              {TARGETS.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            {target === "figure" && (
+        <Can role="commenter">
+          <form onSubmit={addComment} className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs text-muted" htmlFor="comment-target">
+                On
+              </label>
               <select
-                aria-label="Figure"
-                value={figureId}
-                onChange={(e) => setFigureId(e.target.value)}
+                id="comment-target"
+                aria-label="Comment target"
+                value={target}
+                onChange={(e) => setTarget(e.target.value as CommentTarget)}
                 className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
               >
-                {figures.length === 0 && <option value="">No figures yet</option>}
-                {figures.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.title}
+                {TARGETS.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
                   </option>
                 ))}
               </select>
-            )}
-          </div>
-          <textarea
-            aria-label="Comment"
-            rows={3}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Leave a comment for your collaborators…"
-            className="w-full border border-line bg-panel-2 p-3 text-sm leading-6 text-fg focus:border-pink focus:outline-none"
-          />
-          <Button size="sm" type="submit" loading={busy === "comment"} disabled={!body.trim()}>
-            Add comment
-          </Button>
-        </form>
+              {target === "figure" && (
+                <select
+                  aria-label="Figure"
+                  value={figureId}
+                  onChange={(e) => setFigureId(e.target.value)}
+                  className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
+                >
+                  {figures.length === 0 && <option value="">No figures yet</option>}
+                  {figures.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <textarea
+              aria-label="Comment"
+              rows={3}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Leave a comment for your collaborators…"
+              className="w-full border border-line bg-panel-2 p-3 text-sm leading-6 text-fg focus:border-pink focus:outline-none"
+            />
+            <Button size="sm" type="submit" loading={busy === "comment"} disabled={!body.trim()}>
+              Add comment
+            </Button>
+          </form>
+        </Can>
 
         {comments.length === 0 ? (
           <p className="mt-4 text-xs text-muted">No comments yet.</p>
@@ -294,14 +300,16 @@ export function ShareTab({
                       {new Date(c.createdAt).toLocaleString()}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteComment(c.id)}
-                    disabled={busy === `del-${c.id}`}
-                    className="text-[11px] text-muted hover:text-ember disabled:opacity-50"
-                  >
-                    delete
-                  </button>
+                  {(canEdit || c.authorId === bundle.viewer?.userId) && (
+                    <button
+                      type="button"
+                      onClick={() => deleteComment(c.id)}
+                      disabled={busy === `del-${c.id}`}
+                      className="text-[11px] text-muted hover:text-ember disabled:opacity-50"
+                    >
+                      delete
+                    </button>
+                  )}
                 </div>
                 {c.quote && (
                   <blockquote className="mt-2 border-l-2 border-pink/60 pl-2 text-xs italic leading-5 text-muted">

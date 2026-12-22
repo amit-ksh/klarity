@@ -8,6 +8,7 @@ import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { RichDraftEditor } from "./RichDraftEditor";
 import { statusLabel } from "./status";
+import { Can } from "./role";
 
 export function ReviewTab({
   bundle,
@@ -113,36 +114,40 @@ export function ReviewTab({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant={review.rating === "helpful" ? "primary" : "secondary"}
-            onClick={() => onRate("helpful")}
-            loading={rating}
-          >
-            Helpful
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onRate("not-helpful")}
-            loading={rating}
-          >
-            Not helpful
-          </Button>
+          <Can role="editor">
+            <Button
+              size="sm"
+              variant={review.rating === "helpful" ? "primary" : "secondary"}
+              onClick={() => onRate("helpful")}
+              loading={rating}
+            >
+              Helpful
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onRate("not-helpful")}
+              loading={rating}
+            >
+              Not helpful
+            </Button>
+          </Can>
           <Button size="sm" variant="ghost" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setDraft(review.markdown);
-              setEditing((v) => !v);
-              setSaveError(null);
-            }}
-          >
-            {editing ? "Close editor" : "Edit draft"}
-          </Button>
+          <Can role="editor">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setDraft(review.markdown);
+                setEditing((v) => !v);
+                setSaveError(null);
+              }}
+            >
+              {editing ? "Close editor" : "Edit draft"}
+            </Button>
+          </Can>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
           </Button>

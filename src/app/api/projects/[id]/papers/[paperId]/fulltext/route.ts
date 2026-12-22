@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string; paperId: string }> },
 ) {
   const { id, paperId } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
   const paper = await repo.getPaper(id, paperId);
   if (!paper) return NextResponse.json({ error: "Paper not found" }, { status: 404 });

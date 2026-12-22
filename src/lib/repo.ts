@@ -14,12 +14,18 @@ import type {
   MemoryDigest,
   MonitorState,
   Note,
+  MemberRole,
   Paper,
+  PaperAssignment,
   PaperInsight,
   Project,
   ProjectBundle,
+  ProjectInvite,
+  ProjectMember,
+  ProjectRole,
   Review,
   ScreeningDecision,
+  ScreeningVote,
   ShareLink,
   SharePermission,
   Subscription,
@@ -51,28 +57,165 @@ export async function updateProject(id: string, patch: Partial<Project>) {
   return next;
 }
 
+async function withCounts(project: Project) {
+  const [papers, progress] = await Promise.all([
+    db.query<Paper>(P(project.id), "PAPER#"),
+    getProgress(project.id),
+  ]);
+  return { ...project, paperCount: papers.length, analyzed: progress.analyzed };
+}
+
+/** Projects owned by `ownerId` (or every project), newest first. */
 export async function listProjects(ownerId?: string) {
   const idx = await db.query<{ id: string }>(INDEX);
-  const projects = await Promise.all(
-    idx.reverse().map(async ({ value }) => {
-      const [project, papers, progress] = await Promise.all([
-        getProject(value.id),
-        db.query<Paper>(P(value.id), "PAPER#"),
-        getProgress(value.id),
+  const projects = await Promise.all(idx.reverse().map(({ value }) => getProject(value.id)));
+  return Promise.all(
+    projects
+      .filter((p): p is Project => p !== null)
+      .filter((p) => (ownerId === undefined ? true : p.ownerId === ownerId))
+      .map(withCounts),
+  );
+}
+
+/** Everything a person can open: their own projects plus the ones shared with them. */
+export async function listAccessibleProjects(userId: string) {
+  const [owned, memberships] = await Promise.all([
+    listProjects(userId),
+    db.query<{ projectId: string }>(U(userId), "PROJECT#"),
+  ]);
+  const shared = await Promise.all(
+    memberships.map(async ({ value }) => {
+      const [project, member] = await Promise.all([
+        getProject(value.projectId),
+        getMember(value.projectId, userId),
       ]);
-      return project ? { ...project, paperCount: papers.length, analyzed: progress.analyzed } : null;
+      if (!project || !member || project.ownerId === userId) return null;
+      return { ...(await withCounts(project)), role: member.role };
     }),
   );
-  return projects
-    .filter((p): p is NonNullable<typeof p> => p !== null)
-    .filter((p) => (ownerId === undefined ? true : p.ownerId === ownerId));
+  return [
+    ...owned.map((p) => ({ ...p, role: "owner" as ProjectRole })),
+    ...shared.filter((p): p is NonNullable<typeof p> => p !== null),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function deleteProject(id: string) {
+  // Membership and invite rows live partly outside the project's own partition.
+  const [members, invites] = await Promise.all([
+    db.query<ProjectMember>(P(id), "MEMBER#"),
+    listInvites(id),
+  ]);
+  await Promise.all([
+    ...members.map((m) => db.del(U(m.value.userId), `PROJECT#${id}`)),
+    ...invites.map((i) => db.del(INVITE_PK(i.token), "META")),
+  ]);
   const all = await db.query(P(id));
   await Promise.all(all.map((r) => db.del(P(id), r.sk)));
   const idx = await db.query<{ id: string }>(INDEX);
   await Promise.all(idx.filter((r) => r.value.id === id).map((r) => db.del(INDEX, r.sk)));
+}
+
+/* ── team ── */
+
+const U = (userId: string) => `USER#${userId}`;
+const INVITE_PK = (token: string) => `INVITE#${token}`;
+
+export const getMember = (projectId: string, userId: string) =>
+  db.get<ProjectMember>(P(projectId), `MEMBER#${userId}`);
+
+/** The owner first (even if they never opened the Team tab), then members by join date. */
+function sortMembers(project: Project, rows: ProjectMember[]): ProjectMember[] {
+  if (!project.ownerId) return [];
+  const owner = rows.find((m) => m.userId === project.ownerId) ?? {
+    userId: project.ownerId,
+    name: "Project owner",
+    email: null,
+    role: "owner" as const,
+    addedAt: project.createdAt,
+  };
+  return [
+    { ...owner, role: "owner" },
+    ...rows
+      .filter((m) => m.userId !== project.ownerId)
+      .sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
+  ];
+}
+
+export async function listMembers(project: Project) {
+  const rows = await db.query<ProjectMember>(P(project.id), "MEMBER#");
+  return sortMembers(project, rows.map((r) => r.value));
+}
+
+export async function saveMember(projectId: string, member: ProjectMember) {
+  await db.put(P(projectId), `MEMBER#${member.userId}`, member);
+  // The owner's projects are found by ownerId, so only members need the reverse index.
+  if (member.role !== "owner") {
+    await db.put(U(member.userId), `PROJECT#${projectId}`, { projectId });
+  }
+}
+
+/** Removes access first. Their comments and screening decisions stay as a record. */
+export async function removeMember(projectId: string, userId: string) {
+  await db.del(P(projectId), `MEMBER#${userId}`);
+  await db.del(U(userId), `PROJECT#${projectId}`);
+  const mine = (await listAssignments(projectId)).filter((a) => a.userId === userId);
+  await Promise.all(mine.map((a) => assignPaper(projectId, a.paperId, null)));
+}
+
+export async function saveInvite(invite: ProjectInvite) {
+  await db.put(P(invite.projectId), `INVITE#${invite.token}`, invite);
+  await db.put(INVITE_PK(invite.token), "META", invite);
+}
+
+const live = (invite: ProjectInvite | null) =>
+  invite && Date.parse(invite.expiresAt) > Date.now() ? invite : null;
+
+/** Unexpired, unused invites for a project. */
+export async function listInvites(projectId: string) {
+  const rows = await db.query<ProjectInvite>(P(projectId), "INVITE#");
+  return rows
+    .map((r) => r.value)
+    .filter((i) => live(i))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const getInvite = async (token: string) =>
+  live(await db.get<ProjectInvite>(INVITE_PK(token), "META"));
+
+/** Use up an invite. Atomic, so a link opened twice at once admits only one person. */
+export async function takeInvite(token: string) {
+  const invite = await db.take<ProjectInvite>(INVITE_PK(token), "META");
+  if (invite) await db.del(P(invite.projectId), `INVITE#${token}`);
+  return live(invite);
+}
+
+export async function deleteInvite(projectId: string, token: string) {
+  const invite = await db.get<ProjectInvite>(P(projectId), `INVITE#${token}`);
+  if (!invite) return false;
+  await db.del(INVITE_PK(token), "META");
+  await db.del(P(projectId), `INVITE#${token}`);
+  return true;
+}
+
+export const listAssignments = async (projectId: string) =>
+  (await db.query<PaperAssignment>(P(projectId), "ASSIGN#")).map((r) => r.value);
+
+export async function assignPaper(
+  projectId: string,
+  paperId: string,
+  assignment: Omit<PaperAssignment, "paperId"> | null,
+) {
+  const sk = `ASSIGN#${paperId}`;
+  if (assignment) await db.put(P(projectId), sk, { paperId, ...assignment });
+  else await db.del(P(projectId), sk);
+}
+
+export async function setMemberRole(projectId: string, userId: string, role: MemberRole) {
+  const member = await getMember(projectId, userId);
+  if (!member || member.role === "owner") return null;
+  const next = { ...member, role };
+  await saveMember(projectId, next);
+  return next;
 }
 
 /* ── papers & insights ── */
@@ -225,6 +368,69 @@ export const saveScreening = (projectId: string, decision: ScreeningDecision) =>
   db.put(P(projectId), `SCREENING#${decision.paperId}`, decision);
 export const listScreening = async (projectId: string) =>
   (await db.query<ScreeningDecision>(P(projectId), "SCREENING#")).map((r) => r.value);
+
+const saveVote = (projectId: string, vote: ScreeningVote) =>
+  db.put(P(projectId), `VOTE#${vote.paperId}#${vote.userId}`, vote);
+const listVotes = async (projectId: string, paperId: string) =>
+  (await db.query<ScreeningVote>(P(projectId), `VOTE#${paperId}#`)).map((r) => r.value);
+
+/**
+ * Record one reviewer's decision and recompute the combined one: agreement sets it,
+ * disagreement leaves the paper undecided and flags a conflict.
+ */
+export async function voteScreening(project: Project, vote: ScreeningVote): Promise<ScreeningDecision> {
+  const [current, earlier] = await Promise.all([
+    db.get<ScreeningDecision>(P(project.id), `SCREENING#${vote.paperId}`),
+    listVotes(project.id, vote.paperId),
+  ]);
+
+  // Decisions made before votes existed were the owner's: keep them as the owner's vote.
+  if (current && current.decision !== "undecided" && !current.resolvedBy && !earlier.length && project.ownerId) {
+    const owner = await getMember(project.id, project.ownerId);
+    await saveVote(project.id, {
+      ...current,
+      userId: project.ownerId,
+      userName: owner?.name ?? "Project owner",
+    });
+  }
+  await saveVote(project.id, vote);
+
+  // Re-saving the same opinion must not reopen a settled disagreement.
+  const mine = earlier.find((v) => v.userId === vote.userId);
+  if (current?.resolvedBy && mine?.decision === vote.decision) return current;
+
+  const votes = (await listVotes(project.id, vote.paperId)).filter((v) => v.decision !== "undecided");
+  const opinions = new Set(votes.map((v) => v.decision));
+  const agreed = opinions.size === 1 ? votes[0].decision : "undecided";
+  // Show the reason of someone who holds the agreed view: this voter unless they just reset.
+  const voice = votes.find((v) => v.userId === vote.userId) ?? votes[0] ?? vote;
+  const next: ScreeningDecision = {
+    paperId: vote.paperId,
+    decision: agreed,
+    reason: voice.reason,
+    notes: voice.notes,
+    updatedAt: vote.updatedAt,
+    conflict: opinions.size > 1,
+    resolvedBy: null,
+  };
+  await saveScreening(project.id, next);
+  return next;
+}
+
+/** Settle a disagreement. Every reviewer's own decision is kept. */
+export async function resolveScreening(project: Project, vote: ScreeningVote): Promise<ScreeningDecision> {
+  const next: ScreeningDecision = {
+    paperId: vote.paperId,
+    decision: vote.decision,
+    reason: vote.reason,
+    notes: vote.notes,
+    updatedAt: vote.updatedAt,
+    conflict: false,
+    resolvedBy: vote.userName,
+  };
+  await saveScreening(project.id, next);
+  return next;
+}
 
 export const saveAnnotation = (projectId: string, annotation: Annotation) =>
   db.put(P(projectId), `ANNOTATION#${annotation.createdAt}#${annotation.id}`, annotation);
@@ -380,6 +586,10 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
 
   return {
     project: meta.value as Project,
+    viewer: null,
+    members: sortMembers(meta.value as Project, pref<ProjectMember>("MEMBER#")),
+    assignments: pref<PaperAssignment>("ASSIGN#"),
+    votes: pref<ScreeningVote>("VOTE#"),
     papers: pref<Paper>("PAPER#").sort(
       (a, b) => Number(b.pinned) - Number(a.pinned) || b.citations - a.citations,
     ),

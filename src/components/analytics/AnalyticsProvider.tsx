@@ -4,6 +4,13 @@ import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
 import { useEffect, type ReactNode } from "react";
 
+/** Share and invite tokens grant access, so strip them from URLs, encoded redirects included. */
+const redact = (value: unknown) =>
+  typeof value === "string" ? value.replace(/((?:\/|%2F)(?:invite|share)(?:\/|%2F))[\w-]+/gi, "$1[token]") : value;
+const redactAll = (props: Record<string, unknown> | undefined) => {
+  for (const key of Object.keys(props ?? {})) props![key] = redact(props![key]);
+};
+
 /**
  * Privacy-first PostHog setup:
  * - no autocapture, no session recording, no text masking needed because nothing
@@ -25,6 +32,12 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       disable_session_recording: true,
       respect_dnt: true,
       persistence: "localStorage+cookie",
+      before_send: (event) => {
+        redactAll(event?.properties);
+        redactAll(event?.$set);
+        redactAll(event?.$set_once);
+        return event;
+      },
     });
   }, [key, host]);
 

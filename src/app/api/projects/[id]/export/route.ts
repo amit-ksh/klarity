@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { toBibtex } from "@/lib/citations";
 import { toDocx, toJatsXml, toLatex, toPdf, toRis } from "@/lib/export";
 
@@ -16,7 +16,7 @@ const slug = (value: string) =>
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
 
   const format = (req.nextUrl.searchParams.get("format") ?? "md").toLowerCase();

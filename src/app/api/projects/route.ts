@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ projects: await repo.listProjects(userId) });
+  return NextResponse.json({ projects: await repo.listAccessibleProjects(userId) });
 }
 
 export async function POST(req: NextRequest) {

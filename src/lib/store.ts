@@ -22,6 +22,8 @@ interface Backend {
   get<T>(pk: string, sk: string): Promise<T | null>;
   put<T>(pk: string, sk: string, value: T): Promise<void>;
   del(pk: string, sk: string): Promise<void>;
+  /** Delete and return the item in one atomic step, so only one caller can claim it. */
+  take<T>(pk: string, sk: string): Promise<T | null>;
   query<T>(pk: string, skPrefix?: string): Promise<{ sk: string; value: T }[]>;
   /** Atomic numeric increments on fields inside `value` (used by the progress ledger). */
   incr(pk: string, sk: string, fields: Record<string, number>): Promise<Record<string, number>>;
@@ -42,6 +44,12 @@ class DynamoBackend implements Backend {
   }
   async del(pk: string, sk: string) {
     await this.doc.send(new DeleteCommand({ TableName: this.table, Key: { pk, sk } }));
+  }
+  async take<T>(pk: string, sk: string) {
+    const out = await this.doc.send(
+      new DeleteCommand({ TableName: this.table, Key: { pk, sk }, ReturnValues: "ALL_OLD" }),
+    );
+    return (out.Attributes?.value as T | undefined) ?? null;
   }
   async query<T>(pk: string, skPrefix?: string) {
     const items: { sk: string; value: T }[] = [];
@@ -145,6 +153,14 @@ class FileBackend implements Backend {
   async del(pk: string, sk: string) {
     const f = this.file(pk, sk);
     await this.enqueue(f, () => fs.rm(f, { force: true }));
+  }
+  async take<T>(pk: string, sk: string) {
+    const f = this.file(pk, sk);
+    return this.enqueue(f, async () => {
+      const value = await this.get<T>(pk, sk);
+      await fs.rm(f, { force: true });
+      return value;
+    });
   }
   async incr(pk: string, sk: string, fields: Record<string, number>) {
     const f = this.file(pk, sk);

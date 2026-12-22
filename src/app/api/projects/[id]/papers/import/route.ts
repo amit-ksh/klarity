@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ImportReferencesInput, PaperSchema } from "@/lib/schemas";
 import { parseBibtex, parseRis } from "@/lib/citations";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "papers:import", 10);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;

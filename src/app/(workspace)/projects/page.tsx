@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Project, ProjectStatus } from "@/lib/schemas";
+import type { Project, ProjectRole, ProjectStatus } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
 import {
   Button,
@@ -17,7 +17,7 @@ import {
   type TagTone,
 } from "@/components/ui";
 
-type ProjectListItem = Project & { paperCount: number; analyzed: number };
+type ProjectListItem = Project & { paperCount: number; analyzed: number; role: ProjectRole };
 
 const statusTone: Record<ProjectStatus, TagTone> = {
   queued: "lilac",
@@ -195,6 +195,7 @@ export default function ProjectsPage() {
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    {project.role !== "owner" && <Tag tone="acid">Shared · {project.role}</Tag>}
                     <Tag tone={statusTone[project.status]}>{statusLabel[project.status]}</Tag>
                     <Tag tone="outline">{project.runtime}</Tag>
                   </div>
@@ -222,17 +223,19 @@ export default function ProjectsPage() {
                   >
                     Open workspace
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={remove.isPending && remove.variables === project.id}
-                    onClick={() => {
-                      if (window.confirm(`Delete “${project.title}”? This cannot be undone.`))
-                        remove.mutate(project.id);
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  {project.role === "owner" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={remove.isPending && remove.variables === project.id}
+                      onClick={() => {
+                        if (window.confirm(`Delete “${project.title}”? This cannot be undone.`))
+                          remove.mutate(project.id);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </article>
             ))}

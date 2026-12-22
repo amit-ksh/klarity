@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getOwnedProject } from "@/lib/access";
+import { bundleFor, getProjectAccess } from "@/lib/access";
 import * as repo from "@/lib/repo";
 import { projectDeleted } from "@/lib/runtime";
 import { guard } from "@/lib/security";
@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const blocked = guard(req, "projects:update", 30);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;
@@ -36,18 +36,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
   const bundle = await repo.getBundle(id);
   if (!bundle) return NextResponse.json({ error: "Project not found" }, { status: 404 });
-  return NextResponse.json(bundle);
+  return NextResponse.json(bundleFor(bundle, access));
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const blocked = guard(req, "projects:delete", 10);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "owner");
   if (access.response) return access.response;
   await repo.deleteProject(id);
   await projectDeleted(id);

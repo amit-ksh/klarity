@@ -18,7 +18,7 @@ export type AuthUser = { id: string; email?: string; name?: string };
 export async function currentUser(): Promise<AuthUser | null> {
   if (authBypass()) {
     // KLARITY_DEMO_USER_ID gives local recordings a clean project list without touching other data.
-    return { id: process.env.KLARITY_DEMO_USER_ID || "demo-user", email: "demo@klarity.local", name: "Klarity Demo" };
+    return { id: process.env.KLARITY_DEMO_USER_ID || "demo-user", email: "demo@klarity.local", name: process.env.KLARITY_DEMO_USER_NAME || "Klarity Demo" };
   }
 
   const baseUrl = process.env.AMPLIFY_BACKEND_URL;

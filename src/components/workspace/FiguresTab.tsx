@@ -11,6 +11,7 @@ import type {
 } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
 import { FigureView, ChartSvg } from "./FigureView";
+import { Can, useCan } from "./role";
 
 const slugify = (value: string) =>
   value
@@ -112,6 +113,7 @@ export function FiguresTab({
   bundle: ProjectBundle;
   onChanged: () => void;
 }) {
+  const canEdit = useCan("editor");
   const { project, figures, dataset } = bundle;
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -499,7 +501,7 @@ export function FiguresTab({
         title="Figures & diagrams"
         subtitle="Diagrams, molecular structures, data charts and uploaded images — numbered in your manuscript"
         action={
-          !editorOpen ? (
+          canEdit && !editorOpen ? (
             <div className="flex items-center gap-2">
               {bundle.graph && (
                 <Button size="sm" variant="secondary" onClick={generateEvidenceMap}>
@@ -513,18 +515,20 @@ export function FiguresTab({
           ) : undefined
         }
       >
-        <div className="flex flex-wrap gap-2">
-          {KINDS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => openCreate(value)}
-              className="border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-fg transition-colors hover:border-pink"
-            >
-              + {label}
-            </button>
-          ))}
-        </div>
+        <Can role="editor">
+          <div className="flex flex-wrap gap-2">
+            {KINDS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => openCreate(value)}
+                className="border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-fg transition-colors hover:border-pink"
+              >
+                + {label}
+              </button>
+            ))}
+          </div>
+        </Can>
         <p className="mt-3 text-xs leading-5 text-muted">
           Describe what you want or paste your data, and the AI builds the figure for you — flowcharts,
           process and sequence diagrams, molecular structures and reactions, charts and tables from
@@ -960,21 +964,23 @@ export function FiguresTab({
                       </button>
                     </>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => openEdit(figure)}
-                    className="text-xs text-muted hover:text-fg"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => remove(figure.id)}
-                    className="text-xs text-muted hover:text-ember"
-                  >
-                    Delete
-                  </button>
+                  <Can role="editor">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(figure)}
+                      className="text-xs text-muted hover:text-fg"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => remove(figure.id)}
+                      className="text-xs text-muted hover:text-ember"
+                    >
+                      Delete
+                    </button>
+                  </Can>
                 </div>
               }
             >

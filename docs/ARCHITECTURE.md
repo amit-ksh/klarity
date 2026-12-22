@@ -74,7 +74,11 @@ Admin app variables: `ADMIN_PASSWORD` (required secret), `KLARITY_TABLE`, `AWS_R
 ## 3. Auth & access model
 
 - Users sign up / sign in with email + password through **Amplify Gen 3 auth**; the Next.js server reads the session from cookies (`src/lib/auth.ts` → `createServerAuth`).
-- Every project carries `ownerId`; API routes resolve the signed-in user and check ownership (`getOwnedProject` in `src/lib/access.ts`). Unowned legacy projects are hidden from signed-in users.
+- Every project carries `ownerId` and can have members. Each project API route names the lowest role it accepts, through `getProjectAccess(id, role)` in `src/lib/access.ts`. Non-members get 404; members without the role get 403.
+- Roles, weakest first: **viewer** (read, export, ask), **commenter** (plus comments and annotations), **editor** (plus screening, library, drafts, pipeline), **owner** (plus team, share links, deletion). Pro features follow the owner's plan.
+- Members join through a single-use invite link that expires after 14 days. Invites are not matched by email, because the app does not confirm that sign-up emails are verified.
+- `bundleFor` removes share tokens and member emails for everyone but the owner: a token grants access by itself.
+- Unowned legacy projects are hidden from signed-in users.
 - Share links (`/share/<token>`) are public and scoped to one project with `read` / `comment` / `edit` permission; they never expose notes, memory, logs, insights or account ids.
 - All mutating API routes enforce a same-origin guard plus per-IP burst rate limits (`src/lib/security.ts`); project creation is also capped by durable daily/active quotas (`src/lib/limits.ts`).
 - The admin app is completely separate: password gate with HMAC cookie, no user accounts, no link from the public app.
@@ -104,6 +108,12 @@ Records are small and independent, so parallel workflow steps never read-modify-
 | `P#<id>` | `MANUSCRIPT` | `Manuscript` (markdown, engine, editedAt) |
 | `P#<id>` | `FIGURE#<figureId>` | `Figure` (kind: mermaid/molecule/chart/table/image, title, caption, source) |
 | `P#<id>` | `SCREENING#<paperId>` | `ScreeningDecision` (include/exclude/maybe, reason, notes) |
+| `P#<id>` | `VOTE#<paperId>#<userId>` | `ScreeningVote`: one reviewer's own decision. `SCREENING#` holds the combined result |
+| `P#<id>` | `MEMBER#<userId>` | `ProjectMember` (name, email, role) |
+| `P#<id>` | `ASSIGN#<paperId>` | `PaperAssignment` (who is responsible for the paper) |
+| `P#<id>` | `INVITE#<token>` | `ProjectInvite` (project-side copy) |
+| `INVITE#<token>` | `META` | `ProjectInvite`, removed atomically when accepted |
+| `USER#<userId>` | `PROJECT#<id>` | `{ projectId }`: projects shared with this person |
 | `P#<id>` | `ANNOTATION#<ts>#<id>` | `Annotation` (paper page, quote, note) |
 | `P#<id>` | `SHARE#<token>` | `ShareLink` (project-side copy) |
 | `P#<id>` | `COMMENT#<ts>#<id>` | `Comment` (general/review/manuscript/figure target) |

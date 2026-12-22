@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { Paper, PaperInsight, ProjectBundle } from "@/lib/schemas";
+import type { Paper, PaperInsight, ProjectBundle, ProjectMember } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FullTextReader } from "./FullTextReader";
 import { statusLabel } from "./status";
+import { Can, useCan } from "./role";
 
 const strengthTone: Record<PaperInsight["claims"][number]["strength"], TagTone> = {
   strong: "mint",
@@ -20,6 +21,9 @@ function PaperCard({
   analysisComplete,
   onVerify,
   onRead,
+  members,
+  assigneeId,
+  onAssign,
 }: {
   paper: Paper;
   insight?: PaperInsight;
@@ -27,7 +31,12 @@ function PaperCard({
   analysisComplete: boolean;
   onVerify: (target: SourceTarget) => void;
   onRead: (paper: Paper) => void;
+  members: ProjectMember[];
+  assigneeId: string | null;
+  onAssign: (paper: Paper, userId: string | null) => void;
 }) {
+  const canEdit = useCan("editor");
+  const assignee = members.find((m) => m.userId === assigneeId);
   const [open, setOpen] = useState(paper.pinned);
   const authors = `${paper.authors.slice(0, 3).join(", ")}${paper.authors.length > 3 ? " et al." : ""}`;
 
@@ -48,6 +57,7 @@ function PaperCard({
             <Tag tone="outline">{paper.year ?? "n.d."}</Tag>
             <Tag tone="neutral">{paper.citations} cites</Tag>
             {insight && <Tag tone="outline">{insight.studyType}</Tag>}
+            {assignee && <Tag tone="acid">{assignee.name}</Tag>}
           </span>
           <span className="mt-1.5 block text-sm font-medium leading-6 text-fg">{paper.title}</span>
           <span className="mt-1 block text-xs text-muted">
@@ -62,6 +72,24 @@ function PaperCard({
 
       {open && (
         <div className="mt-4 border-l border-line pl-4">
+          {canEdit && members.length > 1 && (
+            <label className="mb-4 flex items-center gap-2 text-xs text-muted">
+              Assigned to
+              <select
+                aria-label={`Assign ${paper.title}`}
+                value={assigneeId ?? ""}
+                onChange={(e) => onAssign(paper, e.target.value || null)}
+                className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
+              >
+                <option value="">Nobody</option>
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {!insight ? (
             <p className="text-xs text-muted">
               {analysisComplete
@@ -353,6 +381,21 @@ export function LibraryTab({
   const { project, papers, insights, progress } = bundle;
   const [source, setSource] = useState<SourceTarget | null>(null);
   const [readerPaper, setReaderPaper] = useState<Paper | null>(null);
+  const [assignError, setAssignError] = useState<string | null>(null);
+
+  async function assign(paper: Paper, userId: string | null) {
+    setAssignError(null);
+    const res = await fetch(`/api/projects/${project.id}/papers/${encodeURIComponent(paper.id)}/assignee`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    }).catch(() => null);
+    if (res?.ok) onUploaded();
+    else {
+      const data = (await res?.json().catch(() => null)) as { error?: string } | null;
+      setAssignError(data?.error ?? "Could not assign the paper. Try again.");
+    }
+  }
 
   if (!papers.length) {
     return (
@@ -370,45 +413,54 @@ export function LibraryTab({
     <>
       <div className="space-y-4">
         {project.status === "awaiting-approval" && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border border-acid/40 bg-acid/5 px-4 py-3">
-          <div>
-            <p className="text-sm font-medium text-fg">The library is ready for your approval.</p>
-            <p className="mt-0.5 text-xs text-muted">
-              Review the papers and their claims. Synthesis (graph, gaps, review) starts when you
-              approve.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-4 border border-acid/40 bg-acid/5 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-fg">The library is ready for your approval.</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Review the papers and their claims. Synthesis (graph, gaps, review) starts when you
+                approve.
+              </p>
+            </div>
+            <Can role="editor">
+              <Button onClick={onApprove} loading={approving}>
+                Approve library
+              </Button>
+            </Can>
           </div>
-          <Button onClick={onApprove} loading={approving}>
-            Approve library
-          </Button>
-        </div>
-      )}
+        )}
 
-      <FullTextUpload projectId={project.id} papers={papers} onUploaded={onUploaded} />
+        <Can role="editor">
+          <FullTextUpload projectId={project.id} papers={papers} onUploaded={onUploaded} />
+          <ReferenceImport projectId={project.id} onImported={onUploaded} />
+        </Can>
 
-      <ReferenceImport projectId={project.id} onImported={onUploaded} />
+        {readerPaper && (
+          <FullTextReader
+            projectId={project.id}
+            paper={readerPaper}
+            annotations={bundle.annotations}
+            viewerId={bundle.viewer?.userId ?? null}
+            onChanged={onUploaded}
+            onClose={() => setReaderPaper(null)}
+          />
+        )}
 
-      {readerPaper && (
-        <FullTextReader
-          projectId={project.id}
-          paper={readerPaper}
-          annotations={bundle.annotations}
-          onChanged={onUploaded}
-          onClose={() => setReaderPaper(null)}
-        />
-      )}
-
-      <Panel
-        title="Library"
-        subtitle={`${papers.length} papers · ${Object.keys(insights).length} analysed`}
-        action={<Tag tone="outline">{statusLabel[project.status]}</Tag>}
-      >
-        <Progress
-          value={progress.analyzed}
-          max={progress.total || papers.length}
-          label="Analysis progress"
-          tone={progress.analyzed >= progress.total ? "mint" : "pink"}
-        />
+        <Panel
+          title="Library"
+          subtitle={`${papers.length} papers · ${Object.keys(insights).length} analysed`}
+          action={<Tag tone="outline">{statusLabel[project.status]}</Tag>}
+        >
+          <Progress
+            value={progress.analyzed}
+            max={progress.total || papers.length}
+            label="Analysis progress"
+            tone={progress.analyzed >= progress.total ? "mint" : "pink"}
+          />
+          {assignError && (
+            <p className="mt-3 text-xs text-ember" role="alert">
+              {assignError}
+            </p>
+        )}
         <div className="mt-4 divide-y divide-line border-t border-line">
           {papers.map((paper, i) => (
             <PaperCard
@@ -419,6 +471,9 @@ export function LibraryTab({
               analysisComplete={progress.analyzed >= (progress.total || papers.length)}
               onVerify={setSource}
               onRead={setReaderPaper}
+              members={bundle.members}
+              assigneeId={bundle.assignments.find((a) => a.paperId === paper.id)?.userId ?? null}
+              onAssign={assign}
             />
           ))}
         </div>

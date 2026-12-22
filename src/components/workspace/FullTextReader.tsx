@@ -3,20 +3,24 @@
 import { useEffect, useState } from "react";
 import type { Annotation, Paper } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
+import { Can, useCan } from "./role";
 
 export function FullTextReader({
   projectId,
   paper,
   annotations,
+  viewerId,
   onChanged,
   onClose,
 }: {
   projectId: string;
   paper: Paper;
   annotations: Annotation[];
+  viewerId: string | null;
   onChanged: () => void;
   onClose: () => void;
 }) {
+  const canEdit = useCan("editor");
   const [pages, setPages] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -106,15 +110,20 @@ export function FullTextReader({
                 {paperAnnotations.map((a) => (
                   <li key={a.id} className="border border-line bg-panel-2/50 p-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
-                      <Tag tone="lilac">Page {a.page}</Tag>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => removeAnnotation(a.id)}
-                        className="text-muted hover:text-ember"
-                      >
-                        Delete
-                      </button>
+                      <span className="flex items-center gap-2 text-muted">
+                        <Tag tone="lilac">Page {a.page}</Tag>
+                        {a.authorName}
+                      </span>
+                      {(canEdit || a.authorId === viewerId) && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => removeAnnotation(a.id)}
+                          className="text-muted hover:text-ember"
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                     {a.quote ? (
                       <p className="mt-2 border-l-2 border-pink/60 pl-2 italic text-muted">“{a.quote}”</p>
@@ -135,16 +144,18 @@ export function FullTextReader({
                 <div key={page} className="border border-line bg-panel-2/30 p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="mono text-[11px] text-muted">Page {page}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setNotePage(notePage === page ? null : page);
-                        setQuote(q && text.toLowerCase().includes(q) ? query.trim() : "");
-                      }}
-                    >
-                      {notePage === page ? "Cancel" : "Add note"}
-                    </Button>
+                    <Can role="commenter">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setNotePage(notePage === page ? null : page);
+                          setQuote(q && text.toLowerCase().includes(q) ? query.trim() : "");
+                        }}
+                      >
+                        {notePage === page ? "Cancel" : "Add note"}
+                      </Button>
+                    </Can>
                   </div>
                   <p className="whitespace-pre-wrap text-xs leading-6 text-muted">{text}</p>
                   {notePage === page && (

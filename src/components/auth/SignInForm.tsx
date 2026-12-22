@@ -5,12 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
+import { safeRedirect, withRedirect } from "@/lib/redirect";
 import { useAuthUser } from "./AuthProvider";
 import { AuthError, authInput } from "./AuthShell";
 import { PasswordInput } from "./PasswordInput";
-
-const safeRedirect = (value: string | null) =>
-  value && value.startsWith("/") && !value.startsWith("//") ? value : "/projects";
 
 export function SignInForm() {
   const router = useRouter();
@@ -88,7 +86,7 @@ export function SignInForm() {
         <Link href="/reset-password" className="hover:text-fg hover:underline">
           Forgot password?
         </Link>
-        <Link href="/sign-up" className="hover:text-fg hover:underline">
+        <Link href={withRedirect("/sign-up", params.get("redirect_url"))} className="hover:text-fg hover:underline">
           Create an account
         </Link>
       </div>

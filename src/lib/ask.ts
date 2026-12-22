@@ -136,7 +136,7 @@ export async function findBestProjectForQuestion(
   question: string,
   context?: string,
 ): Promise<{ bundle: NonNullable<Awaited<ReturnType<typeof repo.getBundle>>>; score: number } | null> {
-  const projects = await repo.listProjects(userId);
+  const projects = await repo.listAccessibleProjects(userId);
   if (!projects.length) return null;
   const words = `${question} ${context ?? ""}`
     .toLowerCase()

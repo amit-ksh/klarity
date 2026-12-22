@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 import { searchLiterature, SourceRateLimited } from "@/lib/sources";
 import { titleKey, urlKey } from "@/lib/pipeline";
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const blocked = guard(req, "papers:explore", 30);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
 
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "papers:explore:ingest", 20);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;

@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
+import { safeRedirect, withRedirect } from "@/lib/redirect";
 import { useAuthUser } from "./AuthProvider";
 import { AuthError, authInput } from "./AuthShell";
 import { PasswordInput } from "./PasswordInput";
 
 export function SignUpForm() {
   const router = useRouter();
+  const redirect = useSearchParams().get("redirect_url");
   const { refresh } = useAuthUser();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,7 +36,7 @@ export function SignUpForm() {
         email,
         password,
         name: name.trim() || undefined,
-        callbackURL: `${window.location.origin}/projects`,
+        callbackURL: `${window.location.origin}${safeRedirect(redirect)}`,
       });
       if (signUpError) {
         setError(
@@ -46,7 +48,7 @@ export function SignUpForm() {
       }
       if (data.session) {
         await refresh();
-        router.replace("/projects");
+        router.replace(safeRedirect(redirect));
         router.refresh();
         return;
       }
@@ -113,7 +115,7 @@ export function SignUpForm() {
       </Button>
       <p className="text-center text-xs text-muted">
         Already have an account?{" "}
-        <Link href="/sign-in" className="text-fg hover:underline">
+        <Link href={withRedirect("/sign-in", redirect)} className="text-fg hover:underline">
           Sign in
         </Link>
       </p>

@@ -55,6 +55,9 @@ jobs:
           npm run test:e2e
           npm run test:e2e:features
 
+      - name: E2E — project teams (own servers, one per user)
+        run: npm run test:e2e:team
+
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/klarity.log"

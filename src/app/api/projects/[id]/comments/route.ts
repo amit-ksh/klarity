@@ -1,15 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CommentInput, CommentSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
-import { currentUser } from "@/lib/auth";
+import { displayName, getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
   return NextResponse.json({ comments: await repo.listComments(id) });
 }
@@ -18,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "comments:create", 60);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "commenter");
   if (access.response) return access.response;
 
   let body: unknown;
@@ -36,13 +35,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
   }
 
-  const user = await currentUser();
   const comment = CommentSchema.parse({
     id: repo.uid("c_"),
     projectId: id,
     target: parsed.data.target,
     targetId: parsed.data.target === "figure" ? parsed.data.targetId : null,
-    authorName: user?.name || user?.email || "Owner",
+    authorName: displayName(access.user),
     authorId: access.userId,
     body: parsed.data.body,
     createdAt: new Date().toISOString(),
