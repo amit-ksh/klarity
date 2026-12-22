@@ -44,6 +44,17 @@ aws amplifygen3 var upload <your-env-file> --env production --secrets ""
 
 Data: the production app uses a DynamoDB table with a `pk`/`sk` single-table layout (`KLARITY_TABLE` switches the app from the local file store to DynamoDB).
 
+Files (recommended): keep uploaded images and PDF text in a private S3 bucket instead of the table. New buckets are encrypted and block public access by default; the second command makes the block explicit.
+
+```bash
+aws s3api create-bucket --bucket <bucket> --region <region> --create-bucket-configuration LocationConstraint=<region>  # omit the last option in us-east-1
+aws s3api put-public-access-block --bucket <bucket> --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws amplifygen3 var set KLARITY_BUCKET <bucket> --env production
+```
+
+Add the two S3 statements from `infra/iam/klarity-app-policy.json` to the app's role before setting the variable. `/api/health` then reports `files: s3`.
+
 Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/api/inngest` (the Inngest dashboard's sync button or the Dev Server sync). The production runtime is `KLARITY_RUNTIME=inngest`.
 
 Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.

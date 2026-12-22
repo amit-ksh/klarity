@@ -96,7 +96,6 @@ Records are small and independent, so parallel workflow steps never read-modify-
 | `P#<id>` | `META` | `Project` (title, question, status, error, ownerId, runtime) |
 | `P#<id>` | `PAPER#<paperId>` | `Paper` (metadata, pinned, full-text flags) |
 | `P#<id>` | `INSIGHT#<paperId>` | `PaperInsight` (objective, method, findings, limitations, claims, engine) |
-| `P#<id>` | `FULLTEXT#<paperId>#<page>` | Extracted page text (one item per page) |
 | `P#<id>` | `PROGRESS` | `{ analyzed, total, batches }`, written only by the batch ledger |
 | `P#<id>` | `GRAPH` | `EvidenceGraph` (themes × stance links, consensus, engine) |
 | `P#<id>` | `GAPS` | `Gap[]` (kind, rationale, question, paperIds, confidence) |
@@ -135,6 +134,9 @@ Every change to the review or manuscript goes through `src/lib/history.ts`, whic
 |---|---|---|
 | `FIG#<projectId>#<figureId>` | `META` | `{ mime, size, chunks }` |
 | `FIG#<projectId>#<figureId>` | `CHUNK#<0000…>` | `{ data }` base64 chunk (≤200k chars per item) |
+| `TEXT#<projectId>#<paperId>` | `META`, `PAGE#<0001…>` | `{ pages }` and the text of each PDF page |
+
+With `KLARITY_BUCKET` set, images and PDF text go to S3 instead, under `projects/<id>/figures/` and `projects/<id>/text/`. Reads try S3 first and then the table, so older files keep working. The bucket stays private: `src/lib/files.ts` reads it on the server and the routes check access. PDF text that older versions kept in the project's own partition is moved the first time the project is opened.
 
 ### Shares, feedback, profiles
 

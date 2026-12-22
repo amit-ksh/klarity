@@ -9,6 +9,7 @@ export function GET() {
   return NextResponse.json({
     ok: true,
     storage: storageKind,
+    files: process.env.KLARITY_BUCKET ? "s3" : storageKind,
     llm: Boolean(process.env.LLM_API_KEY),
     auth: Boolean(process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY),
     billing: Boolean(process.env.PADDLE_API_KEY && process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN),

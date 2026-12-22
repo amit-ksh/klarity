@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readImage } from "@/lib/files";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 
@@ -16,7 +17,7 @@ export async function GET(
   if (!figure || figure.kind !== "image") {
     return NextResponse.json({ error: "Figure not found" }, { status: 404 });
   }
-  const asset = await repo.getFigureAsset(id, figureId);
+  const asset = await readImage(id, figureId);
   if (!asset) return NextResponse.json({ error: "Image not found" }, { status: 404 });
   return new NextResponse(new Uint8Array(asset.buffer), {
     status: 200,

@@ -1,6 +1,7 @@
 import "server-only";
 import { PDFDocument } from "pdf-lib";
 import { embeddedIds, needsRendering, numberEmbeds } from "./embeds";
+import { readImage as readStoredImage } from "./files";
 import * as repo from "./repo";
 import { TableSpecSchema, type TableSpec } from "./schemas";
 
@@ -57,7 +58,7 @@ export async function collectFigures(
     } else {
       const data = needsRendering(figure)
         ? rendered.get(id)
-        : (await repo.getFigureAsset(projectId, id))?.buffer;
+        : (await readStoredImage(projectId, id))?.buffer;
       if (data) image = await readImage(new Uint8Array(data), label.toLowerCase().replace(/\s+/g, "-"));
     }
     out.set(id, { label, title: figure.title, caption: figure.caption, table, image });

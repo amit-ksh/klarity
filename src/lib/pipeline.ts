@@ -301,12 +301,13 @@ export async function writeReviewStep(
 }
 
 export async function finalizeProject(projectId: string, review: Review) {
-  await repo.updateProject(projectId, { status: "ready" });
   const project = await repo.getProject(projectId);
   const entitlement = project?.ownerId ? await getEntitlement(project.ownerId) : null;
   if (!entitlement || entitlement.plan === "pro") {
     await startMonitorState(projectId);
   }
+  // Last, so that a project that says it is ready has everything in place.
+  await repo.updateProject(projectId, { status: "ready" });
   return review;
 }
 

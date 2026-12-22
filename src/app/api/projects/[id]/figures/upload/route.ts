@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { FigureSchema } from "@/lib/schemas";
+import { saveImage } from "@/lib/files";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
@@ -56,7 +57,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!title) return NextResponse.json({ error: "A title is required" }, { status: 400 });
   const caption = String(form.get("caption") ?? "").trim().slice(0, 600);
 
-  const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const at = new Date().toISOString();
   const figure = FigureSchema.parse({
     id: repo.uid("fig_"),
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     createdAt: at,
     updatedAt: at,
   });
-  await repo.saveFigureAsset(id, figure.id, mime, base64);
+  await saveImage(id, figure.id, mime, new Uint8Array(await file.arrayBuffer()));
   await repo.saveFigure(id, figure);
   await repo.log(id, "figures", `Uploaded image figure “${figure.title}”`, { primitive: "api" });
   return NextResponse.json({ figure }, { status: 201 });

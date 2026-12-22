@@ -1,4 +1,5 @@
 import "server-only";
+import * as files from "./files";
 import { deleteHistory } from "./history";
 import { db } from "./store";
 import { CommentSchema } from "./schemas";
@@ -131,6 +132,8 @@ export async function deleteProject(id: string) {
     deleteHistory(id),
   ]);
   const all = await db.query(P(id));
+  const idsOf = (prefix: string) => all.filter((r) => r.sk.startsWith(prefix)).map((r) => r.sk.slice(prefix.length));
+  await files.deleteProjectFiles(id, idsOf("PAPER#"), idsOf("FIGURE#"));
   await Promise.all(all.map((r) => db.del(P(id), r.sk)));
   const idx = await db.query<{ id: string }>(INDEX);
   await Promise.all(idx.filter((r) => r.value.id === id).map((r) => db.del(INDEX, r.sk)));
@@ -288,23 +291,13 @@ export const getMonitor = (id: string) => db.get<MonitorState>(P(id), "MONITOR")
 
 /* ── full text ── */
 
-const fullTextPrefix = (paperId: string) => `FULLTEXT#${paperId}#`;
+/** Where page text was kept before it moved out of the project's partition. */
+const LEGACY_TEXT = "FULLTEXT#";
 
-export async function clearFullText(projectId: string, paperId: string) {
-  const rows = await db.query(P(projectId), fullTextPrefix(paperId));
-  await Promise.all(rows.map((r) => db.del(P(projectId), r.sk)));
-}
-
-/** Store one item per PDF page so no page can exceed DynamoDB's item limit. */
 export async function saveFullText(projectId: string, paperId: string, pages: string[]) {
-  await clearFullText(projectId, paperId);
-  for (let i = 0; i < pages.length; i++) {
-    await db.put(
-      P(projectId),
-      `${fullTextPrefix(paperId)}${String(i + 1).padStart(4, "0")}`,
-      pages[i],
-    );
-  }
+  await files.saveText(projectId, paperId, pages);
+  const legacy = await db.query(P(projectId), `${LEGACY_TEXT}${paperId}#`);
+  await Promise.all(legacy.map((r) => db.del(P(projectId), r.sk)));
   const paper = await getPaper(projectId, paperId);
   if (paper) {
     await savePaper(projectId, {
@@ -316,9 +309,28 @@ export async function saveFullText(projectId: string, paperId: string, pages: st
 }
 
 export async function getFullText(projectId: string, paperId: string): Promise<string[] | null> {
-  const rows = await db.query<string>(P(projectId), fullTextPrefix(paperId));
-  if (!rows.length) return null;
-  return rows.map((r) => r.value);
+  const pages = await files.readText(projectId, paperId);
+  if (pages) return pages;
+  const legacy = await db.query<string>(P(projectId), `${LEGACY_TEXT}${paperId}#`);
+  return legacy.length ? legacy.map((r) => r.value) : null;
+}
+
+/**
+ * Move page text out of the project's partition, once per project. Each paper is copied
+ * before its old rows go, so an interrupted move loses nothing and is picked up again.
+ */
+async function moveLegacyText(projectId: string, rows: { sk: string; value: unknown }[]) {
+  const papers = new Map<string, { sk: string; value: string }[]>();
+  for (const row of rows) {
+    const paperId = row.sk.slice(LEGACY_TEXT.length, row.sk.lastIndexOf("#"));
+    papers.set(paperId, [...(papers.get(paperId) ?? []), row as { sk: string; value: string }]);
+  }
+  for (const [paperId, pages] of papers) {
+    if (!(await files.readText(projectId, paperId))) {
+      await files.saveText(projectId, paperId, pages.map((p) => p.value));
+    }
+    await Promise.all(pages.map((p) => db.del(P(projectId), p.sk)));
+  }
 }
 
 /* ── dataset / manuscript ── */
@@ -328,11 +340,6 @@ export const getDataset = (id: string) => db.get<DatasetAnalysis>(P(id), "DATASE
 export const getManuscript = (id: string) => db.get<Manuscript>(P(id), "MANUSCRIPT");
 
 /* ── figures & diagrams ── */
-
-const FIGURE_ASSET_PK = (projectId: string, figureId: string) =>
-  `FIG#${projectId}#${figureId}`;
-/** DynamoDB items cap at 400 KB; base64 chunks stay well below that. */
-const ASSET_CHUNK_CHARS = 200_000;
 
 export const saveFigure = (projectId: string, figure: Figure) =>
   db.put(P(projectId), `FIGURE#${figure.id}`, figure);
@@ -344,42 +351,7 @@ export const listFigures = async (projectId: string) =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 export async function deleteFigure(projectId: string, figureId: string) {
   await db.del(P(projectId), `FIGURE#${figureId}`);
-  const pk = FIGURE_ASSET_PK(projectId, figureId);
-  const chunks = await db.query<{ data: string }>(pk, "CHUNK#");
-  await Promise.all(chunks.map((c) => db.del(pk, c.sk)));
-  await db.del(pk, "META");
-}
-
-/** Store an uploaded image (base64) as chunked records so it fits DynamoDB. */
-export async function saveFigureAsset(
-  projectId: string,
-  figureId: string,
-  mime: string,
-  base64: string,
-) {
-  const pk = FIGURE_ASSET_PK(projectId, figureId);
-  const chunks: string[] = [];
-  for (let i = 0; i < base64.length; i += ASSET_CHUNK_CHARS) {
-    chunks.push(base64.slice(i, i + ASSET_CHUNK_CHARS));
-  }
-  await Promise.all(
-    chunks.map((data, i) => db.put(pk, `CHUNK#${String(i).padStart(4, "0")}`, { data })),
-  );
-  await db.put(pk, "META", { mime, size: base64.length, chunks: chunks.length });
-  return { mime, chunks: chunks.length };
-}
-
-export async function getFigureAsset(projectId: string, figureId: string) {
-  const pk = FIGURE_ASSET_PK(projectId, figureId);
-  const meta = await db.get<{ mime: string; size: number; chunks: number }>(pk, "META");
-  if (!meta) return null;
-  const rows = await db.query<{ data: string }>(pk, "CHUNK#");
-  if (rows.length !== meta.chunks) return null;
-  const base64 = rows
-    .sort((a, b) => a.sk.localeCompare(b.sk))
-    .map((r) => r.value.data)
-    .join("");
-  return { mime: meta.mime, buffer: Buffer.from(base64, "base64") };
+  await files.deleteImage(projectId, figureId);
 }
 
 /* ── screening, annotations & draft edits ── */
@@ -573,6 +545,11 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
   const project = await getProject(id);
   if (!project) return null;
   const all = await db.query<unknown>(P(id));
+  const legacyText = all.filter((r) => r.sk.startsWith(LEGACY_TEXT));
+  if (legacyText.length) {
+    // Opening the project must not depend on the move; the old rows still work.
+    await moveLegacyText(id, legacyText).catch((e) => console.warn("[repo] moving PDF text failed:", (e as Error).message));
+  }
   const pick = <T>(sk: string) => (all.find((r) => r.sk === sk)?.value as T | undefined) ?? null;
   const pref = <T>(prefix: string) =>
     all.filter((r) => r.sk.startsWith(prefix)).map((r) => r.value as T);
