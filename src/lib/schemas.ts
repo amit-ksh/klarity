@@ -351,8 +351,8 @@ export const draftStamp = (d: { editedAt?: string; createdAt?: string; writtenAt
 export type DraftVersion = {
   id: string;
   doc: DraftKind;
-  /** edit: a member · share: a guest with an edit link · ai: generated · earlier: predates history */
-  source: "edit" | "share" | "ai" | "restore" | "earlier";
+  /** edit: a member · live: members together · share: a guest with an edit link · ai: generated · earlier: predates history */
+  source: "edit" | "live" | "share" | "ai" | "restore" | "earlier";
   /** null for guests and generated text */
   authorId: string | null;
   authorName: string;
@@ -362,6 +362,17 @@ export type DraftVersion = {
   createdAt: string;
   updatedAt: string;
 };
+/** Someone editing a draft right now. `cursor` is a position that stays put while others type. */
+export type LivePeer = { clientId: string; name: string; cursor: string | null };
+export const LiveSyncInput = z.object({
+  clientId: z.string().regex(/^[\w-]{8,64}$/),
+  update: z.string().max(1_500_000).nullable(),
+  vector: z.string().max(100_000),
+  known: z.number().int().nullable(),
+  cursor: z.string().max(500).nullable(),
+  leaving: z.boolean().default(false),
+});
+
 export const NameVersionInput = z.object({ label: z.string().trim().max(80) });
 
 /* ───────────────────────── Figures & diagrams ───────────────────────── */

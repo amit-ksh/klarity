@@ -92,18 +92,15 @@ async function record(
     );
   }
   const typing = source === "edit" || source === "share";
-  const merge =
-    latest &&
-    typing &&
-    latest.source === source &&
-    latest.authorId === author.id &&
-    latest.authorName === author.name &&
-    !latest.label &&
-    Date.parse(at) - Date.parse(latest.createdAt) < MERGE_MS;
+  const recent = latest && latest.source === source && !latest.label && Date.parse(at) - Date.parse(latest.createdAt) < MERGE_MS;
+  // People editing together share one version that names them all.
+  const together = source === "live" && recent;
+  const merge = together || (recent && typing && latest.authorId === author.id && latest.authorName === author.name);
+  const names = together ? [...new Set([...latest.authorName.split(", "), ...author.name.split(", ")])].join(", ") : author.name;
   await write(
     projectId,
     merge
-      ? { ...latest, updatedAt: at }
+      ? { ...latest, authorId: latest.authorId === author.id ? author.id : null, authorName: names, updatedAt: at }
       : {
           id: newId(),
           doc,
@@ -119,8 +116,21 @@ async function record(
   );
 }
 
-const readDraft = <K extends DraftKind>(projectId: string, doc: K) =>
+export const readDraft = <K extends DraftKind>(projectId: string, doc: K) =>
   db.get<Drafts[K]>(`P#${projectId}`, DRAFT_SK[doc]);
+
+/** The draft's stamp in a row of its own, so live editing can watch for changes without loading the text. */
+const STAMP_SK = (doc: DraftKind) => `STAMP#${doc}`;
+async function writeDraft<K extends DraftKind>(projectId: string, doc: K, draft: Drafts[K]) {
+  await db.put(`P#${projectId}`, DRAFT_SK[doc], draft);
+  await db.put(PK(projectId), STAMP_SK(doc), { stamp: draftStamp(draft) });
+}
+export async function readStamp(projectId: string, doc: DraftKind): Promise<string | null> {
+  const row = await db.get<{ stamp: string }>(PK(projectId), STAMP_SK(doc));
+  if (row) return row.stamp;
+  const draft = await readDraft(projectId, doc); // written before stamps had a row
+  return draft && draftStamp(draft);
+}
 
 /**
  * Change a draft's text and record who did it. With `baseVersion`, a draft that has
@@ -138,10 +148,11 @@ export async function editDraft<K extends DraftKind>(
   if (!current) return null;
   if (baseVersion && draftStamp(current) !== baseVersion) throw new DraftConflict(current);
   if (current.markdown === markdown) return current;
-  const at = new Date().toISOString();
+  // The stamp identifies the text, so two changes must never share one.
+  const at = new Date(Math.max(Date.now(), (Date.parse(draftStamp(current)) || 0) + 1)).toISOString();
   await record(projectId, doc, markdown, current, change, at);
   const next = { ...current, markdown, editedAt: at, editedBy: change.author.name };
-  await db.put(`P#${projectId}`, DRAFT_SK[doc], next);
+  await writeDraft(projectId, doc, next);
   return next;
 }
 
@@ -156,5 +167,5 @@ export async function saveGenerated<K extends DraftKind>(projectId: string, doc:
     { source: "ai", author: { id: null, name: "Klarity" } },
     draftStamp(draft),
   );
-  await db.put(`P#${projectId}`, DRAFT_SK[doc], draft);
+  await writeDraft(projectId, doc, draft);
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { embedLine, numberEmbeds } from "@/lib/embeds";
-import { elementToMarkdown, figureBlockHtml, markdownToHtml } from "@/lib/markdown-html";
+import { figureBlockHtml } from "@/lib/markdown-html";
 import type { DatasetAnalysis, Figure } from "@/lib/schemas";
+import { EditorBlocks, shift } from "./editorBlocks";
 import { EditorFigure } from "./EditorFigure";
 import { InsertMenu, uploadImage } from "./InsertMenu";
 
@@ -28,6 +29,7 @@ export function RichDraftEditor({
   figures: savedFigures,
   dataset,
   onFigureAdded,
+  live,
 }: {
   value: string;
   onChange: (markdown: string) => void;
@@ -37,9 +39,19 @@ export function RichDraftEditor({
   dataset: DatasetAnalysis | null;
   /** a figure was created from the editor, so the project should be reloaded */
   onFigureAdded: () => void;
+  /** set when others can edit the same text at the same time */
+  live?: {
+    revision: number;
+    peers: { name: string; index: number }[];
+    cursorIndex: React.RefObject<() => number | null>;
+    undo: () => void;
+    redo: () => void;
+    pause: (paused: boolean) => void;
+  };
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const blocks = useRef<EditorBlocks | null>(null);
   /** The block the cursor was last in, because opening the Insert menu moves focus away. */
   const cursorBlock = useRef<Element | null>(null);
   const roots = useRef(new Map<HTMLElement, Root>());
@@ -65,7 +77,7 @@ export function RichDraftEditor({
   const sync = useCallback(() => {
     const el = editorRef.current;
     if (!el) return;
-    const md = elementToMarkdown(el);
+    const md = blocks.current?.read() ?? "";
     onChange(md);
     countWords(md);
   }, [onChange, countWords]);
@@ -79,7 +91,7 @@ export function RichDraftEditor({
       window.setTimeout(() => root.unmount(), 0);
     }
     if (!el) return;
-    const labels = numberEmbeds(elementToMarkdown(el), figures);
+    const labels = numberEmbeds(blocks.current?.read(), figures);
     for (const node of el.querySelectorAll<HTMLElement>("figure[data-figure]")) {
       let root = roots.current.get(node);
       if (!root) {
@@ -167,15 +179,60 @@ export function RichDraftEditor({
     if (mode !== "rich") return;
     const el = editorRef.current;
     if (!el) return;
-    el.innerHTML = markdownToHtml(valueRef.current);
+    blocks.current = new EditorBlocks(el);
+    blocks.current.fill(valueRef.current);
     countWords(valueRef.current);
+    return () => {
+      blocks.current = null;
+    };
   }, [mode, countWords]);
+
+  // Take in what others typed. Before the browser reports the moved cursor, hence a layout effect.
+  const revision = live?.revision;
+  const sourceText = useRef(value);
+  useLayoutEffect(() => {
+    if (revision === undefined) return;
+    if (mode === "rich") blocks.current?.patch(valueRef.current);
+    else if (sourceRef.current && document.activeElement === sourceRef.current) {
+      const area = sourceRef.current;
+      const [from, to] = sourceSelection.current;
+      area.setSelectionRange(shift(sourceText.current, valueRef.current, from), shift(sourceText.current, valueRef.current, to));
+    }
+    countWords(valueRef.current);
+  }, [revision, mode, countWords]);
+  useEffect(() => {
+    sourceText.current = value;
+  }, [value]);
+  /** The browser moves the cursor to the end when the text is replaced, so remember where it was. */
+  const sourceSelection = useRef<[number, number]>([0, 0]);
+  useEffect(() => {
+    const area = sourceRef.current;
+    if (mode !== "source" || !area) return;
+    const track = () => {
+      sourceSelection.current = [area.selectionStart, area.selectionEnd];
+    };
+    area.addEventListener("selectionchange", track);
+    return () => area.removeEventListener("selectionchange", track);
+  }, [mode]);
+
+  const cursorIndex = live?.cursorIndex;
+  useEffect(() => {
+    if (!cursorIndex) return;
+    cursorIndex.current = () => (mode === "rich" ? (blocks.current?.cursorIndex() ?? null) : sourceSelection.current[1]);
+    return () => {
+      cursorIndex.current = () => null;
+    };
+  }, [cursorIndex, mode]);
 
   // Must come after the effect above, which creates the figure blocks.
   // Any edit can add, move or remove a figure, which renumbers the rest.
   useEffect(() => {
     if (mode === "rich") drawFigures();
   }, [mode, value, drawFigures]);
+  const peers = live?.peers;
+  useEffect(() => {
+    if (mode === "rich" && peers) blocks.current?.mark(peers);
+  }, [mode, value, peers]);
 
   const updateFloat = useCallback(() => {
     if (mode !== "rich") {
@@ -237,6 +294,16 @@ export function RichDraftEditor({
 
   function onEditorInput() {
     sync();
+  }
+
+  /** The browser's own undo would also undo what others typed. */
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!live || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    if (key === "y" || e.shiftKey) live.redo();
+    else live.undo();
   }
 
   function onEditorKeyUp() {
@@ -345,6 +412,12 @@ export function RichDraftEditor({
           aria-label={ariaLabel}
           spellCheck
           onInput={onEditorInput}
+          onKeyDown={onKeyDown}
+          onCompositionStart={() => live?.pause(true)}
+          onCompositionEnd={() => {
+            sync();
+            live?.pause(false);
+          }}
           onKeyUp={onEditorKeyUp}
           onMouseUp={onEditorMouseUp}
           onBlur={() => setFloatPos(null)}
@@ -358,7 +431,9 @@ export function RichDraftEditor({
           aria-label={`${ariaLabel} (Markdown)`}
           rows={22}
           value={value}
+          onKeyDown={onKeyDown}
           onChange={(e) => {
+            sourceSelection.current = [e.target.selectionStart, e.target.selectionEnd];
             onChange(e.target.value);
             countWords(e.target.value);
           }}

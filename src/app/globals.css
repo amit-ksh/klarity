@@ -467,3 +467,23 @@ svg .label {
   letter-spacing: normal;
   text-transform: none;
 }
+
+/* Where someone else is, in the live draft editor. */
+.draft-editor [data-peer] {
+  position: relative;
+  box-shadow: -0.75rem 0 0 -0.625rem var(--color-mint);
+}
+.draft-editor [data-peer]::after {
+  content: attr(data-peer);
+  position: absolute;
+  right: 0;
+  top: -0.6rem;
+  padding: 0 0.35rem;
+  background: var(--color-mint);
+  color: #17161c;
+  font-size: 0.625rem;
+  line-height: 1rem;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+}

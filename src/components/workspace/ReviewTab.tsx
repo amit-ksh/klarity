@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { draftStamp, type ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
@@ -13,8 +14,12 @@ import { Can } from "./role";
 import { DraftConflictNotice } from "./DraftConflictNotice";
 import { useEmbeddedFigures } from "./EmbeddedFigure";
 import { HistoryPanel } from "./HistoryPanel";
+import { useLivePeek } from "./useLivePeek";
 import { StyleSelect } from "./StyleSelect";
 import { useDraftSave } from "./useDraftSave";
+
+// Loaded on demand: solo projects never need the collaboration code.
+const LiveEditor = dynamic(() => import("./LiveEditor").then((m) => m.LiveEditor), { ssr: false });
 
 export function ReviewTab({
   bundle,
@@ -33,6 +38,10 @@ export function ReviewTab({
   const [source, setSource] = useState<SourceTarget | null>(null);
   const editor = useDraftSave(bundle.project.id, "review", onChanged);
   const [showHistory, setShowHistory] = useState(false);
+  // With a team, everyone edits the same live text. Alone, saving stays in your hands.
+  const team = bundle.members.length > 1;
+  const [live, setLive] = useState(false);
+  const editors = useLivePeek(bundle.project.id, "review", team && !live && Boolean(review), onChanged);
   const { renderFigure } = useEmbeddedFigures({
     numberFrom: review?.markdown,
     figures: bundle.figures,
@@ -125,7 +134,8 @@ export function ReviewTab({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => (editor.editing ? editor.close() : editor.open(review))}
+              onClick={() => (team ? setLive(true) : editor.editing ? editor.close() : editor.open(review))}
+            disabled={live}
             >
               {editor.editing ? "Close editor" : "Edit draft"}
             </Button>
@@ -172,7 +182,20 @@ export function ReviewTab({
         }
         action={review.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
       >
-        {editor.editing ? (
+        {live ? (
+          <LiveEditor
+            projectId={bundle.project.id}
+            kind="review"
+            ariaLabel="Literature review draft"
+            figures={bundle.figures}
+            dataset={bundle.dataset}
+            onFigureAdded={onChanged}
+            onDone={() => {
+              setLive(false);
+              onChanged();
+            }}
+          />
+        ) : editor.editing ? (
           <div className="space-y-3">
             <RichDraftEditor
               value={editor.draft}
@@ -202,6 +225,11 @@ export function ReviewTab({
           </div>
         ) : (
           <article className="max-w-3xl">
+            {editors.length > 0 && (
+              <p className="mb-4 border border-mint/40 bg-mint/10 px-3 py-2 text-xs text-fg" role="status">
+                {editors.join(", ")} {editors.length === 1 ? "is" : "are"} editing this draft now.
+              </p>
+            )}
             <Markdown markdown={styled} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}

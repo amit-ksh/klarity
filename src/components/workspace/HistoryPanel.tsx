@@ -9,6 +9,7 @@ import { useCan } from "./role";
 
 export const SOURCE_LABEL: Record<DraftVersion["source"], string> = {
   edit: "edited",
+  live: "edited live",
   share: "edited as a guest",
   ai: "generated",
   restore: "restored an earlier version",

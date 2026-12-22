@@ -42,6 +42,10 @@ function diffTokens(before: string[], after: string[], limit = 4_000_000): DiffP
   ];
 }
 
+/** Line by line, keeping line breaks, so that joining the parts rebuilds either text exactly. */
+export const diffLines = (before: string, after: string): DiffPart[] =>
+  diffTokens(before.match(/[^\n]*\n|[^\n]+$/g) ?? [], after.match(/[^\n]*\n|[^\n]+$/g) ?? []);
+
 const paragraphs = (markdown: string) =>
   markdown
     .replace(/\r\n/g, "\n")

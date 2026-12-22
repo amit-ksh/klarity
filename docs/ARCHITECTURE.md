@@ -128,6 +128,17 @@ Records are small and independent, so parallel workflow steps never read-modify-
 
 Every change to the review or manuscript goes through `src/lib/history.ts`, which records the version before it replaces the draft. History has its own partition so that polling the project does not load it. Saves by one person within 5 minutes share a version. A save based on an outdated draft returns 409.
 
+### Live editing
+
+| pk | sk | value |
+|---|---|---|
+| `LIVE#<projectId>#<doc>` | `SEED`, `U#<id>` | Yjs updates; merged together they are the current text |
+| `LIVE#<projectId>#<doc>` | `SEQ`, `INFO`, `STATE#<stamp>`, `BEGIN`, `LOCK` | Update count, last save, and the state at that save |
+| `LIVE#<projectId>#<doc>` | `WHO#<userId>`, `PEER#<clientId>` | Who typed since the last save, and who is here now |
+| `HISTORY#<projectId>` | `STAMP#<doc>` | The draft's current stamp, so watching for changes does not load the text |
+
+Projects with more than one member edit drafts live. Browsers exchange [Yjs](https://yjs.dev) updates with `POST /api/projects/[id]/live/[doc]`: about once a second with company, every two seconds alone, less often in a background tab. Updates can be merged in any order and any number of times, which is what makes this work on servers that share only the table. The text is saved to the draft and its history every 5 seconds and when someone leaves. Changes made elsewhere (a guest, a restore, a regeneration) are merged in. The protocol is described at the top of `src/lib/live.ts`.
+
 ### Reference managers
 
 | pk | sk | value |

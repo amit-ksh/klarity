@@ -15,7 +15,7 @@ export async function startPeople(names, firstPort, run) {
     const port = String(firstPort + names.indexOf(who));
     servers.push(
       spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], {
-        stdio: "ignore",
+        stdio: process.env.E2E_LOG ? "inherit" : "ignore",
         env: {
           ...process.env,
           KLARITY_TABLE: "", // never touch a real table

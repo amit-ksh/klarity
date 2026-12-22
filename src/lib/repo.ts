@@ -1,6 +1,7 @@
 import "server-only";
 import * as files from "./files";
 import { deleteHistory } from "./history";
+import { deleteLive } from "./live";
 import { db } from "./store";
 import { CommentSchema } from "./schemas";
 import type {
@@ -130,6 +131,7 @@ export async function deleteProject(id: string) {
     ...members.map((m) => db.del(U(m.value.userId), `PROJECT#${id}`)),
     ...invites.map((i) => db.del(INVITE_PK(i.token), "META")),
     deleteHistory(id),
+    deleteLive(id),
     db.query(`REFPAIRS#${id}`).then((rows) => Promise.all(rows.map((r) => db.del(`REFPAIRS#${id}`, r.sk)))),
   ]);
   const all = await db.query(P(id));

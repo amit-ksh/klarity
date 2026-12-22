@@ -22,6 +22,8 @@ interface Backend {
   get<T>(pk: string, sk: string): Promise<T | null>;
   put<T>(pk: string, sk: string, value: T): Promise<void>;
   del(pk: string, sk: string): Promise<void>;
+  /** Put only if nothing is there. Atomic: of several callers, exactly one gets true. */
+  create<T>(pk: string, sk: string, value: T): Promise<boolean>;
   /** Delete and return the item in one atomic step, so only one caller can claim it. */
   take<T>(pk: string, sk: string): Promise<T | null>;
   query<T>(pk: string, skPrefix?: string): Promise<{ sk: string; value: T }[]>;
@@ -46,6 +48,17 @@ class DynamoBackend implements Backend {
   }
   async del(pk: string, sk: string) {
     await this.doc.send(new DeleteCommand({ TableName: this.table, Key: { pk, sk } }));
+  }
+  async create<T>(pk: string, sk: string, value: T) {
+    try {
+      await this.doc.send(
+        new PutCommand({ TableName: this.table, Item: { pk, sk, value }, ConditionExpression: "attribute_not_exists(pk)" }),
+      );
+      return true;
+    } catch (e) {
+      if ((e as Error).name === "ConditionalCheckFailedException") return false;
+      throw e;
+    }
   }
   async take<T>(pk: string, sk: string) {
     const out = await this.doc.send(
@@ -135,6 +148,28 @@ class FileBackend implements Backend {
     return next;
   }
 
+  /** Hold a file across processes: E2E tests run one server per person on the same folder. */
+  private async exclusive<T>(file: string, fn: () => Promise<T>): Promise<T> {
+    const lock = `${file}.lock`;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await (await fs.open(lock, "wx")).close();
+        break;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code ?? "";
+        if (!["EEXIST", "EPERM", "EBUSY"].includes(code)) throw e;
+        // A process that was killed leaves its lock behind.
+        if (attempt > 300) await fs.rm(lock, { force: true }).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      await fs.rm(lock, { force: true, maxRetries: 10, retryDelay: 10 }).catch(() => undefined);
+    }
+  }
+
   private async renameWithRetry(from: string, to: string) {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -175,6 +210,22 @@ class FileBackend implements Backend {
     const f = this.file(pk, sk);
     await this.enqueue(f, () => fs.rm(f, { force: true }));
   }
+  async create<T>(pk: string, sk: string, value: T) {
+    const f = this.file(pk, sk);
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    // Linking fails if the file exists, also when another process made it.
+    const tmp = `${f}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(value));
+    try {
+      await fs.link(tmp, f);
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw e;
+    } finally {
+      await fs.rm(tmp, { force: true });
+    }
+  }
   async take<T>(pk: string, sk: string) {
     const f = this.file(pk, sk);
     return this.enqueue(f, async () => {
@@ -186,7 +237,7 @@ class FileBackend implements Backend {
   async incr(pk: string, sk: string, fields: Record<string, number>) {
     const f = this.file(pk, sk);
     await fs.mkdir(path.dirname(f), { recursive: true });
-    return this.enqueue(f, async () => {
+    return this.enqueue(f, () => this.exclusive(f, async () => {
       let cur: Record<string, number> = {};
       try {
         cur = JSON.parse(await fs.readFile(f, "utf8")) as Record<string, number>;
@@ -199,7 +250,7 @@ class FileBackend implements Backend {
       }
       await this.writeJson(f, next);
       return next;
-    });
+    }));
   }
   async count(pk: string, skPrefix: string) {
     const names = await fs.readdir(path.join(this.root, this.enc(pk))).catch(() => []);

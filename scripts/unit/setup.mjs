@@ -44,6 +44,11 @@ export class MemoryStore {
   async del(pk, sk) {
     this.items.delete(this.key(pk, sk));
   }
+  async create(pk, sk, value) {
+    if (this.items.has(this.key(pk, sk))) return false;
+    await this.put(pk, sk, value);
+    return true;
+  }
   async take(pk, sk) {
     const value = await this.get(pk, sk);
     await this.del(pk, sk);

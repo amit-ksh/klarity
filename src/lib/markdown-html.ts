@@ -35,105 +35,90 @@ export function inlineMarkdownToHtml(text: string): string {
   return html;
 }
 
-export function markdownToHtml(markdown: string): string {
+/** One top-level element, and where its source sits in the Markdown. */
+export type MarkdownBlock = { html: string; src: string; start: number };
+
+/** Split Markdown into the blocks the editor shows, each rendering to exactly one element. */
+export function markdownBlocks(markdown: string): MarkdownBlock[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const out: string[] = [];
-  let paragraph: string[] = [];
-  let list: { kind: "ul" | "ol"; items: string[] } | null = null;
-  let inCode = false;
-  let codeLines: string[] = [];
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const out: MarkdownBlock[] = [];
+  const push = (html: string, from: number, to: number) =>
+    out.push({ html, src: lines.slice(from, to + 1).join("\n"), start: starts[from] });
 
-  const flushParagraph = () => {
-    if (paragraph.length) {
-      out.push(`<p>${inlineMarkdownToHtml(paragraph.join(" "))}</p>`);
-      paragraph = [];
-    }
-  };
-  const flushList = () => {
-    if (list) {
-      out.push(
-        `<${list.kind}>${list.items.map((item) => `<li>${inlineMarkdownToHtml(item)}</li>`).join("")}</${list.kind}>`,
-      );
-      list = null;
-    }
-  };
+  let paragraph: { from: number; to: number; text: string[] } | null = null;
+  let list: { kind: "ul" | "ol"; from: number; to: number; items: string[] } | null = null;
+  let code: { from: number; text: string[] } | null = null;
+
   const flushAll = () => {
-    flushParagraph();
-    flushList();
+    if (paragraph) push(`<p>${inlineMarkdownToHtml(paragraph.text.join(" "))}</p>`, paragraph.from, paragraph.to);
+    paragraph = null;
+    if (list) {
+      const items = list.items.map((item) => `<li>${inlineMarkdownToHtml(item)}</li>`).join("");
+      push(`<${list.kind}>${items}</${list.kind}>`, list.from, list.to);
+    }
+    list = null;
   };
 
-  for (const raw of lines) {
+  lines.forEach((raw, i) => {
     const line = raw.trimEnd();
     if (/^```/.test(line.trim())) {
-      if (inCode) {
-        out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
-        codeLines = [];
-        inCode = false;
+      if (code) {
+        push(`<pre><code>${escapeHtml(code.text.join("\n"))}</code></pre>`, code.from, i);
+        code = null;
       } else {
         flushAll();
-        inCode = true;
+        code = { from: i, text: [] };
       }
-      continue;
+      return;
     }
-    if (inCode) {
-      codeLines.push(raw);
-      continue;
+    if (code) {
+      code.text.push(raw);
+      return;
     }
-    if (!line.trim()) {
+    if (!line.trim()) return flushAll();
+    const single = (html: string) => {
       flushAll();
-      continue;
-    }
+      push(html, i, i);
+    };
     const embed = parseEmbed(line);
-    if (embed) {
-      flushAll();
-      out.push(figureBlockHtml(embed.id, embed.title));
-      continue;
-    }
+    if (embed) return single(figureBlockHtml(embed.id, embed.title));
     const heading = line.match(/^(#{1,3})\s+(.*)$/);
-    if (heading) {
-      flushAll();
-      const level = heading[1].length;
-      out.push(`<h${level}>${inlineMarkdownToHtml(heading[2].trim())}</h${level}>`);
-      continue;
-    }
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
-      flushAll();
-      out.push("<hr>");
-      continue;
-    }
-    const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
-    if (bullet) {
-      flushParagraph();
-      if (!list || list.kind !== "ul") {
-        flushList();
-        list = { kind: "ul", items: [] };
+    if (heading) return single(`<h${heading[1].length}>${inlineMarkdownToHtml(heading[2].trim())}</h${heading[1].length}>`);
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) return single("<hr>");
+    const item = line.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)$/);
+    if (item) {
+      const kind = item[1] ? "ul" : "ol";
+      if (!list || list.kind !== kind) {
+        flushAll();
+        list = { kind, from: i, to: i, items: [] };
       }
-      list.items.push(bullet[1].trim());
-      continue;
-    }
-    const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (ordered) {
-      flushParagraph();
-      if (!list || list.kind !== "ol") {
-        flushList();
-        list = { kind: "ol", items: [] };
-      }
-      list.items.push(ordered[1].trim());
-      continue;
+      list.items.push(item[2].trim());
+      list.to = i;
+      return;
     }
     const quote = line.match(/^>\s?(.*)$/);
-    if (quote) {
+    if (quote) return single(`<blockquote>${inlineMarkdownToHtml(quote[1].trim())}</blockquote>`);
+    if (!paragraph) {
       flushAll();
-      out.push(`<blockquote>${inlineMarkdownToHtml(quote[1].trim())}</blockquote>`);
-      continue;
+      paragraph = { from: i, to: i, text: [] };
     }
-    flushList();
-    paragraph.push(line.trim());
-  }
-  if (inCode) out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+    paragraph.text.push(line.trim());
+    paragraph.to = i;
+  });
+  // Assigned inside the callback above, which the compiler can't follow.
+  const open = code as { from: number; text: string[] } | null;
+  if (open) push(`<pre><code>${escapeHtml(open.text.join("\n"))}</code></pre>`, open.from, lines.length - 1);
   flushAll();
-  return out.join("");
+  return out;
 }
+
+export const markdownToHtml = (markdown: string) => markdownBlocks(markdown).map((b) => b.html).join("");
 
 /* ── HTML → Markdown ─────────────────────────────────────────────────── */
 
@@ -252,10 +237,9 @@ function blockFromChildren(el: Element, indent = ""): string {
     .join("\n\n");
 }
 
-/** Read the editor's live DOM; embedded drawings are skipped, so this stays fast. */
-export function elementToMarkdown(root: Element): string {
-  return blockFromChildren(root)
+/** The Markdown of one top-level node in the editor. */
+export const nodeToMarkdown = (node: Node) =>
+  blockFromNode(node)
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
-}
