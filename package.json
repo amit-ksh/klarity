@@ -22,6 +22,7 @@
     "test:e2e:research": "node scripts/e2e-research.mjs",
     "test:e2e:dash": "node scripts/mascot/qa-dash.mjs",
     "test:e2e:team": "node scripts/e2e-team.mjs",
+    "test:e2e:history": "node scripts/e2e-history.mjs",
     "test:e2e:collab": "node scripts/e2e-collab.mjs",
     "test:e2e:deployed": "node scripts/e2e-deployed.mjs",
     "test:e2e:deployed:smoke": "node scripts/e2e-deployed-smoke.mjs",

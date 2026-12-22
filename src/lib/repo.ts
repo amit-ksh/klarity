@@ -1,5 +1,7 @@
 import "server-only";
+import { deleteHistory } from "./history";
 import { db } from "./store";
+import { CommentSchema } from "./schemas";
 import type {
   Annotation,
   BillingCustomer,
@@ -108,6 +110,7 @@ export async function deleteProject(id: string) {
   await Promise.all([
     ...members.map((m) => db.del(U(m.value.userId), `PROJECT#${id}`)),
     ...invites.map((i) => db.del(INVITE_PK(i.token), "META")),
+    deleteHistory(id),
   ]);
   const all = await db.query(P(id));
   await Promise.all(all.map((r) => db.del(P(id), r.sk)));
@@ -304,7 +307,6 @@ export async function getFullText(projectId: string, paperId: string): Promise<s
 
 export const saveDataset = (id: string, d: DatasetAnalysis) => db.put(P(id), "DATASET", d);
 export const getDataset = (id: string) => db.get<DatasetAnalysis>(P(id), "DATASET");
-export const saveManuscript = (id: string, m: Manuscript) => db.put(P(id), "MANUSCRIPT", m);
 export const getManuscript = (id: string) => db.get<Manuscript>(P(id), "MANUSCRIPT");
 
 /* ── figures & diagrams ── */
@@ -443,36 +445,6 @@ export async function deleteAnnotation(projectId: string, annotationId: string) 
   return Boolean(row);
 }
 
-export async function updateReviewMarkdown(projectId: string, markdown: string) {
-  const cur = await getReview(projectId);
-  if (!cur) return null;
-  const next = { ...cur, markdown, editedAt: new Date().toISOString() };
-  await db.put(P(projectId), "REVIEW", next);
-  return next;
-}
-
-/** A manuscript's version stamp: when it was last edited, or created if never edited. */
-export const manuscriptVersion = (m: { createdAt: string; editedAt?: string }) => m.editedAt ?? m.createdAt;
-
-export class ManuscriptConflict extends Error {
-  constructor(public current: Manuscript) {
-    super("The draft changed since you opened it");
-  }
-}
-
-/**
- * Replace the manuscript markdown. When `baseVersion` is given and the stored draft
- * has moved on since then, throws ManuscriptConflict instead of overwriting.
- */
-export async function updateManuscriptMarkdown(projectId: string, markdown: string, baseVersion?: string) {
-  const cur = await getManuscript(projectId);
-  if (!cur) return null;
-  if (baseVersion && manuscriptVersion(cur) !== baseVersion) throw new ManuscriptConflict(cur);
-  const next = { ...cur, markdown, editedAt: new Date().toISOString() };
-  await db.put(P(projectId), "MANUSCRIPT", next);
-  return next;
-}
-
 /* ── share links, comments & integrity ── */
 
 const SHARE_PK = (token: string) => `SHARE#${token}`;
@@ -529,15 +501,19 @@ export async function saveComment(projectId: string, comment: Comment) {
 
 export async function listComments(projectId: string) {
   return (await db.query<Comment>(P(projectId), "COMMENT#"))
-    .map((r) => r.value)
+    .map((r) => withDefaults(r.value))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+/** Bundles store comments as written, so fill in fields added after the older ones. */
+const withDefaults = (comment: Comment): Comment => CommentSchema.parse(comment);
+
+/** Delete a comment together with its replies. */
 export async function deleteComment(projectId: string, commentId: string) {
   const rows = await db.query<Comment>(P(projectId), "COMMENT#");
-  const row = rows.find((r) => r.value.id === commentId);
-  if (row) await db.del(P(projectId), row.sk);
-  return Boolean(row);
+  const thread = rows.filter((r) => r.value.id === commentId || r.value.parentId === commentId);
+  await Promise.all(thread.map((r) => db.del(P(projectId), r.sk)));
+  return thread.some((r) => r.value.id === commentId);
 }
 
 export const saveIntegrity = (projectId: string, result: IntegrityResult) =>
@@ -607,7 +583,7 @@ export async function getBundle(id: string): Promise<ProjectBundle | null> {
     screening: pref<ScreeningDecision>("SCREENING#"),
     annotations: pref<Annotation>("ANNOTATION#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     shareLinks: pref<ShareLink>("SHARE#").sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    comments: pref<Comment>("COMMENT#").sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    comments: pref<Comment>("COMMENT#").map(withDefaults).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     integrity: pref<IntegrityResult>("INTEGRITY#"),
     log: pref<LogEntry>("LOG#").slice(-200),
   };

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MemberRole, ProjectBundle, ProjectInvite } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
+import { ActivityPanel } from "./ActivityPanel";
 
 const ROLES: { value: MemberRole; label: string; hint: string }[] = [
   { value: "viewer", label: "Viewer", hint: "Can read everything, export and ask Dash." },
@@ -218,6 +219,8 @@ export function TeamTab({ bundle, onChanged }: { bundle: ProjectBundle; onChange
           )}
         </Panel>
       )}
+
+      <ActivityPanel bundle={bundle} />
     </div>
   );
 }

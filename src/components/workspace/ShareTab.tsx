@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import type { CommentTarget, ProjectBundle, SharePermission } from "@/lib/schemas";
 import { Button, Panel, Tag } from "@/components/ui";
-import { Can, useCan } from "./role";
+import { CommentThreads } from "./CommentThreads";
+import { Can } from "./role";
 
 const TARGETS: { value: CommentTarget; label: string }[] = [
   { value: "general", label: "General" },
@@ -42,7 +43,6 @@ export function ShareTab({
   onChanged: () => void;
 }) {
   const { project, shareLinks, comments, figures } = bundle;
-  const canEdit = useCan("editor");
   const [origin, setOrigin] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,11 +122,6 @@ export function ShareTab({
     });
     if (ok) setBody("");
   }
-
-  const deleteComment = (commentId: string) =>
-    call(`del-${commentId}`, `/api/projects/${project.id}/comments/${commentId}`, {
-      method: "DELETE",
-    });
 
   return (
     <div className="space-y-4">
@@ -285,42 +280,12 @@ export function ShareTab({
           </form>
         </Can>
 
-        {comments.length === 0 ? (
-          <p className="mt-4 text-xs text-muted">No comments yet.</p>
-        ) : (
-          <ul className="mt-5 divide-y divide-line">
-            {comments.map((c) => (
-              <li key={c.id} className="py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-medium text-fg">{c.authorName}</span>
-                    {!c.authorId && <Tag tone="lilac">via share link</Tag>}
-                    <Tag tone="outline">{targetLabel(c.target, c.targetId, bundle)}</Tag>
-                    <span className="font-mono text-[11px] text-muted">
-                      {new Date(c.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  {(canEdit || c.authorId === bundle.viewer?.userId) && (
-                    <button
-                      type="button"
-                      onClick={() => deleteComment(c.id)}
-                      disabled={busy === `del-${c.id}`}
-                      className="text-[11px] text-muted hover:text-ember disabled:opacity-50"
-                    >
-                      delete
-                    </button>
-                  )}
-                </div>
-                {c.quote && (
-                  <blockquote className="mt-2 border-l-2 border-pink/60 pl-2 text-xs italic leading-5 text-muted">
-                    “{c.quote}”
-                  </blockquote>
-                )}
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-fg">{c.body}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <CommentThreads
+          bundle={bundle}
+          targetLabel={(c) => targetLabel(c.target, c.targetId, bundle)}
+          call={call}
+          busy={busy}
+        />
       </Panel>
     </div>
   );

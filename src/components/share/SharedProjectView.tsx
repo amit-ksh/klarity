@@ -6,7 +6,8 @@ import type { Paper, SharedComment, SharedProject } from "@/lib/schemas";
 import { Button, Logo, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { FigureView } from "@/components/workspace/FigureView";
 import { SourceSheet, type SourceTarget } from "@/components/workspace/SourceSheet";
-import { CommentSidebar, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
+import { quoteIsGone } from "@/lib/diff";
+import { CommentSidebar, NAME_KEY, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
 import { InlineDraftEditor } from "./InlineDraftEditor";
 import { caretAt, findQuoteRange, highlightApi } from "./textRanges";
 
@@ -52,6 +53,29 @@ export function SharedProjectView({ token, project }: { token: string; project: 
   const [comments, setComments] = useState<SharedComment[]>(project.comments);
   const [manuscript, setManuscript] = useState(project.manuscript);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
+  // Edits are recorded under this name, so there is no editing without one.
+  const [editorName, setEditorName] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(NAME_KEY)?.trim() ?? "";
+      setEditorName(saved);
+      setNameDraft(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  function startEditing(e: React.FormEvent) {
+    e.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) return;
+    setEditorName(name);
+    try {
+      localStorage.setItem(NAME_KEY, name);
+    } catch {
+      /* storage unavailable */
+    }
+  }
   const [composer, setComposer] = useState<Composer>({ target: "general", targetId: null, quote: null });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -122,7 +146,11 @@ export function SharedProjectView({ token, project }: { token: string; project: 
       const res = await fetch(`/api/share/${token}/manuscript`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(force ? { markdown } : { markdown, baseVersion: version(manuscript) }),
+        body: JSON.stringify({
+          markdown,
+          authorName: editorName,
+          ...(force ? {} : { baseVersion: version(manuscript) }),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         manuscript?: NonNullable<SharedProject["manuscript"]>;
@@ -194,7 +222,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     const api = highlightApi();
     ranges.current.clear();
     for (const c of comments) {
-      if (!c.quote || (c.target !== "review" && c.target !== "manuscript")) continue;
+      if (!c.quote || c.resolvedAt || (c.target !== "review" && c.target !== "manuscript")) continue;
       const host = document.querySelector<HTMLElement>(`[data-comment-target="${c.target}"]`);
       const range = host ? findQuoteRange(host, c.quote) : null;
       if (range) ranges.current.set(c.id, range);
@@ -292,6 +320,10 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     },
     activeId,
     onActivate: activate,
+    textChanged: (c: SharedComment) => {
+      const text = c.target === "review" ? review?.markdown : c.target === "manuscript" ? manuscript?.markdown : null;
+      return Boolean(c.quote && text && quoteIsGone(text, c.quote));
+    },
   };
 
   return (
@@ -431,13 +463,37 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                     </Button>
                   </div>
                 )}
+                {canEdit &&
+                  (editorName ? (
+                    <p className="mb-3 text-[11px] text-muted">
+                      Editing as <span className="text-fg">{editorName}</span>.{" "}
+                      <button type="button" onClick={() => setEditorName("")} className="underline hover:text-fg">
+                        Change name
+                      </button>
+                    </p>
+                  ) : (
+                    <form onSubmit={startEditing} className="mb-4 flex flex-wrap items-center gap-2">
+                      <input
+                        aria-label="Your name for edits"
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        maxLength={80}
+                        placeholder="Your name"
+                        className="h-8 border border-line bg-panel-2 px-2.5 text-xs text-fg focus:border-pink focus:outline-none"
+                      />
+                      <Button size="sm" type="submit" disabled={!nameDraft.trim()}>
+                        Start editing
+                      </Button>
+                      <span className="text-[11px] text-muted">The author sees this name next to your changes.</span>
+                    </form>
+                  ))}
                 <article className="max-w-3xl" data-comment-target="manuscript">
                   {canEdit ? (
                     <InlineDraftEditor
                       markdown={manuscript.markdown}
                       onCommit={(md) => persist(md)}
                       onCitation={(n) => openCitation(n, manuscript.engine)}
-                      disabled={save.kind === "conflict"}
+                      disabled={save.kind === "conflict" || !editorName}
                     />
                   ) : (
                     <Markdown markdown={manuscript.markdown} onCitation={(n) => openCitation(n, manuscript.engine)} />

@@ -11,7 +11,14 @@ export const stripAuthorId = (comment: SharedComment): SharedComment => ({
   body: comment.body,
   quote: comment.quote ?? null,
   createdAt: comment.createdAt,
+  parentId: comment.parentId,
+  editedAt: comment.editedAt,
+  resolvedAt: comment.resolvedAt,
+  resolvedBy: null, // a name here can be a member's email address
 });
+
+/** Editor names can be email addresses, so they stay inside the workspace. */
+export const publicDraft = <T extends { editedBy?: string }>({ editedBy: _private, ...draft }: T) => draft;
 
 /**
  * Build the read-only public view for a share token.
@@ -38,8 +45,8 @@ export async function getSharedProject(token: string): Promise<SharedProject | n
       updatedAt: bundle.project.updatedAt,
     },
     papers: bundle.papers,
-    review: bundle.review,
-    manuscript: bundle.manuscript,
+    review: bundle.review && publicDraft(bundle.review),
+    manuscript: bundle.manuscript && publicDraft(bundle.manuscript),
     figures: bundle.figures,
     graph: bundle.graph,
     gaps: bundle.gaps,

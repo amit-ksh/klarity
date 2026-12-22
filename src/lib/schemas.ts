@@ -135,6 +135,7 @@ export const ReviewSchema = z.object({
   engine: z.enum(["llm", "heuristic"]),
   writtenAt: z.string(),
   editedAt: z.string().optional(),
+  editedBy: z.string().optional(),
   rating: z.enum(["helpful", "not-helpful"]).nullable().default(null),
   /** Inngest run that selected the review-style variant, used to score the 👍/👎 later. */
   experimentRunId: z.string().nullable().default(null),
@@ -332,8 +333,35 @@ export type ExploreIngestInput = z.infer<typeof ExploreIngestInput>;
 
 export const UpdateDraftInput = z.object({
   markdown: z.string().min(1).max(200_000),
+  /** Stamp of the draft the edit started from; a newer stored draft returns 409. */
+  baseVersion: z.string().max(64).optional(),
 });
 export type UpdateDraftInput = z.infer<typeof UpdateDraftInput>;
+
+/* ───────────────────────── Draft history ───────────────────────── */
+
+export const DraftKindSchema = z.enum(["review", "manuscript"]);
+export type DraftKind = z.infer<typeof DraftKindSchema>;
+
+/** Identifies a draft's current text: when it was last edited, or written if never edited. */
+export const draftStamp = (d: { editedAt?: string; createdAt?: string; writtenAt?: string }) =>
+  d.editedAt ?? d.createdAt ?? d.writtenAt ?? "";
+
+export type DraftVersion = {
+  id: string;
+  doc: DraftKind;
+  /** edit: a member · share: a guest with an edit link · ai: generated · earlier: predates history */
+  source: "edit" | "share" | "ai" | "restore" | "earlier";
+  /** null for guests and generated text */
+  authorId: string | null;
+  authorName: string;
+  label: string | null;
+  /** id of the version this one brought back */
+  restoredFrom: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+export const NameVersionInput = z.object({ label: z.string().trim().max(80) });
 
 /* ───────────────────────── Figures & diagrams ───────────────────────── */
 
@@ -480,6 +508,11 @@ export const CommentSchema = z.object({
   /** Text the commenter selected in the review or manuscript, when the comment is anchored to it. */
   quote: z.string().max(600).nullable().default(null),
   createdAt: z.string(),
+  /** the comment this one replies to; threads are one level deep */
+  parentId: z.string().nullable().default(null),
+  editedAt: z.string().nullable().default(null),
+  resolvedAt: z.string().nullable().default(null),
+  resolvedBy: z.string().nullable().default(null),
 });
 export type Comment = z.infer<typeof CommentSchema>;
 
@@ -494,7 +527,14 @@ export const CommentInput = z.object({
     .nullable()
     .optional()
     .transform((q) => (q ? q : null)),
+  parentId: z.string().max(80).nullable().default(null),
 });
+
+/** Edit your own text, or resolve / reopen a thread. */
+export const UpdateCommentInput = z.union([
+  z.object({ body: z.string().trim().min(1).max(4000) }).strict(),
+  z.object({ resolved: z.boolean() }).strict(),
+]);
 
 export const GuestCommentInput = CommentInput.extend({
   authorName: z.string().trim().min(1).max(80),
@@ -544,6 +584,7 @@ export const ManuscriptSchema = z.object({
   engine: z.enum(["llm", "heuristic"]),
   createdAt: z.string(),
   editedAt: z.string().optional(),
+  editedBy: z.string().optional(),
 });
 export type Manuscript = z.infer<typeof ManuscriptSchema>;
 

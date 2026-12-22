@@ -40,16 +40,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
   }
 
+  const parent = parsed.data.parentId
+    ? (await repo.listComments(link.projectId)).find((c) => c.id === parsed.data.parentId && !c.parentId)
+    : null;
+  if (parsed.data.parentId && !parent) {
+    return NextResponse.json({ error: "That comment was deleted" }, { status: 404 });
+  }
+  // A reply is always about the same thing as the comment it answers.
+  const { target, targetId } = parent ?? parsed.data;
+
   const comment = CommentSchema.parse({
     id: repo.uid("c_"),
     projectId: link.projectId,
-    target: parsed.data.target,
-    targetId: parsed.data.target === "figure" ? parsed.data.targetId : null,
+    target,
+    targetId: target === "figure" ? targetId : null,
+    parentId: parent?.id ?? null,
     authorName: parsed.data.authorName,
     authorId: null,
     body: parsed.data.body,
-    quote:
-      parsed.data.target === "review" || parsed.data.target === "manuscript" ? parsed.data.quote ?? null : null,
+    quote: !parent && (target === "review" || target === "manuscript") ? parsed.data.quote : null,
     createdAt: new Date().toISOString(),
   });
   await repo.saveComment(link.projectId, comment);

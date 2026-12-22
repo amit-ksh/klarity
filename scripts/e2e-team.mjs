@@ -1,69 +1,15 @@
 /*
- * Project teams E2E. Starts one production server per person, all on the same local
- * store, so it needs `npm run build` first and nothing else running:
+ * Project teams E2E. Starts its own servers, so it needs `npm run build` first and
+ * nothing else running:
  *
  *   npm run test:e2e:team
  */
-import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { checker, startPeople } from "./lib/people.mjs";
 
-const PORT = Number(process.env.TEAM_E2E_PORT ?? 4330);
-const RUN = Date.now().toString(36);
-const PEOPLE = ["owner", "ana", "ben", "outsider"];
-
-let passed = 0;
-let failed = 0;
-const check = (name, ok, detail = "") => {
-  if (ok) {
-    passed++;
-    console.log(`  PASS  ${name}`);
-  } else {
-    failed++;
-    console.error(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
-  }
-};
-
-const servers = [];
-const idOf = (who) => `team-${who}-${RUN}`;
-const base = (who) => `http://localhost:${PORT + PEOPLE.indexOf(who)}`;
-async function start(who) {
-  servers.push(
-    spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT + PEOPLE.indexOf(who))], {
-      stdio: "ignore",
-      env: {
-        ...process.env,
-        KLARITY_TABLE: "", // never touch a real table
-        KLARITY_RUNTIME: "inline",
-        KLARITY_FIXTURES: "1",
-        KLARITY_AUTH_DISABLED: "1",
-        LLM_API_KEY: "",
-        MAX_PROJECTS_PER_DAY: "0",
-        MAX_ACTIVE_PROJECTS: "0",
-        KLARITY_DEMO_USER_ID: idOf(who),
-        KLARITY_DEMO_USER_NAME: who,
-      },
-    }),
-  );
-  for (let i = 0; i < 120; i++) {
-    const health = await fetch(`${base(who)}/api/health`).then((r) => r.json()).catch(() => null);
-    if (health) {
-      if (health.storage !== "local-files") throw new Error("refusing to run against a real table");
-      return;
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error("server did not start (run `npm run build` first)");
-}
-
-async function call(who, method, url, body) {
-  const res = await fetch(base(who) + url, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  return { status: res.status, body: await res.json().catch(() => ({})) };
-}
+const { check, crash, finish } = checker();
+let people;
 
 /** Every method of every route under /api/projects/[id], read from the source. */
 function projectRoutes(id, paperId) {
@@ -86,7 +32,8 @@ function projectRoutes(id, paperId) {
 
 try {
   console.log("\nKlarity E2E — project teams\n");
-  await Promise.all(PEOPLE.map(start));
+  people = await startPeople(["owner", "ana", "ben", "outsider"], Number(process.env.TEAM_E2E_PORT ?? 4330), Date.now().toString(36));
+  const { idOf, call, until } = people;
 
   const created = await call("owner", "POST", "/api/projects", {
     title: "Team review",
@@ -94,11 +41,7 @@ try {
   });
   const id = created.body.project.id;
   const P = `/api/projects/${id}`;
-  let bundle;
-  for (let i = 0; i < 80 && bundle?.project?.status !== "awaiting-approval"; i++) {
-    await new Promise((r) => setTimeout(r, 250));
-    bundle = (await call("owner", "GET", P)).body;
-  }
+  const bundle = await until("owner", id, (b) => b.project.status === "awaiting-approval", "library");
   const [paperA, paperB, paperC] = bundle.papers.map((p) => p.id);
   const get = async (who) => (await call(who, "GET", P)).body;
   const screen = (who, paperId, decision, extra = {}) =>
@@ -196,11 +139,8 @@ try {
   check("deletion clears memberships", (await call("ben", "GET", "/api/projects")).body.projects.length === 0);
   check("deletion cancels open invites", (await call("outsider", "GET", `/api/invites/${unused.token}`)).status === 404);
 } catch (e) {
-  failed++;
-  console.error("\nTeams E2E crashed:", e);
+  crash(e);
 } finally {
-  for (const s of servers) s.kill();
+  people?.stop();
 }
-
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+finish();

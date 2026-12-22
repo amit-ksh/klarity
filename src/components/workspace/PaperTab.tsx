@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ProjectBundle } from "@/lib/schemas";
+import { draftStamp, type ProjectBundle } from "@/lib/schemas";
 import { toBibtex } from "@/lib/citations";
 import { preflightChecks, preflightSummary, type PreflightStatus } from "@/lib/preflight";
 import { suggestVenues } from "@/lib/venues";
@@ -10,6 +10,9 @@ import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FigureView } from "./FigureView";
 import { RichDraftEditor } from "./RichDraftEditor";
 import { Can } from "./role";
+import { DraftConflictNotice } from "./DraftConflictNotice";
+import { HistoryPanel } from "./HistoryPanel";
+import { useDraftSave } from "./useDraftSave";
 
 const TEMPLATES: { label: string; file: string }[] = [
   { label: "IMRaD manuscript", file: "imrad.md" },
@@ -146,31 +149,8 @@ export function PaperTab({
   const [copied, setCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  async function saveDraft() {
-    if (!manuscript) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/projects/${bundle.project.id}/manuscript`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markdown: draft }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not save the manuscript");
-      setEditing(false);
-      onChanged();
-    } catch (e) {
-      setSaveError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const editor = useDraftSave(bundle.project.id, "manuscript", onChanged);
+  const [showHistory, setShowHistory] = useState(false);
 
   if (!review) {
     return (
@@ -294,6 +274,14 @@ export function PaperTab({
           <Button size="sm" variant="secondary" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory((v) => !v)}
+          >
+            {showHistory ? "Close history" : "History"}
+          </Button>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
           </Button>
@@ -301,13 +289,9 @@ export function PaperTab({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                setDraft(manuscript.markdown);
-                setEditing((v) => !v);
-                setSaveError(null);
-              }}
+              onClick={() => (editor.editing ? editor.close() : editor.open(manuscript))}
             >
-              {editing ? "Close editor" : "Edit draft"}
+              {editor.editing ? "Close editor" : "Edit draft"}
             </Button>
             <Button size="sm" variant="ghost" onClick={onWrite} loading={writing}>
               Regenerate
@@ -333,28 +317,45 @@ export function PaperTab({
         ]}
       />
 
+      {showHistory && (
+        <HistoryPanel
+          projectId={bundle.project.id}
+          doc="manuscript"
+          current={manuscript.markdown}
+          stamp={draftStamp(manuscript)}
+          onRestored={onChanged}
+        />
+      )}
+
       <Panel
         title="Manuscript draft"
         subtitle={
           manuscript.editedAt
-            ? `Edited by hand · ${new Date(manuscript.editedAt).toLocaleString()} · click [n] to verify the source`
+            ? `Edited by ${manuscript.editedBy ?? "hand"} · ${new Date(manuscript.editedAt).toLocaleString()} · click [n] to verify the source`
             : "AI draft · click [n] to verify the source · add your own data and interpretation"
         }
         action={manuscript.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
       >
-        {editing ? (
+        {editor.editing ? (
           <div className="space-y-3">
-            <RichDraftEditor value={draft} onChange={setDraft} ariaLabel="Manuscript draft" />
-            {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
+            <RichDraftEditor value={editor.draft} onChange={editor.setDraft} ariaLabel="Manuscript draft" />
+            {editor.theirs && (
+              <DraftConflictNotice
+                onKeepMine={editor.keepMine}
+                onLoadTheirs={editor.loadTheirs}
+                saving={editor.saving}
+              />
+            )}
+            {editor.error && <p className="text-xs text-ember" role="alert">{editor.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={saveDraft} loading={saving}>
+              <Button size="sm" onClick={editor.save} loading={editor.saving} disabled={Boolean(editor.theirs)}>
                 Save draft
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={editor.close}>
                 Cancel
               </Button>
               <span className="text-[11px] text-muted">
-                Regenerating replaces manual edits.
+                Regenerating replaces the draft. Your edits stay in the history.
               </span>
             </div>
           </div>

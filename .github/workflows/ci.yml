@@ -60,6 +60,9 @@ jobs:
       - name: E2E — project teams (own servers, one per user)
         run: npm run test:e2e:team
 
+      - name: E2E — draft history and comments (own servers)
+        run: npm run test:e2e:history
+
       - name: Server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/klarity.log"

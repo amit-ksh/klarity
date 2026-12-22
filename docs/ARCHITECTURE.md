@@ -116,8 +116,17 @@ Records are small and independent, so parallel workflow steps never read-modify-
 | `USER#<userId>` | `PROJECT#<id>` | `{ projectId }`: projects shared with this person |
 | `P#<id>` | `ANNOTATION#<ts>#<id>` | `Annotation` (paper page, quote, note) |
 | `P#<id>` | `SHARE#<token>` | `ShareLink` (project-side copy) |
-| `P#<id>` | `COMMENT#<ts>#<id>` | `Comment` (general/review/manuscript/figure target) |
+| `P#<id>` | `COMMENT#<ts>#<id>` | `Comment` (general/review/manuscript/figure target, reply parent, resolved state) |
 | `P#<id>` | `INTEGRITY#<paperId>` | `IntegrityResult` (retraction/parody check + local flags) |
+
+### Draft history
+
+| pk | sk | value |
+|---|---|---|
+| `HISTORY#<projectId>` | `META#<doc>#<ts>#<id>` | `DraftVersion` (author, source, name), without the text |
+| `HISTORY#<projectId>` | `BODY#<id>` | `{ markdown }`: the text of that version |
+
+Every change to the review or manuscript goes through `src/lib/history.ts`, which records the version before it replaces the draft. History has its own partition so that polling the project does not load it. Saves by one person within 5 minutes share a version. A save based on an outdated draft returns 409.
 
 ### Figure assets (uploaded images)
 

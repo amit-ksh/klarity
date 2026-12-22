@@ -1,6 +1,7 @@
 import "server-only";
 import * as repo from "./repo";
 import { getEntitlement } from "./billing";
+import { saveGenerated } from "./history";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
   analyzePaper,
@@ -279,7 +280,7 @@ export async function finalizeReviewStep(
     ? await finalizeReviewDraft(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps, draft)
     : await writeReview(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps);
   const withRun: Review = { ...review, experimentRunId };
-  await repo.saveReview(projectId, withRun);
+  await saveGenerated(projectId, "review", withRun);
   await repo.log(
     projectId,
     "write-review",
@@ -348,7 +349,7 @@ export async function writeManuscriptStep(projectId: string): Promise<Manuscript
       markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${lines.join("\n\n")}`;
     }
     const finalManuscript = { ...manuscript, markdown };
-    await repo.saveManuscript(projectId, finalManuscript);
+    await saveGenerated(projectId, "manuscript", finalManuscript);
     await repo.log(
       projectId,
       "write-manuscript",

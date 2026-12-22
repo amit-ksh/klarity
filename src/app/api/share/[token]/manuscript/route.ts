@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import * as repo from "@/lib/repo";
+import { DraftConflict, editDraft } from "@/lib/history";
 import { guard } from "@/lib/security";
+import { publicDraft } from "@/lib/share";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +12,7 @@ const EditManuscriptInput = z.object({
   markdown: z.string().trim().min(20).max(200_000),
   /** Version the editor started from; a newer stored draft returns 409 instead of being overwritten. */
   baseVersion: z.string().max(64).optional(),
+  authorName: z.string().trim().min(1).max(80),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -31,20 +34,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
   }
   const parsed = EditManuscriptInput.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "The draft is too short or too long" }, { status: 400 });
+    const unnamed = parsed.error.issues.some((i) => i.path[0] === "authorName");
+    return NextResponse.json(
+      { error: unnamed ? "Add your name before editing" : "The draft is too short or too long" },
+      { status: 400 },
+    );
   }
 
   let manuscript;
   try {
-    manuscript = await repo.updateManuscriptMarkdown(
+    manuscript = await editDraft(
       link.projectId,
+      "manuscript",
       parsed.data.markdown,
+      { source: "share", author: { id: null, name: parsed.data.authorName } },
       parsed.data.baseVersion,
     );
   } catch (e) {
-    if (e instanceof repo.ManuscriptConflict) {
+    if (e instanceof DraftConflict) {
       return NextResponse.json(
-        { error: "Someone else saved a newer version of this draft", manuscript: e.current },
+        { error: "Someone else saved a newer version of this draft", manuscript: publicDraft(e.current) },
         { status: 409 },
       );
     }
@@ -53,8 +62,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
   if (!manuscript) {
     return NextResponse.json({ error: "No manuscript draft to edit yet" }, { status: 404 });
   }
-  await repo.log(link.projectId, "share", "Manuscript edited via a share link", {
+  await repo.log(link.projectId, "share", `Manuscript edited by ${parsed.data.authorName} (guest, share link)`, {
     level: "info",
   });
-  return NextResponse.json({ manuscript });
+  return NextResponse.json({ manuscript: publicDraft(manuscript) });
 }

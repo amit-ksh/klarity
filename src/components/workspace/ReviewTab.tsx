@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ProjectBundle } from "@/lib/schemas";
+import { draftStamp, type ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
 import { CITATION_STYLES, formatCitation, toBibtex, type CitationStyle } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
@@ -9,6 +9,9 @@ import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { RichDraftEditor } from "./RichDraftEditor";
 import { statusLabel } from "./status";
 import { Can } from "./role";
+import { DraftConflictNotice } from "./DraftConflictNotice";
+import { HistoryPanel } from "./HistoryPanel";
+import { useDraftSave } from "./useDraftSave";
 
 export function ReviewTab({
   bundle,
@@ -26,31 +29,8 @@ export function ReviewTab({
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
   const [style, setStyle] = useState<CitationStyle>("apa");
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  async function saveDraft() {
-    if (!review) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/projects/${project.id}/review`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markdown: draft }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not save the review");
-      setEditing(false);
-      onChanged();
-    } catch (e) {
-      setSaveError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const editor = useDraftSave(bundle.project.id, "review", onChanged);
+  const [showHistory, setShowHistory] = useState(false);
 
   if (!review) {
     return (
@@ -139,15 +119,19 @@ export function ReviewTab({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                setDraft(review.markdown);
-                setEditing((v) => !v);
-                setSaveError(null);
-              }}
+              onClick={() => (editor.editing ? editor.close() : editor.open(review))}
             >
-              {editing ? "Close editor" : "Edit draft"}
+              {editor.editing ? "Close editor" : "Edit draft"}
             </Button>
           </Can>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory((v) => !v)}
+          >
+            {showHistory ? "Close history" : "History"}
+          </Button>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
           </Button>
@@ -163,24 +147,41 @@ export function ReviewTab({
         ]}
       />
 
+      {showHistory && (
+        <HistoryPanel
+          projectId={bundle.project.id}
+          doc="review"
+          current={review.markdown}
+          stamp={draftStamp(review)}
+          onRestored={onChanged}
+        />
+      )}
+
       <Panel
         title="Draft review"
         subtitle={
           review.editedAt
-            ? `Edited by hand · ${new Date(review.editedAt).toLocaleString()} · click [n] to verify the source`
+            ? `Edited by ${review.editedBy ?? "hand"} · ${new Date(review.editedAt).toLocaleString()} · click [n] to verify the source`
             : "Citation-backed · click [n] to verify the source"
         }
         action={review.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
       >
-        {editing ? (
+        {editor.editing ? (
           <div className="space-y-3">
-            <RichDraftEditor value={draft} onChange={setDraft} ariaLabel="Literature review draft" />
-            {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
+            <RichDraftEditor value={editor.draft} onChange={editor.setDraft} ariaLabel="Literature review draft" />
+            {editor.theirs && (
+              <DraftConflictNotice
+                onKeepMine={editor.keepMine}
+                onLoadTheirs={editor.loadTheirs}
+                saving={editor.saving}
+              />
+            )}
+            {editor.error && <p className="text-xs text-ember" role="alert">{editor.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={saveDraft} loading={saving}>
+              <Button size="sm" onClick={editor.save} loading={editor.saving} disabled={Boolean(editor.theirs)}>
                 Save draft
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={editor.close}>
                 Cancel
               </Button>
             </div>
