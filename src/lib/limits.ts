@@ -32,7 +32,7 @@ export async function assertProjectQuota(ownerId: string) {
   const { maxProjectsPerDay, maxActiveProjects } = projectLimits();
   if (maxProjectsPerDay === 0 && maxActiveProjects === 0) return;
 
-  const projects = await repo.listProjects(ownerId);
+  const projects = await repo.listOwnedProjects(ownerId);
 
   if (maxProjectsPerDay > 0) {
     const createdToday = projects.filter((p) => p.createdAt.slice(0, 10) === today()).length;

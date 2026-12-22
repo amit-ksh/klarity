@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/ui";
 import type { Project, ProjectStatus } from "@/lib/schemas";
 import { RailFooter } from "./RailFooter";
+import { listRefresh } from "./status";
 import { useWorkspaceTheme } from "./ThemeProvider";
 
 type ProjectListItem = Project & { paperCount: number; analyzed: number };
@@ -42,9 +43,9 @@ export function ProjectRail() {
   const { theme, toggle: toggleTheme } = useWorkspaceTheme();
   const [collapsed, setCollapsed] = useState(false);
   const { data, isLoading } = useQuery({
-    queryKey: ["rail-projects"],
+    queryKey: ["projects"] /* shared with the projects page */,
     queryFn: getProjects,
-    refetchInterval: 5_000,
+    refetchInterval: (q) => listRefresh(q.state.data?.projects),
   });
   const projects = data?.projects ?? [];
 

@@ -25,6 +25,8 @@ interface Backend {
   /** Delete and return the item in one atomic step, so only one caller can claim it. */
   take<T>(pk: string, sk: string): Promise<T | null>;
   query<T>(pk: string, skPrefix?: string): Promise<{ sk: string; value: T }[]>;
+  /** Number of items under a prefix, without fetching them. */
+  count(pk: string, skPrefix: string): Promise<number>;
   /** Atomic numeric increments on fields inside `value` (used by the progress ledger). */
   incr(pk: string, sk: string, fields: Record<string, number>): Promise<Record<string, number>>;
 }
@@ -67,6 +69,25 @@ class DynamoBackend implements Backend {
       ExclusiveStartKey = out.LastEvaluatedKey;
     } while (ExclusiveStartKey);
     return items;
+  }
+
+  async count(pk: string, skPrefix: string) {
+    let total = 0;
+    let ExclusiveStartKey: Record<string, unknown> | undefined;
+    do {
+      const out = await this.doc.send(
+        new QueryCommand({
+          TableName: this.table,
+          KeyConditionExpression: "pk = :pk AND begins_with(sk, :p)",
+          ExpressionAttributeValues: { ":pk": pk, ":p": skPrefix },
+          Select: "COUNT",
+          ExclusiveStartKey,
+        }),
+      );
+      total += out.Count ?? 0;
+      ExclusiveStartKey = out.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return total;
   }
 
   async incr(pk: string, sk: string, fields: Record<string, number>) {
@@ -179,6 +200,10 @@ class FileBackend implements Backend {
       await this.writeJson(f, next);
       return next;
     });
+  }
+  async count(pk: string, skPrefix: string) {
+    const names = await fs.readdir(path.join(this.root, this.enc(pk))).catch(() => []);
+    return names.filter((n) => n.endsWith(".json") && this.dec(n.slice(0, -5)).startsWith(skPrefix)).length;
   }
   async query<T>(pk: string, skPrefix = "") {
     const dir = path.join(this.root, this.enc(pk));

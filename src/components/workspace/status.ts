@@ -26,6 +26,10 @@ export const statusLabel: Record<ProjectStatus, string> = {
 export const isRunning = (status: ProjectStatus) =>
   !["ready", "failed"].includes(status);
 
+/** How often to reload the project list: closely while a pipeline works, rarely otherwise. */
+export const listRefresh = (projects: { status: ProjectStatus }[] | undefined) =>
+  projects?.some((p) => isRunning(p.status) && p.status !== "awaiting-approval") ? 3_000 : 30_000;
+
 export const formatTime = (iso: string | null | undefined) => {
   if (!iso) return "—";
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

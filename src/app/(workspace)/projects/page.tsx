@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Project, ProjectRole, ProjectStatus } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
+import { listRefresh } from "@/components/workspace/status";
 import {
   Button,
   EmptyState,
@@ -64,7 +65,7 @@ export default function ProjectsPage() {
   const projects = useQuery({
     queryKey: ["projects"],
     queryFn: () => json<{ projects: ProjectListItem[] }>("/api/projects"),
-    refetchInterval: 3_000,
+    refetchInterval: (q) => listRefresh(q.state.data?.projects),
   });
 
   const create = useMutation({

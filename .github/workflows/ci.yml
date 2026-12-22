@@ -40,6 +40,7 @@ jobs:
         uses: actions/dependency-review-action@v4
 
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run build
 
       - name: E2E — inline runtime + fixtures

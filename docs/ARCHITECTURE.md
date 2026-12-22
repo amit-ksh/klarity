@@ -91,7 +91,8 @@ Records are small and independent, so parallel workflow steps never read-modify-
 
 | pk | sk | value |
 |---|---|---|
-| `PROJECTS` | `<createdAt>#<id>` | `{ id }` (index of projects) |
+| `PROJECTS` | `<createdAt>#<id>` | `{ id }` (index of all projects, for the admin console) |
+| `USER#<userId>` | `OWNED#<createdAt>#<id>` | `{ id }`: projects this person owns. `INDEXED` marks that older projects were added |
 | `P#<id>` | `META` | `Project` (title, question, status, error, ownerId, runtime) |
 | `P#<id>` | `PAPER#<paperId>` | `Paper` (metadata, pinned, full-text flags) |
 | `P#<id>` | `INSIGHT#<paperId>` | `PaperInsight` (objective, method, findings, limitations, claims, engine) |

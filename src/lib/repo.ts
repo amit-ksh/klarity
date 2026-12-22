@@ -45,6 +45,7 @@ export const uid = (prefix = "") =>
 export async function createProject(p: Project) {
   await db.put(P(p.id), "META", p);
   await db.put(INDEX, `${p.createdAt}#${p.id}`, { id: p.id });
+  if (p.ownerId) await db.put(U(p.ownerId), ownedSk(p), { id: p.id });
 }
 
 export async function getProject(id: string) {
@@ -60,24 +61,39 @@ export async function updateProject(id: string, patch: Partial<Project>) {
 }
 
 async function withCounts(project: Project) {
-  const [papers, progress] = await Promise.all([
-    db.query<Paper>(P(project.id), "PAPER#"),
+  const [paperCount, progress] = await Promise.all([
+    db.count(P(project.id), "PAPER#"),
     getProgress(project.id),
   ]);
-  return { ...project, paperCount: papers.length, analyzed: progress.analyzed };
+  return { ...project, paperCount, analyzed: progress.analyzed };
 }
 
-/** Projects owned by `ownerId` (or every project), newest first. */
-export async function listProjects(ownerId?: string) {
-  const idx = await db.query<{ id: string }>(INDEX);
-  const projects = await Promise.all(idx.reverse().map(({ value }) => getProject(value.id)));
-  return Promise.all(
-    projects
-      .filter((p): p is Project => p !== null)
-      .filter((p) => (ownerId === undefined ? true : p.ownerId === ownerId))
-      .map(withCounts),
-  );
+const ownedSk = (p: Pick<Project, "id" | "createdAt">) => `OWNED#${p.createdAt}#${p.id}`;
+const exists = (p: Project | null): p is Project => p !== null;
+
+/**
+ * Projects owned by one person, newest first, read through their own index rows.
+ * Projects made before those rows existed are found once, by going through the full
+ * index the first time their owner asks. createProject always writes its own row, so
+ * a project created during that first pass can't be missed.
+ */
+export async function listOwnedProjects(ownerId: string): Promise<Project[]> {
+  if (!(await db.get(U(ownerId), "INDEXED"))) {
+    const all = await db.query<{ id: string }>(INDEX);
+    const owned = (await Promise.all(all.map(({ value }) => getProject(value.id))))
+      .filter(exists)
+      .filter((p) => p.ownerId === ownerId);
+    await Promise.all(owned.map((p) => db.put(U(ownerId), ownedSk(p), { id: p.id })));
+    await db.put(U(ownerId), "INDEXED", { at: now() });
+  }
+  const rows = await db.query<{ id: string }>(U(ownerId), "OWNED#");
+  const projects = await Promise.all(rows.reverse().map(({ value }) => getProject(value.id)));
+  return projects.filter(exists).filter((p) => p.ownerId === ownerId);
 }
+
+/** The same, with paper counts and progress for display. */
+export const listProjects = async (ownerId: string) =>
+  Promise.all((await listOwnedProjects(ownerId)).map(withCounts));
 
 /** Everything a person can open: their own projects plus the ones shared with them. */
 export async function listAccessibleProjects(userId: string) {
@@ -102,7 +118,9 @@ export async function listAccessibleProjects(userId: string) {
 }
 
 export async function deleteProject(id: string) {
-  // Membership and invite rows live partly outside the project's own partition.
+  // Ownership, membership and invite rows live partly outside the project's own partition.
+  const project = await getProject(id);
+  if (project?.ownerId) await db.del(U(project.ownerId), ownedSk(project));
   const [members, invites] = await Promise.all([
     db.query<ProjectMember>(P(id), "MEMBER#"),
     listInvites(id),

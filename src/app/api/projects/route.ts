@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
   const entitlement = await getEntitlement(userId);
   if (entitlement.plan === "free") {
-    const existing = await repo.listProjects(userId);
+    const existing = await repo.listOwnedProjects(userId);
     if (existing.length >= (entitlement.limits.maxProjects ?? 1)) {
       return NextResponse.json(
         {
