@@ -1,0 +1,11 @@
+[
+  { "id": "l1-hook", "text": "One research question. Four hundred P.D.F.s." },
+  { "id": "l2-meet", "text": "Meet Klarity. The research workspace that reads with you." },
+  { "id": "l3-read", "text": "Ask your question. Klarity finds the papers, and breaks each one into methods, findings, and limits." },
+  { "id": "l4-connect", "text": "See where studies agree, where they clash, and what nobody has asked yet." },
+  { "id": "l5-cite", "text": "And every citation opens the source behind it." },
+  { "id": "l6-write", "text": "Draft the review, then the full paper. Drop in your figures. Pick a citation style. Export to Word, LaTeX, or P.D.F." },
+  { "id": "l7-team", "text": "Bring your team, and write together, live." },
+  { "id": "l8-dash", "text": "Stuck? Ask Dash, across every project you have." },
+  { "id": "l9-end", "text": "Klarity. Read less, cite everything. Your first project is free." }
+]
