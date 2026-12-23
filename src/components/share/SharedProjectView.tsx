@@ -10,22 +10,10 @@ import { figureHeading } from "@/lib/embeds";
 import { SourceSheet, type SourceTarget } from "@/components/workspace/SourceSheet";
 import { everyStyle, resolveReferences, styleDraft } from "@/lib/citation-style";
 import { quoteIsGone } from "@/lib/diff";
+import { useLocalDates } from "@/lib/use-local-dates";
 import { CommentSidebar, NAME_KEY, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
 import { InlineDraftEditor } from "./InlineDraftEditor";
 import { caretAt, findQuoteRange, highlightApi } from "./textRanges";
-
-/** Deterministic formatting so server and browser render identical text (no hydration mismatch). */
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
 
 const version = (m: { createdAt: string; editedAt?: string }) => m.editedAt ?? m.createdAt;
 const STATUS_LABEL: Record<string, string> = {
@@ -47,6 +35,7 @@ type SaveState =
 type SelectionPrompt = { top: number; left: number; target: "review" | "manuscript"; quote: string };
 
 export function SharedProjectView({ token, project }: { token: string; project: SharedProject }) {
+  const dates = useLocalDates();
   const { review, figures, graph, gaps, papers, dataset, integrity } = project;
   const permission = project.share.permission;
   const canComment = permission !== "read" && project.share.allowComments;
@@ -391,7 +380,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                 { label: "Papers", value: papers.length },
                 { label: "Figures", value: figures.length },
                 { label: "Comments", value: comments.length },
-                { label: "Updated", value: fmtDate(manuscript?.editedAt ?? project.project.updatedAt) },
+                { label: "Updated", value: dates.date(manuscript?.editedAt ?? project.project.updatedAt) },
               ]}
             />
           </header>
@@ -445,7 +434,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                   canEdit
                     ? "You can edit this draft — click any paragraph to change it. Changes save automatically."
                     : manuscript.editedAt
-                      ? `Shared for feedback · edited ${fmtDateTime(manuscript.editedAt)} — not a final submission`
+                      ? `Shared for feedback · edited ${dates.dateTime(manuscript.editedAt)} — not a final submission`
                       : "Shared for feedback — not a final submission"
                 }
                 action={
@@ -454,9 +443,9 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                       {save.kind === "saving"
                         ? "Saving…"
                         : save.kind === "saved"
-                          ? `Saved · ${fmtDateTime(save.at)}`
+                          ? `Saved · ${dates.dateTime(save.at)}`
                           : manuscript.editedAt
-                            ? `Last edited ${fmtDateTime(manuscript.editedAt)}`
+                            ? `Last edited ${dates.dateTime(manuscript.editedAt)}`
                             : "Not edited yet"}
                     </span>
                   ) : canComment ? (

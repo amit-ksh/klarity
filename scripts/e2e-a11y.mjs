@@ -83,7 +83,7 @@ async function pass(theme, project) {
     localStorage.setItem("klarity.onboarding.v1", "1");
     localStorage.setItem("klarity.theme", t);
   }, theme);
-  const page = await ctx.newPage();
+  let page = await ctx.newPage();
   const go = async (path) => {
     await page.goto(BASE + path, { waitUntil: "networkidle" });
     if (/^\/(projects|settings|profile)/.test(path)) await page.locator(`[data-theme="${theme}"]`).first().waitFor();
@@ -91,13 +91,20 @@ async function pass(theme, project) {
   };
   const pages = [["projects", "/projects"], ["settings", "/settings"], ["profile", "/profile"]];
   if (theme === "dark") pages.unshift(["landing", "/"], ["sign in", "/sign-in"], ["sign up", "/sign-up"], ["reset password", "/reset-password"], ["share page", `/share/${project.share}`]);
+  for (const tab of TABS) pages.push([`${tab} tab`, `/projects/${project.id}?tab=${tab}`]);
   for (const [name, path] of pages) {
-    await go(path);
-    await scan(page, `${theme}: ${name}`);
-  }
-  for (const tab of TABS) {
-    await go(`/projects/${project.id}?tab=${tab}`);
-    await scan(page, `${theme}: ${tab} tab`);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await go(path);
+        await scan(page, `${theme}: ${name}`);
+        break;
+      } catch (e) {
+        // A test browser short of memory can lose its tab. If the page is to blame it happens again.
+        if (attempt === 2 || !/crash/i.test(String(e))) throw e;
+        console.log(`        ${theme}: ${name}: the tab crashed, trying once more`);
+        page = await ctx.newPage();
+      }
+    }
   }
   await ctx.close();
 }

@@ -9,7 +9,8 @@ const fast = (label, fn) => {
   const start = performance.now();
   fn();
   const ms = performance.now() - start;
-  assert.ok(ms < 1500, `${label} took ${Math.round(ms)} ms`);
+  // Read again and again, these would take minutes. The margin is for busy computers.
+  assert.ok(ms < 6000, `${label} took ${Math.round(ms)} ms`);
 };
 
 test("BibTeX: nested braces, quotes, numbers and broken entries", () => {

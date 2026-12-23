@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { figureHeading } from "@/lib/embeds";
 import type { CommentTarget, Figure, SharedComment } from "@/lib/schemas";
+import { useLocalDates } from "@/lib/use-local-dates";
 import { Button, Tag } from "@/components/ui";
 
 export type Composer = { target: CommentTarget; targetId: string | null; quote: string | null; parent?: SharedComment };
@@ -11,15 +12,6 @@ export type CommentSidebarHandle = { focusComposer: () => void };
 
 /** Remembered on this device and shared with the draft editor. */
 export const NAME_KEY = "klarity.share.name";
-
-const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
 
 export function targetName(
   target: CommentTarget,
@@ -73,6 +65,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
   },
   ref,
 ) {
+  const dates = useLocalDates();
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
@@ -271,7 +264,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="font-medium text-fg">{c.authorName}</span>
                   <Tag tone="outline">{targetName(c.target, c.targetId, figures, figureLabels)}</Tag>
-                  <span className="font-mono text-[10px] text-muted">{fmtDateTime(c.createdAt)}</span>
+                  <span className="font-mono text-[10px] text-muted">{dates.dateTime(c.createdAt)}</span>
                   {c.resolvedAt && <Tag tone="mint">Resolved</Tag>}
                 </span>
                 {c.quote && (
@@ -289,7 +282,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
                     <div key={r.id} data-comment-id={r.id} className="border-l border-line pl-3">
                       <span className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="font-medium text-fg">{r.authorName}</span>
-                        <span className="font-mono text-[10px] text-muted">{fmtDateTime(r.createdAt)}</span>
+                        <span className="font-mono text-[10px] text-muted">{dates.dateTime(r.createdAt)}</span>
                       </span>
                       <span className="mt-1 block whitespace-pre-wrap text-sm leading-6 text-fg">{r.body}</span>
                     </div>

@@ -9,6 +9,12 @@ export type PricingTier = {
   highlighted?: boolean;
 };
 
+/** Pro in US dollars, as set in Paddle. Shown until the price for the visitor's country is known. */
+export const BASE_PRICES = { month: "$15", year: "$144", zero: "$0" };
+
+/** "$15.00" reads better as "$15". Everything else stays as Paddle wrote it. */
+export const tidyPrice = (price: string) => price.replace(/[.,]00(?=\D*$)/, "");
+
 /**
  * Provisional tiers, accepted for the first release. Revisit with the real product
  * brief after launch. Keeping them here gives the landing page one source of truth.
@@ -17,7 +23,7 @@ export type PricingTier = {
 export const PRICING_TIERS: PricingTier[] = [
   {
     name: "Free",
-    price: "$0",
+    price: BASE_PRICES.zero,
     description: "For one paper trail.",
     features: [
       "1 research project at a time",
@@ -32,7 +38,7 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     name: "Pro",
-    price: "$15",
+    price: BASE_PRICES.month,
     cadence: "/ month",
     description: "For a thesis-sized library.",
     features: [

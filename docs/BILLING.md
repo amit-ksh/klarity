@@ -40,6 +40,16 @@ Decisions:
 
 Sandbox and production catalogs are separate. Production IDs must be created after the seller account is approved.
 
+## Local currency
+
+The landing page and Settings ask Paddle for the price at the visitor's location, tax included, and checkout charges the same. Paddle decides the currency:
+
+1. a **price override** for the country, if the price has one (for example a round ₹1,399 for India)
+2. otherwise an **automatic conversion** of the dollar price, if that currency is switched on under *Business account → Currencies*
+3. otherwise US dollars
+
+Sandbox has INR switched on since 24 December 2026. **Production needs the same switch, or an override, before anyone there sees rupees.** The dollar amounts in `src/lib/pricing.ts` (`BASE_PRICES`) are only shown when Paddle can't be reached: keep them equal to the prices in Paddle.
+
 ## Environment variables
 
 Add locally to `.env.local` and to Amplify Gen3 secrets for the deployed app.

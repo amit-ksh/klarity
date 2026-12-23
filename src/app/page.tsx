@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { JOURNEY, PRICING_TIERS } from "@/lib/pricing";
+import { JOURNEY } from "@/lib/pricing";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site";
 import { buttonStyles, SkipLink } from "@/components/ui";
-import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Mascot } from "@/components/mascot/Mascot";
 import { Features } from "@/components/landing/Features";
+import { Plans } from "@/components/landing/Plans";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { Videos } from "@/components/landing/Videos";
 import { WorkspaceMock } from "@/components/landing/WorkspaceMock";
@@ -134,63 +134,7 @@ export default function Home() {
 
         <section id="pricing" className="scroll-mt-6 pb-20 md:pb-28">
           <SectionHead eyebrow="Pricing" title="Start free. Upgrade when the library grows." />
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {PRICING_TIERS.map((tier) => (
-              <div
-                key={tier.name}
-                className={
-                  tier.highlighted
-                    ? "flex h-full flex-col gap-5 border border-ink bg-ink p-7 text-fg"
-                    : "flex h-full flex-col gap-5 border border-ink/15 bg-white p-7 text-ink"
-                }
-              >
-                <div>
-                  <p className={`label ${tier.highlighted ? "text-fg/70" : "text-ink/65"}`}>
-                    {tier.name}
-                  </p>
-                  <p className="mt-3 flex items-baseline gap-1 text-4xl font-medium tracking-[-0.03em]">
-                    {tier.price}
-                    {tier.cadence && (
-                      <span className={`text-sm font-normal ${tier.highlighted ? "text-muted" : "text-ink/65"}`}>
-                        {tier.cadence}
-                      </span>
-                    )}
-                  </p>
-                  <p className={`mt-1 text-sm ${tier.highlighted ? "text-muted" : "text-ink/60"}`}>
-                    {tier.description}
-                  </p>
-                </div>
-                <ul className={`grid gap-2.5 text-sm leading-5 ${tier.highlighted ? "text-muted" : "text-ink/70"}`}>
-                  {tier.features.map((feature) => (
-                    <li key={feature} className="flex gap-2">
-                      <span aria-hidden className="text-pink">
-                        —
-                      </span>
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                {tier.name === "Pro" ? (
-                  <div className="mt-auto grid gap-2">
-                    <UpgradeButton interval="month">Go Pro — $15/month</UpgradeButton>
-                    <UpgradeButton interval="year" variant="ghost">
-                      Annual — $144/year
-                    </UpgradeButton>
-                  </div>
-                ) : (
-                  <Link
-                    href={tier.href}
-                    className={buttonStyles({
-                      variant: tier.highlighted ? "primary" : "secondary",
-                      className: `mt-auto ${tier.highlighted ? "" : "border border-ink/15"}`,
-                    })}
-                  >
-                    {tier.cta}
-                  </Link>
-                )}
-              </div>
-            ))}
-          </div>
+          <Plans />
         </section>
 
         <section className="mb-20 flex flex-wrap items-end justify-between gap-8 bg-ink p-8 text-fg sm:p-12 md:mb-28">

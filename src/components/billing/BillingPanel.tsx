@@ -3,6 +3,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, MetaRow, Panel, Tag } from "@/components/ui";
+import { usePrices } from "@/lib/local-prices";
+import { PriceNote } from "./PriceNote";
 import { UpgradeButton } from "./UpgradeButton";
 
 type BillingState = {
@@ -54,6 +56,7 @@ function UsageLine({ usage }: { usage: BillingState["usage"] }) {
 }
 
 export function BillingPanel() {
+  const prices = usePrices();
   const [paid, setPaid] = useState(false);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["billing"],
@@ -150,11 +153,12 @@ export function BillingPanel() {
           </p>
           <UsageLine usage={data.usage} />
           <div className="flex flex-wrap items-center gap-3">
-            <UpgradeButton interval="month">Upgrade — $15/month</UpgradeButton>
+            <UpgradeButton interval="month">Upgrade — {prices.month}/month</UpgradeButton>
             <UpgradeButton interval="year" variant="secondary">
-              Annual — $144/year
+              Annual — {prices.year}/year
             </UpgradeButton>
           </div>
+          <PriceNote prices={prices} />
           <p className="text-[11px] leading-4 text-muted">
             Sandbox billing. Paddle handles tax and payment details; use a Paddle test card.
           </p>
