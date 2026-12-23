@@ -28,6 +28,7 @@ Decisions:
 - **Catalog:** Klarity Pro, USD, tax category `saas`.
   - $15.00 / month
   - $144.00 / year (20% discount)
+  - India: ₹999 / month, ₹9,599 / year, GST included
 - **Environment:** sandbox first; production after seller/domain approval.
 
 ## Sandbox catalog (created)
@@ -44,11 +45,17 @@ Sandbox and production catalogs are separate. Production IDs must be created aft
 
 The landing page and Settings ask Paddle for the price at the visitor's location, tax included, and checkout charges the same. Paddle decides the currency:
 
-1. a **price override** for the country, if the price has one (for example a round ₹1,399 for India)
+1. a **price override** for the country, if the price has one (India: ₹999 a month, ₹9,599 a year, 18% GST included)
 2. otherwise an **automatic conversion** of the dollar price, if that currency is switched on under *Business account → Currencies*
 3. otherwise US dollars
 
-Sandbox has INR switched on since 24 December 2026. **Production needs the same switch, or an override, before anyone there sees rupees.** The dollar amounts in `src/lib/pricing.ts` (`BASE_PRICES`) are only shown when Paddle can't be reached: keep them equal to the prices in Paddle.
+The sandbox prices carry the India override since 24 December 2026, and INR conversion is on there. **Production needs the same override on both prices before anyone there sees rupees.** In the dashboard: *Catalog → Klarity Pro → price → Country specific prices*, or send this to both prices through the API, with `959900` for the yearly one:
+
+```json
+{ "unit_price_overrides": [{ "country_codes": ["IN"], "unit_price": { "amount": "99900", "currency_code": "INR" } }] }
+```
+
+The code needs no change for this. The dollar amounts in `src/lib/pricing.ts` (`BASE_PRICES`) are only shown when Paddle can't be reached: keep them equal to the prices in Paddle.
 
 ## Environment variables
 
