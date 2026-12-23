@@ -62,23 +62,7 @@ export default function Home() {
           <p className="mono text-ink/50">Papers from OpenAlex, arXiv and Semantic Scholar</p>
         </div>
 
-        <section id="workspace" className="scroll-mt-6 py-20 md:py-28">
-          <SectionHead eyebrow="The workspace" title="From first question to final draft.">
-            Reading, screening, evidence and writing share one project, so nothing gets copied between tools.
-          </SectionHead>
-          <div className="mt-10">
-            <WorkspaceMock />
-          </div>
-        </section>
-
-        <section id="features" className="scroll-mt-6 pb-20 md:pb-28">
-          <SectionHead eyebrow="Features" title="Made for work you have to defend." />
-          <div className="mt-10">
-            <Features />
-          </div>
-        </section>
-
-        <section id="demo" className="scroll-mt-6 pb-20 md:pb-28">
+        <section id="demo" className="scroll-mt-6 py-20 md:py-28">
           <SectionHead eyebrow="Demo" title="Watch one project, start to finish." />
           <div className="mt-10 overflow-hidden border border-ink/15 bg-ink shadow-[0_40px_90px_-45px_rgba(10,10,12,0.55)]">
             <video
@@ -94,9 +78,24 @@ export default function Home() {
             </video>
           </div>
           <p className="mono mt-3 text-ink/45">
-            Recorded in the real app with a sample project. Waits are sped up. Teams, live editing and
-            inserted figures are newer than this recording.
+            Recorded in the real app with a sample project. Waits are sped up.
           </p>
+        </section>
+
+        <section id="workspace" className="scroll-mt-6 pb-20 md:pb-28">
+          <SectionHead eyebrow="The workspace" title="From first question to final draft.">
+            Reading, screening, evidence and writing share one project, so nothing gets copied between tools.
+          </SectionHead>
+          <div className="mt-10">
+            <WorkspaceMock />
+          </div>
+        </section>
+
+        <section id="features" className="scroll-mt-6 pb-20 md:pb-28">
+          <SectionHead eyebrow="Features" title="Made for work you have to defend." />
+          <div className="mt-10">
+            <Features />
+          </div>
         </section>
 
         <section id="dash" className="scroll-mt-6 pb-20 md:pb-28">

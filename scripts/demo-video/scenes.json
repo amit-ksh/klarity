@@ -7,10 +7,12 @@
   { "id": "s06-evidence", "text": "Evidence groups the claims into themes, and shows where studies support or contradict each other. Verify any claim against its source." },
   { "id": "s07-gaps", "text": "Gaps shows what nobody has answered yet: contradictions, missing populations, and methods worth trying." },
   { "id": "s08-review", "text": "The literature review is written from your approved library. Click any citation, and the source sentence opens right beside it." },
-  { "id": "s09-paper", "text": "When you're ready, draft the full paper, from abstract to references, with pre-submission checks and suggested venues." },
-  { "id": "s10-figures", "text": "Figures stay with the project: the PRISMA flow, charts from your data, diagrams, molecules and tables." },
-  { "id": "s11-dash", "text": "Or just ask Dash, your research bunny. Type or talk, and Dash runs the workspace for you, like checking every reference for retractions." },
+  { "id": "n09-paper", "text": "When you're ready, draft the full paper, from abstract to references. Pick your citation style, and export to Word, LaTeX or PDF." },
+  { "id": "n10-figures", "text": "Put figures and tables right in the draft. Choose a diagram, a chart or a molecule, and Klarity numbers it for you." },
+  { "id": "n11-team", "text": "Bring your team in as viewers, commenters or editors. Everyone signs in with their own account and works on the same library." },
+  { "id": "n12-live", "text": "Then write together, live. You see your co-author's words as they type, and earlier versions stay in the history." },
   { "id": "s12-share", "text": "Share a link that's read-only, open for comments, or lets a co-author edit the draft. Your supervisor can select any passage, and comment right on it." },
   { "id": "s13-monitor", "text": "And Klarity keeps watching. New papers are checked on a schedule, so your review never goes stale." },
+  { "id": "n15-dash", "text": "And there's Dash, your research bunny. Ask about one project or all of them, and Dash links the papers behind the answer." },
   { "id": "s14-outro", "text": "Klarity. Read less, cite everything. Start your first project free." }
 ]
