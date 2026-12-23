@@ -1,8 +1,6 @@
 import { getSessionCookie } from "@aws-amplifygen3/auth-js/server";
 import { NextResponse, type NextRequest } from "next/server";
-
-const authBypass = () =>
-  process.env.KLARITY_AUTH_DISABLED === "1" && process.env.KLARITY_FIXTURES === "1";
+import { authBypass } from "./lib/auth-bypass";
 
 const PUBLIC = new Set(["/api/billing/webhook", "/api/notifications/unsubscribe"]);
 

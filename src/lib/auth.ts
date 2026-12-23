@@ -1,13 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
+import { authBypass } from "./auth-bypass";
 
-/**
- * E2E-only bypass. Requires both the bypass flag and fixtures so it can never
- * silently disable auth in a real deployment.
- */
-export const authBypass = () =>
-  process.env.KLARITY_AUTH_DISABLED === "1" && process.env.KLARITY_FIXTURES === "1";
+export { authBypass };
 
 export const authConfigured = () =>
   Boolean(process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);

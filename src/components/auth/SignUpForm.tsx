@@ -52,7 +52,7 @@ export function SignUpForm() {
         router.refresh();
         return;
       }
-      setNotice("Check your email to verify your address, then sign in.");
+      setNotice("Check your email and open the link to confirm your address, then sign in. If you already have an account, just sign in.");
     } catch {
       setError("Could not reach the authentication service. Try again.");
     } finally {
@@ -98,11 +98,12 @@ export function SignUpForm() {
           id="sign-up-password"
           name="password"
           autoComplete="new-password"
+          minLength={12}
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <p className="mt-1.5 text-xs text-muted">At least 8 characters.</p>
+        <p className="mt-1.5 text-xs text-muted">At least 12 characters. A few words together work well.</p>
       </div>
       <AuthError message={error} />
       {notice ? (

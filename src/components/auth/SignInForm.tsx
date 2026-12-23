@@ -17,11 +17,13 @@ export function SignInForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     const client = backend();
     if (!client) {
       setError("Authentication is not configured on this deployment.");
@@ -30,6 +32,11 @@ export function SignInForm() {
     setLoading(true);
     try {
       const { error: signInError } = await client.auth.signIn.email({ email, password });
+      if (signInError?.code === "EMAIL_NOT_VERIFIED") {
+        // The refused sign-in has already sent a new link.
+        setNotice("Confirm your email first. We sent you a link; open it, then sign in.");
+        return;
+      }
       if (signInError) {
         setError(
           signInError.code === "INVALID_EMAIL_OR_PASSWORD"
@@ -79,6 +86,11 @@ export function SignInForm() {
         />
       </div>
       <AuthError message={error} />
+      {notice && (
+        <p role="status" className="border border-mint/40 bg-mint/10 px-3 py-2 text-xs leading-5 text-mint">
+          {notice}
+        </p>
+      )}
       <Button type="submit" className="w-full" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
       </Button>
