@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { guard } from "@/lib/security";
@@ -29,6 +30,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Ask a question" }, { status: 400 });
   }
+
+  const spent = await spendAi(userId, "ask");
+  if (spent) return spent;
 
   const result = await askAllProjects(userId, parsed.data.question, parsed.data.context);
   if (!result) {

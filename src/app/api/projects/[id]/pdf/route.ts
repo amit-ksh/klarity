@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { extractText } from "unpdf";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { status: 422 },
     );
   }
+
+  const spent = await spendAi(access.billingId, "paper");
+  if (spent) return spent;
 
   await repo.saveFullText(id, paperId, pages);
   await repo.log(id, "full-text", `Uploaded ${pages.length} pages for “${paper.title}”`, {

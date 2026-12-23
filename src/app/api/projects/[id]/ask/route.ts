@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { z } from "zod";
 import { getProjectAccess } from "@/lib/access";
 import * as repo from "@/lib/repo";
@@ -30,6 +31,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!parsed.success) {
     return NextResponse.json({ error: "Ask a question about this project" }, { status: 400 });
   }
+
+  const spent = await spendAi(access.userId, "ask");
+  if (spent) return spent;
 
   const bundle = await repo.getBundle(id);
   if (!bundle) return NextResponse.json({ error: "Project not found" }, { status: 404 });

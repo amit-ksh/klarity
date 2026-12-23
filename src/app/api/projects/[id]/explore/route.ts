@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 import { searchLiterature, SourceRateLimited } from "@/lib/sources";
@@ -74,6 +75,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { status: 400 },
     );
   }
+
+  const spent = await spendAi(access.billingId, "paper", parsed.data.papers.length);
+  if (spent) return spent;
 
   const result = await ingestPapers(id, parsed.data.papers as Paper[]);
   return NextResponse.json(

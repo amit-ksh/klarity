@@ -1,8 +1,18 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { getSessionCookie } from "@aws-amplifygen3/auth-js/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { rateLimit } from "./rate-limit";
 
+/**
+ * Who to count a burst of requests against. Signed-in people are counted by session: the
+ * address in x-forwarded-for can be made up, and a whole lab can share one. For visitors
+ * the address is only a first hurdle; anything that matters has a limit in the database.
+ */
 export function clientKey(req: NextRequest) {
+  const baseUrl = process.env.AMPLIFY_BACKEND_URL;
+  const session = baseUrl ? getSessionCookie(req, { baseUrl }) : null;
+  if (session) return createHash("sha256").update(session).digest("base64url");
   return (
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||

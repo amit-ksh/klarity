@@ -25,8 +25,11 @@ type BillingState = {
     paper: boolean;
     monitor: boolean;
   };
+  /** `limit` null means no limit */
+  usage: { ai: Usage; projects: Usage };
   email: string | null;
 };
+type Usage = { used: number; limit: number | null };
 
 async function getBilling(): Promise<BillingState> {
   const res = await fetch("/api/billing");
@@ -36,6 +39,19 @@ async function getBilling(): Promise<BillingState> {
 
 const fmt = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—";
+
+function UsageLine({ usage }: { usage: BillingState["usage"] }) {
+  const parts = [
+    usage.ai.limit !== null && `${usage.ai.used} of ${usage.ai.limit} AI actions used today`,
+    usage.projects.limit !== null && `${usage.projects.used} of ${usage.projects.limit} new projects started this month`,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <p className="text-xs leading-5 text-muted">
+      {parts.join(" · ")}. A review or manuscript counts as 10 actions, most others as 1. Times are UTC.
+    </p>
+  );
+}
 
 export function BillingPanel() {
   const { data, isLoading, refetch } = useQuery({
@@ -106,6 +122,7 @@ export function BillingPanel() {
               },
             ]}
           />
+          <UsageLine usage={data.usage} />
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="secondary"
@@ -128,6 +145,7 @@ export function BillingPanel() {
             literature review, teams and exports. Pro adds unlimited projects and papers, full-text PDFs, data
             analysis, full manuscripts and the research monitor.
           </p>
+          <UsageLine usage={data.usage} />
           <div className="flex flex-wrap items-center gap-3">
             <UpgradeButton interval="month">Upgrade — $15/month</UpgradeButton>
             <UpgradeButton interval="year" variant="secondary">

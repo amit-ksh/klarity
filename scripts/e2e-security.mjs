@@ -7,9 +7,14 @@ import { checker, startPeople } from "./lib/people.mjs";
 const RUN = Date.now().toString(36);
 const { check, crash, finish } = checker();
 // "free" gets the real plan rules; the others count as Pro, like in the other suites.
-const people = await startPeople(["owner", "free"], 4361, RUN, {}, {
-  free: { KLARITY_BILLING_TEST: "1", FREE_PROJECTS_PER_MONTH: "3" },
-});
+// "free2" is the same person on another server.
+const FREE = {
+  KLARITY_BILLING_TEST: "1",
+  FREE_PROJECTS_PER_MONTH: "3",
+  AI_DAILY_ALLOWANCE_FREE: "12",
+  KLARITY_DEMO_USER_ID: `e2e-free-${RUN}`,
+};
+const people = await startPeople(["owner", "free", "free2"], 4361, RUN, {}, { free: FREE, free2: FREE });
 const { call, until, raw } = people;
 
 const PNG = Buffer.from(
@@ -67,22 +72,51 @@ async function projectLimits() {
   const second = await start("Second");
   check("a second project needs Pro", second.status === 402 && second.body.code === "upgrade_required", String(second.status));
 
-  // Delete and start again until it stops.
-  let started = 1;
-  let last;
-  for (let i = 0; i < 6; i++) {
+  for (const title of ["Second try", "Third try"]) {
     await call("free", "DELETE", `/api/projects/${current}`);
-    last = await start(`Again ${i}`);
-    if (last.status !== 201) break;
-    started++;
-    current = last.body.project.id;
+    const next = await start(title);
+    check(`${title.toLowerCase()} after deleting`, next.status === 201, String(next.status));
+    current = next.body.project?.id;
   }
-  check("deleting doesn't give a project back", started === 3 && last.status === 402, `${started} started, then ${last.status}`);
-  check("the message says when to come back", /You can start another on \d+ \w+/.test(last.body.error ?? ""), last.body.error);
+  return async () => {
+    await call("free", "DELETE", `/api/projects/${current}`);
+    const last = await start("One too many");
+    check("deleting doesn't give a project back", last.status === 402 && last.body.code === "upgrade_required", String(last.status));
+    check("the message says when to come back", /You can start another on \d+ \w+/.test(last.body.error ?? ""), last.body.error);
+  };
+}
+
+async function aiAllowance() {
+  console.log("\nAI allowance (Free account, 12 a day)");
+  const project = (await call("free", "GET", "/api/projects")).body.projects[0];
+  await until("free", project.id, (b) => b.project.status === "awaiting-approval", "library");
+  const paper = (await call("free", "GET", `/api/projects/${project.id}`)).body.papers[0];
+  const ask = (n) =>
+    raw(n % 2 ? "free" : "free2", n % 3 ? "/api/ask" : `/api/projects/${project.id}/ask`, {
+      method: "POST",
+      // A made-up address each time.
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": `10.0.0.${n}` },
+      body: JSON.stringify({ question: "What about microplastics?" }),
+    });
+  const answers = await Promise.all(Array.from({ length: 20 }, (_, n) => ask(n)));
+  const ok = answers.filter((r) => r.status === 200).length;
+  check("12 answers from 20 parallel questions, two servers, 20 addresses", ok === 12, `${ok} answered`);
+  const refused = answers.find((r) => r.status === 429);
+  check("says when to come back", Number(refused?.headers.get("retry-after")) > 0 && /midnight UTC/.test((await refused?.json())?.error));
+  const again = await call("free", "POST", `/api/projects/${project.id}/papers/${paper.id}/reanalyze`, {});
+  check("re-analysis counts too", again.status === 429 && again.body.code === "ai_limit", String(again.status));
+  const note = await call("free", "POST", `/api/projects/${project.id}/notes`, { text: "Keep this note", kind: "note" });
+  check("notes are still saved", note.status === 201, `${note.status} ${JSON.stringify(note.body).slice(0, 120)}`);
+  const approve = await call("free", "POST", `/api/projects/${project.id}/approve`, {});
+  check("the first review is part of the project", approve.status === 200, String(approve.status));
+  const { body } = await call("free", "GET", "/api/billing");
+  check("settings show the use", body.usage?.ai.used === 12 && body.usage?.ai.limit === 12 && body.usage?.projects.used === 3, JSON.stringify(body.usage));
 }
 
 try {
-  await projectLimits();
+  const oneMore = await projectLimits();
+  await aiAllowance();
+  await oneMore();
   const id = await newProject("owner");
   await images(id);
 } catch (e) {

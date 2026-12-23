@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 import { getEntitlement } from "@/lib/billing";
@@ -27,6 +28,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { status: 409 },
     );
   }
+
+  const spent = await spendAi(access.billingId, "manuscript");
+  if (spent) return spent;
   const runtime = await writePaper(id);
   return NextResponse.json({ ok: true, runtime });
 }

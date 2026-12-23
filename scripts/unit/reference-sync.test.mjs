@@ -13,6 +13,7 @@ Object.assign(process.env, {
   KLARITY_SECRET: "x".repeat(40),
   KLARITY_RUNTIME: "inline",
   LLM_API_KEY: "",
+  AI_DAILY_ALLOWANCE_FREE: "0", // tested elsewhere
 });
 const repo = await app("lib/repo");
 const { checkZoteroKey } = await app("lib/reference-managers");

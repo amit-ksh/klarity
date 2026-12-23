@@ -1,8 +1,8 @@
 import "server-only";
 import { getEntitlement } from "./billing";
 import * as repo from "./repo";
-import type { Project } from "./schemas";
-import { giveBack, oneAtATime, periodEnd, use } from "./usage";
+import type { Plan, Project } from "./schemas";
+import { giveBack, oneAtATime, periodEnd, use, used } from "./usage";
 
 /** A project can't be started now. `code` tells the browser what to offer. */
 export class QuotaExceededError extends Error {
@@ -84,6 +84,12 @@ export async function createWithinLimits(project: Project & { ownerId: string })
     return true;
   });
   if (!done) throw new QuotaExceededError("Another project is being created. Try again in a moment.", 429, undefined, 2);
+}
+
+/** Projects started this month, against the Free limit. Other plans have none. */
+export async function startsUsage(accountId: string, plan: Plan) {
+  const limit = plan === "free" ? projectLimits().freeProjectsPerMonth || null : null;
+  return { used: limit === null ? 0 : await used(accountId, STARTS, "month"), limit };
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   type ReferenceManager,
   type ZoteroCredential,
 } from "./reference-managers";
+import { spendAiUpTo } from "./ai-allowance";
 import * as repo from "./repo";
 import { ingestPapers } from "./runtime";
 import { PaperSchema, type Paper, type Project, type ReferenceLink, type ReferenceProvider } from "./schemas";
@@ -126,7 +127,8 @@ export async function syncReferences(project: Project, link: ReferenceLink): Pro
       else fresh.push(item);
     }
 
-    const batch = fresh.slice(0, MAX_IMPORT).map((item) => ({ item, paper: toPaper(item) }));
+    const affordable = fresh.length ? await spendAiUpTo(project.ownerId ?? link.userId, "paper", Math.min(fresh.length, MAX_IMPORT)) : 0;
+    const batch = fresh.slice(0, affordable).map((item) => ({ item, paper: toPaper(item) }));
     const { added } = batch.length ? await ingestPapers(project.id, batch.map((b) => b.paper)) : { added: [] };
     const accepted = new Set(added.map((p) => p.id));
     for (const { item, paper } of batch) {

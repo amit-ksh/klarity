@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CreateNoteInput, NoteSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
-import { notesUpdated } from "@/lib/runtime";
+import { spendAi } from "@/lib/ai-allowance";
+import { notesUpdated, runtimeMode } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   await repo.saveNote(id, note);
   await repo.log(id, "notes", `Note added (${note.kind})`, { primitive: "debounce" });
-  const runtime = await notesUpdated(id);
+  // The note is saved either way. Without allowance the summary waits for the next note.
+  const runtime = (await spendAi(access.billingId, "note")) ? runtimeMode() : await notesUpdated(id);
   return NextResponse.json({ note, runtime }, { status: 201 });
 }

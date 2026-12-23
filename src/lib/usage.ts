@@ -30,6 +30,18 @@ export async function use(accountId: string, meter: string, period: Period, limi
   return (await db.bump(PK(accountId), row(meter, period), amount, { limit, expiresAt })) !== null;
 }
 
+/** Use as much of `amount` as is left, in steps of `step`. Returns how much that was. */
+export async function useUpTo(accountId: string, meter: string, period: Period, limit: number, amount: number, step = 1) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const left = limit - (await used(accountId, meter, period));
+    const take = Math.floor(Math.min(amount, left) / step) * step;
+    if (take <= 0) return 0;
+    // Someone else may use some in between. Then look again.
+    if (await use(accountId, meter, period, limit, take)) return take;
+  }
+  return 0;
+}
+
 /** Give back an allowance that turned out not to be needed. */
 export async function giveBack(accountId: string, meter: string, period: Period, amount = 1, at?: Date) {
   // Pro accounts don't use every meter; never leave a credit behind.

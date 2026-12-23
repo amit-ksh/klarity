@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 import { reanalyzePaper } from "@/lib/runtime";
@@ -18,6 +19,9 @@ export async function POST(
   if (access.response) return access.response;
   const paper = await repo.getPaper(id, paperId);
   if (!paper) return NextResponse.json({ error: "Paper not found" }, { status: 404 });
+
+  const spent = await spendAi(access.billingId, "paper");
+  if (spent) return spent;
 
   const runtime = await reanalyzePaper(id, paperId, true);
   return NextResponse.json({ ok: true, runtime }, { status: 202 });
