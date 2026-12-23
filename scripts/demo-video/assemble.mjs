@@ -47,7 +47,7 @@ if (hasAudio) {
 const mp4 = path.join(outDir, "klarity-demo.mp4");
 args.push("-filter_complex", fc.join(";"), "-map", "[vout]");
 if (hasAudio) args.push("-map", "[aout]", "-c:a", "aac", "-b:a", "128k");
-args.push("-c:v", "libx264", "-preset", "slow", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4);
+args.push("-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4);
 execFileSync("ffmpeg", args, { stdio: ["ignore", "ignore", "inherit"] });
 const posterAt = (cues.find((c) => c.id === "s06-evidence")?.at ?? 1) + 1.8;
 execFileSync("ffmpeg", ["-y", "-ss", posterAt.toFixed(2), "-i", mp4, "-frames:v", "1", "-q:v", "3", path.join(outDir, "klarity-demo-poster.jpg")], { stdio: "ignore" });

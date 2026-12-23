@@ -285,14 +285,17 @@ await openTab("Paper");
 await click(page.getByRole("button", { name: "Edit draft" }));
 await draft.waitFor();
 await draft.locator("p").nth(1).scrollIntoViewIfNeeded();
-await mateDraft.locator("p").nth(1).click();
+const last = mateDraft.locator("p").nth(1);
+const size = await last.boundingBox();
+await last.click({ position: { x: size.width - 4, y: size.height - 6 } }); // the last line, not the first
 await mate.keyboard.press("End");
-await mateDraft.pressSequentially(" Exposure doses differ widely between these studies, so we compare them by concentration.", { delay: 45 });
-await until(0.68);
+await mateDraft.pressSequentially(" Doses differ widely, so we compare them by concentration.", { delay: 40 });
+await page.waitForTimeout(700);
 await click(page.getByRole("button", { name: "Done" }));
 await click(page.getByRole("button", { name: "History", exact: true }));
 await page.getByRole("list", { name: "Versions" }).waitFor();
-await page.waitForTimeout(800);
+await moveTo(page.getByRole("button", { name: "Compare" }).first());
+await page.waitForTimeout(1800);
 await hold();
 await mateCtx.close();
 
