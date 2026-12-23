@@ -62,8 +62,17 @@ const logoIn=(e,a)=>on(t=>{
   for(const [c,d] of [[".k2",.18],[".k3",.28]]){const k=out(prog(t,a+d,.45));q(c).style.strokeDasharray="1 1";q(c).style.strokeDashoffset=1-k;q(c).style.opacity=k>0.01?1:0}
   const p=back(prog(t,a+.5,.6));q(".petal").style.transform=`rotate(${(1-p)*-70}deg) scale(${Math.max(0,p)})`;q(".petal").style.transformOrigin="17px 42px";
 });
+/* Dash is the app's own 3D model, filmed by capture-dash.mjs: 30 frames a second with a clear background. */
+const loading=[];
+const dashClip=(name,from,parent,css)=>{
+  const e=el(`<canvas class="abs" width="1060" height="1192"></canvas>`,parent,css),g=e.getContext("2d");
+  const frames=Array.from({length:144},(_,i)=>{const m=new Image();m.src=`dash/${name}-${String(i).padStart(3,"0")}.webp`;loading.push(m.decode());return m});
+  let shown=-1;
+  on(t=>{const i=Math.min(143,Math.max(0,Math.floor((t-from)*30+1e-6)));if(i===shown)return;shown=i;g.clearRect(0,0,1060,1192);g.drawImage(frames[i],0,0,1060,1192)});
+  return e;
+};
 /** Dash hops up and lands with a squash, then breathes. */
-const dash=(e,a,{h=620,tilt=3}={})=>on(t=>{const k=prog(t,a,.75),up=k<1?back(k):1,land=Math.sin(clamp((t-a-.42)/.4)*Math.PI)*.07,idle=t>a+.8?Math.sin((t-a)*2.6):0;
+const dash=(e,a,{h=620,tilt=3}={})=>on(t=>{const k=prog(t,a,.75),up=k<1?back(k):1,land=Math.sin(clamp((t-a-.42)/.4)*Math.PI)*.07,idle=0;
   e.style.transformOrigin="50% 100%";set(e,{y:(1-up)*h,sx:1+land-idle*.006,sy:1-land+idle*.012,r:idle*tilt*.5,o:k>0?1:0})});
 
 /* ── timeline (seconds). Cuts sit on the beat of the music, 100 bpm ── */
@@ -201,7 +210,7 @@ on(t=>{
 {
   const P=st.dash,a=S.dash;
   headline(P,["Ask Dash."],a+.15,{x:120,y:130,size:176});
-  const d=el(`<img class="abs" src="assets/dash.png" style="left:1190px;top:190px;width:600px">`,P);dash(d,a+.1,{h:1000});
+  const d=dashClip("ask",a+.1,P,{left:"1008px",top:"17px",width:"950px"});dash(d,a+.1,{h:1000}); // waves, hops at the answer, then looks at you
   const you=el(`<div class="abs" style="left:126px;top:430px;background:var(--ink);color:#f5f5f7;padding:28px 36px;font-size:37px;letter-spacing:-.03em">Who studied prompt wording, in any of my projects?</div>`,P);rise(you,a+.85,{ease:back,from:.9});
   const ans=el(`<div class="card" style="left:126px;top:580px;width:950px;padding:38px 42px 36px"><div style="font-size:39px;line-height:1.35;letter-spacing:-.03em;font-weight:500">Three papers, in two of your projects.</div><div class="chips" style="display:flex;gap:16px;margin-top:28px"></div><span class="tag" style="background:var(--pink)">Dash</span></div>`,P);rise(ans,a+1.75,{ease:back,from:.9});
   [["Wei 2022","mint"],["Kojima 2022","lilac"],["Sprague 2024","acid"]].forEach(([n,c],i)=>{const e=el(`<span class="btn" style="background:var(--${c});border:0">${n}</span>`,ans.querySelector(".chips"));rise(e,a+2.25+i*.14,{ease:back,y:24})});
@@ -215,7 +224,8 @@ on(t=>{
   headline(P,["Read less,","cite everything."],[a+1.05,a+1.95],{x:130,y:400,size:158});
   const cta=el(`<div class="abs pink" style="left:134px;top:800px;padding:32px 46px;font-size:47px;font-weight:600;letter-spacing:-.04em">Your first project is free</div>`,P);
   on(t=>{const k=back(prog(t,a+3.15,.55)),p=t>a+4?Math.max(0,Math.sin((t-a-4)*Math.PI/1.2))*.014:0;set(cta,{y:(1-k)*60,s:mix(.85,1,k)+p,o:prog(t,a+3.15,.15)})});
-  const d=el(`<img class="abs" src="assets/dash.png" style="left:1290px;top:285px;width:510px">`,P);dash(d,a+2.4,{h:900});
+  const d=dashClip("end",a+2.4,P,{left:"1126px",top:"80px",width:"850px"}); // celebrates, then waves goodbye
+  dash(d,a+2.4,{h:900});
 }
 
 /* the pointer: only where something gets clicked */
@@ -226,6 +236,6 @@ on(t=>{
 }
 window.DURATION=S.done;
 window.seek=t=>{for(const f of acts)f(t);const e=prog(t,S.done-.5,.5);document.body.style.filter=e?`brightness(${1-e})`:""};
-window.ready=Promise.all([document.fonts.load("600 40px Geist"),document.fonts.load("600 20px Mono"),...[...document.images].map(i=>i.decode())]);
+window.ready=Promise.all([document.fonts.load("600 40px Geist"),document.fonts.load("600 20px Mono"),...loading]);
 if(location.hash==="#play"){const t0=performance.now();(function f(){seek(((performance.now()-t0)/1000)%DURATION);requestAnimationFrame(f)})()}
 </script>

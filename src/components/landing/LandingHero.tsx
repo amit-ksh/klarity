@@ -166,7 +166,7 @@ export function LandingHero() {
               Start a review
             </Link>
             <a href="#demo" className={buttonStyles({ variant: "secondary", className: "border border-ink/15 bg-white" })}>
-              <span aria-hidden className="text-pink">▶</span> Watch the demo
+              <span aria-hidden className="text-pink">▶</span> Watch the video
             </a>
           </div>
           <dl className="hero-rise mt-8 grid max-w-md grid-cols-3 divide-x divide-ink/10 border border-ink/10 bg-white/60" style={d(1240)}>

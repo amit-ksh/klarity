@@ -7,6 +7,7 @@ import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Mascot } from "@/components/mascot/Mascot";
 import { Features } from "@/components/landing/Features";
 import { LandingHero } from "@/components/landing/LandingHero";
+import { Videos } from "@/components/landing/Videos";
 import { WorkspaceMock } from "@/components/landing/WorkspaceMock";
 
 export const metadata: Metadata = {
@@ -64,23 +65,10 @@ export default function Home() {
         </div>
 
         <section id="demo" tabIndex={-1} className="scroll-mt-6 py-20 md:py-28">
-          <SectionHead eyebrow="Demo" title="Watch one project, start to finish." />
-          <div className="mt-10 overflow-hidden border border-ink/15 bg-ink shadow-[0_40px_90px_-45px_rgba(10,10,12,0.55)]">
-            <video
-              className="block aspect-[16/10] w-full"
-              controls
-              playsInline
-              preload="none"
-              poster="/demo/klarity-demo-poster.jpg"
-              aria-label="Klarity product demo"
-            >
-              <source src="/demo/klarity-demo.mp4" type="video/mp4" />
-              <track kind="captions" src="/demo/klarity-demo.vtt" srcLang="en" label="English" default />
-            </video>
-          </div>
-          <p className="mono mt-3 text-ink/65">
-            Recorded in the real app with a sample project. Waits are sped up.
-          </p>
+          <SectionHead eyebrow="Watch" title="Klarity in under a minute.">
+            See what it does first. Then watch one project in the real app, start to finish.
+          </SectionHead>
+          <Videos />
         </section>
 
         <section id="workspace" className="scroll-mt-6 pb-20 md:pb-28">

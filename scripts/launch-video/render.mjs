@@ -1,5 +1,6 @@
 // Draw film.html frame by frame. Usage: node render.mjs            all frames into frames/
 //                                         node render.mjs 5 12.5    only these seconds, into out/
+//                                         FROM=42 node render.mjs   redraw the frames from there on
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,7 +10,8 @@ import { chromium } from "playwright-core";
 const dir = import.meta.dirname, FPS = 30;
 const stills = process.argv.slice(2).map(Number);
 const target = path.join(dir, stills.length ? "out" : "frames");
-if (!stills.length) fs.rmSync(target, { recursive: true, force: true });
+const FROM = Number(process.env.FROM ?? 0);
+if (!stills.length && !FROM) fs.rmSync(target, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", args: ["--allow-file-access-from-files"] });
 const open = async () => {
@@ -23,7 +25,7 @@ const first = await open();
 const total = await first.evaluate(() => window.DURATION);
 const jobs = stills.length
   ? stills.map((t) => [t, `still-${t}.jpg`])
-  : Array.from({ length: Math.round(total * FPS) }, (_, i) => [i / FPS, `${String(i).padStart(5, "0")}.jpg`]);
+  : Array.from({ length: Math.round(total * FPS) }, (_, i) => [i / FPS, `${String(i).padStart(5, "0")}.jpg`]).filter(([t]) => t >= FROM);
 const work = async (page) => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     await page.evaluate((t) => window.seek(t), job[0]);
@@ -33,4 +35,4 @@ const work = async (page) => {
 const others = stills.length ? [] : await Promise.all(Array.from({ length: Math.min(7, os.cpus().length - 2) }, open));
 await Promise.all([first, ...others].map(work));
 await browser.close();
-console.log(`${stills.length || Math.round(total * FPS)} frames, ${total}s`);
+console.log(`${stills.length || Math.round((total - FROM) * FPS)} frames, ${total}s`);
