@@ -5,19 +5,28 @@ on:
     branches: [main]
   pull_request:
 
-permissions:
-  contents: read
-  pull-requests: write
+# Nothing by default. Each job asks for what it needs.
+permissions: {}
 
+# A new push to a pull request makes its older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# Actions are pinned to a commit, because a tag can be moved to other code. Dependabot updates them.
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # the secret scan lists the commits of a pull request
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the secret scan reads every commit in a pull request
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -29,56 +38,68 @@ jobs:
         run: npm audit --audit-level=critical
       - name: Dependency audit report (high)
         run: npm audit --audit-level=high || true
+      - name: Packages come from the registry they claim
+        run: npm audit signatures
 
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
       - name: Dependency review
         if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
 
       - run: npm run typecheck
       - run: npm run test:unit
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each group builds the app and runs its suites; the groups run at the same time.
+        include:
+          - name: core and teams
+            suites: core test:e2e:team test:e2e:history
+          - name: security, figures and cache
+            suites: test:e2e:security test:e2e:embeds test:e2e:cache
+          - name: accessibility and page weight
+            suites: test:e2e:a11y test:perf
+    name: e2e (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npm run build
-
-      - name: E2E — inline runtime + fixtures
+      - name: Suites
         env:
-          KLARITY_RUNTIME: inline
-          KLARITY_FIXTURES: "1"
-          KLARITY_AUTH_DISABLED: "1"
-          LLM_API_KEY: ""
+          SUITES: ${{ matrix.suites }}
         run: |
-          npm run start > "$RUNNER_TEMP/klarity.log" 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:4317/api/health > /dev/null; then break; fi
-            sleep 1
+          failed=""
+          for suite in $SUITES; do
+            echo "::group::$suite"
+            if [ "$suite" = core ]; then
+              # These two share one server without sign-in; the others start their own.
+              KLARITY_RUNTIME=inline KLARITY_FIXTURES=1 KLARITY_AUTH_DISABLED=1 LLM_API_KEY="" npm run start > "$RUNNER_TEMP/klarity.log" 2>&1 &
+              for i in $(seq 1 60); do curl -sf http://localhost:4317/api/health > /dev/null && break; sleep 1; done
+              npm run test:e2e && npm run test:e2e:features || failed="$failed core"
+            else
+              npm run "$suite" || failed="$failed $suite"
+            fi
+            echo "::endgroup::"
           done
-          npm run test:e2e
-          npm run test:e2e:features
-
-      - name: E2E — project teams (own servers, one per user)
-        run: npm run test:e2e:team
-
-      - name: E2E — draft history and comments (own servers)
-        run: npm run test:e2e:history
-
-      - name: E2E — embedded figures and exports (own servers)
-        run: npm run test:e2e:embeds
-
-      - name: E2E — security and abuse checks (own servers)
-        run: npm run test:e2e:security
-
-      - name: E2E — accessibility (WCAG 2.2 AA, both themes)
-        run: npm run test:e2e:a11y
-
-      - name: Page weight budget
-        run: npm run test:perf
-
-      - name: E2E — analysis cache (fake LLM, own server)
-        run: npm run test:e2e:cache
-
-      - name: Server log on failure
-        if: failure()
-        run: cat "$RUNNER_TEMP/klarity.log"
+          if [ -n "$failed" ]; then
+            echo "::error::Failed:$failed"
+            cat "$RUNNER_TEMP/klarity.log" 2>/dev/null || true
+            exit 1
+          fi
