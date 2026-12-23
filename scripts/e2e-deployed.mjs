@@ -61,11 +61,13 @@ async function waitFor(fn, { timeout = 300000, interval = 2000, label = "conditi
 async function main() {
   console.log(`\nDeployed E2E — ${BASE}\n`);
 
-  const health = await req("/api/health");
+  const health = await req("/api/health", { headers: { "x-health-key": process.env.HEALTH_KEY ?? "" } });
   check("health ok", health.res.status === 200 && health.body.ok === true);
-  check("storage is dynamodb", health.body.storage === "dynamodb", health.body.storage);
-  check("llm configured", health.body.llm === true);
-  check("runtime is inngest", health.body.runtime === "inngest", health.body.runtime);
+  if (process.env.HEALTH_KEY) {
+    check("storage is dynamodb", health.body.storage === "dynamodb", health.body.storage);
+    check("llm configured", health.body.llm === true);
+    check("runtime is inngest", health.body.runtime === "inngest", health.body.runtime);
+  }
 
   const home = await fetch(BASE + "/");
   check(

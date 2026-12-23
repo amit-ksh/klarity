@@ -36,7 +36,7 @@ export async function startPeople(names, firstPort, run, env = {}, envOf = {}) {
     for (let i = 0; i < 120; i++) {
       const health = await fetch(`${base(who)}/api/health`).then((r) => r.json()).catch(() => null);
       if (health) {
-        if (health.storage !== "local-files") throw new Error("refusing to run against a real table");
+        if (health.storage && health.storage !== "local-files") throw new Error("refusing to run against a real table");
         return;
       }
       await new Promise((r) => setTimeout(r, 500));

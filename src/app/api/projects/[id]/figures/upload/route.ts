@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentLimit } from "@/lib/content-limits";
 import { FigureSchema } from "@/lib/schemas";
 import { saveImage } from "@/lib/files";
 import { imageType } from "@/lib/image-type";
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!title) return NextResponse.json({ error: "A title is required" }, { status: 400 });
   const caption = String(form.get("caption") ?? "").trim().slice(0, 600);
 
+  const full = await contentLimit(id, "figures");
+  if (full) return full;
   const at = new Date().toISOString();
   const figure = FigureSchema.parse({
     id: repo.uid("fig_"),

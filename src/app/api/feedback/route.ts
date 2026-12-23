@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/auth";
 import * as repo from "@/lib/repo";
 import { guard } from "@/lib/security";
 import { db } from "@/lib/store";
+import { use } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,10 @@ export async function POST(req: NextRequest) {
   }
 
   const user = await currentUser();
+  // Signed-out visitors share one allowance, because an address is easy to make up.
+  if (!(await use(user ? user.id : "visitors", "feedback", "day", user ? 30 : 300))) {
+    return NextResponse.json({ error: "That's a lot of feedback for one day. Try again tomorrow." }, { status: 429 });
+  }
   const createdAt = new Date().toISOString();
   const id = repo.uid("fb_");
   const record: FeedbackRecord = {

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentLimit } from "@/lib/content-limits";
 import { CommentInput, CommentSchema } from "@/lib/schemas";
 import { notifyComment } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // A reply is always about the same thing as the comment it answers.
   const { target, targetId } = parent ?? parsed.data;
 
+  const full = await contentLimit(id, "comments");
+  if (full) return full;
   const comment = CommentSchema.parse({
     id: repo.uid("c_"),
     projectId: id,

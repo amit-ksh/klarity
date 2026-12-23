@@ -15,7 +15,11 @@ const FREE = {
   AI_DAILY_ALLOWANCE_FREE: "12",
   KLARITY_DEMO_USER_ID: `e2e-free-${RUN}`,
 };
-const people = await startPeople(["owner", "free", "free2"], 4361, RUN, {}, { free: FREE, free2: FREE });
+const people = await startPeople(["owner", "free", "free2", "visitor"], 4371, RUN, {}, {
+  free: FREE,
+  free2: FREE,
+  visitor: { KLARITY_AUTH_DISABLED: "0" }, // not signed in
+});
 const { call, until, raw } = people;
 
 const PNG = Buffer.from(
@@ -32,6 +36,31 @@ async function newProject(who, title = "Security test") {
   if (status !== 201) throw new Error(`project not created: ${status} ${JSON.stringify(body)}`);
   await until(who, body.project.id, (b) => b.project.status === "awaiting-approval", "library");
   return body.project.id;
+}
+
+const file = (pk, sk) => `.data/${Buffer.from(pk).toString("base64url")}/${Buffer.from(sk).toString("base64url")}.json`;
+
+async function contentLimits() {
+  console.log("\nContent limits and open endpoints");
+  const id = await newProject("owner", "Limits");
+  const link = async (url) => {
+    const title = `Linked ${url}`;
+    await call("owner", "POST", `/api/projects/${id}/explore`, { papers: [{ id: `x${title.length}`, source: "openalex", title, url }] });
+    return (await call("owner", "GET", `/api/projects/${id}`)).body.papers.find((p) => p.title === title)?.url;
+  };
+  check("only web links are kept", (await link("javascript:alert(1)")) === null && (await link("https://doi.org/10.1/x")) === "https://doi.org/10.1/x");
+  for (let i = 0; i < 100; i++) writeFileSync(file(`P#${id}`, `FIGURE#filler${i}`), JSON.stringify({ id: `filler${i}`, createdAt: "" }));
+  const figure = await call("owner", "POST", `/api/projects/${id}/figures`, { kind: "molecule", title: "One more", source: "CCO" });
+  check("a full project takes no more figures", figure.status === 409 && figure.body.code === "content_limit", String(figure.status));
+  await call("owner", "DELETE", `/api/projects/${id}`);
+
+  const get = (path, init) => raw("visitor", path, init);
+  const open = await Promise.all(["/api/projects", "/api/billing", "/api/pubchem?query=aspirin", "/api/notifications", "/api/connections", "/api/profile/avatar"].map((p) => get(p).then((r) => r.status)));
+  check("signed-out visitors get 401 everywhere", open.every((s) => s === 401), open.join());
+  const ask = await get("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"question":"hello"}' });
+  check("and can't use the AI", ask.status === 401, String(ask.status));
+  check("the health check gives nothing away", JSON.stringify(await (await get("/api/health")).json()) === '{"ok":true}');
+  check("voice input is allowed on our own pages", (await get("/")).headers.get("permissions-policy")?.includes("microphone=(self)"));
 }
 
 async function shareLinks(id) {
@@ -63,7 +92,6 @@ async function shareLinks(id) {
   check("a link takes 100 comments a day", posted === 100 && statuses.filter((s) => s === 429).length === 10, String(posted));
 
   // Move the expiry into the past, as time would.
-  const file = (pk, sk) => `.data/${Buffer.from(pk).toString("base64url")}/${Buffer.from(sk).toString("base64url")}.json`;
   for (const f of [file(`SHARE#${link.token}`, "META"), file(`P#${id}`, `SHARE#${link.token}`)]) {
     writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")), expiresAt: new Date(Date.now() - 1000).toISOString() }));
   }
@@ -180,6 +208,7 @@ try {
   await aiAllowance();
   await libraryLimit();
   await oneMore();
+  await contentLimits();
   const id = await newProject("owner");
   await images(id);
   await shareLinks(id);

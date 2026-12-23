@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { spendAi } from "@/lib/ai-allowance";
-import { extractText } from "unpdf";
+import { extractText, getDocumentProxy } from "unpdf";
+import { MAX_PAGE_CHARS, MAX_PDF_PAGES } from "@/lib/content-limits";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 import { getEntitlement } from "@/lib/billing";
@@ -49,8 +50,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let pages: string[];
   try {
     const buffer = new Uint8Array(await file.arrayBuffer());
-    const extracted = await extractText(buffer, { mergePages: false });
-    pages = (extracted.text as string[]).map((page) => page.trim()).filter(Boolean);
+    const document = await getDocumentProxy(buffer);
+    if (document.numPages > MAX_PDF_PAGES) {
+      return NextResponse.json({ error: `The PDF has more than ${MAX_PDF_PAGES} pages` }, { status: 413 });
+    }
+    const extracted = await extractText(document, { mergePages: false });
+    pages = (extracted.text as string[]).map((page) => page.trim().slice(0, MAX_PAGE_CHARS)).filter(Boolean);
   } catch (e) {
     return NextResponse.json(
       { error: `Could not read the PDF: ${(e as Error).message}` },

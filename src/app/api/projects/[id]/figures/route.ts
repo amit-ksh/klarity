@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentLimit } from "@/lib/content-limits";
 import { ChartSpecSchema, CreateFigureInput, FigureSchema, TableSpecSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
@@ -76,6 +77,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   if (!source) return NextResponse.json({ error: "Figure source is empty" }, { status: 400 });
 
+  const full = await contentLimit(id, "figures");
+  if (full) return full;
   const at = new Date().toISOString();
   const figure = FigureSchema.parse({
     id: repo.uid("fig_"),

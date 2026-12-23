@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import * as files from "./files";
 import { deleteHistory } from "./history";
 import { deleteLive } from "./live";
@@ -39,8 +40,15 @@ const P = (id: string) => `P#${id}`;
 const INDEX = "PROJECTS";
 
 export const now = () => new Date().toISOString();
-export const uid = (prefix = "") =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+let lastMs = 0;
+let sameMs = 0;
+/** Sorts by time, also within a millisecond on one server, and the random part can't be guessed. */
+export function uid(prefix = "") {
+  const ms = Date.now();
+  sameMs = ms === lastMs ? sameMs + 1 : 0;
+  lastMs = ms;
+  return `${prefix}${ms.toString(36)}${sameMs.toString(36).padStart(3, "0")}${randomBytes(8).toString("hex")}`;
+}
 
 /* ── projects ── */
 
@@ -260,6 +268,7 @@ export const getPaper = (projectId: string, paperId: string) =>
 export const listPapers = async (projectId: string) =>
   (await db.query<Paper>(P(projectId), "PAPER#")).map((r) => r.value);
 
+export const countRows = (projectId: string, prefix: string) => db.count(P(projectId), prefix);
 export const countPapers = (projectId: string) => db.count(P(projectId), "PAPER#");
 
 export const saveInsight = (projectId: string, insight: PaperInsight) =>

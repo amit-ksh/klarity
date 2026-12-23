@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentLimit } from "@/lib/content-limits";
 import { CreateNoteInput, NoteSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
@@ -39,6 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
+  const full = await contentLimit(id, "notes");
+  if (full) return full;
   const note = NoteSchema.parse({
     id: repo.uid("n_"),
     text: parsed.data.text,

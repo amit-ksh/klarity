@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentLimit } from "@/lib/content-limits";
 import { AnnotationInput, AnnotationSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { displayName, getProjectAccess } from "@/lib/access";
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const paper = await repo.getPaper(id, parsed.data.paperId);
   if (!paper) return NextResponse.json({ error: "Paper not found" }, { status: 404 });
 
+  const full = await contentLimit(id, "annotations");
+  if (full) return full;
   const annotation = AnnotationSchema.parse({
     id: repo.uid("ann_"),
     ...parsed.data,

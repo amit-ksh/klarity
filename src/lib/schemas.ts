@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { CITATION_STYLES } from "./citation-style";
 
+/** Links people can click. Imported files can hold anything, such as `javascript:`. */
+const webLink = (value: string | null) => (value && /^https?:\/\//i.test(value.trim()) ? value.trim() : null);
+
 /* ───────────────────────── Literature ───────────────────────── */
 
 export const PaperSchema = z.object({
@@ -11,7 +14,7 @@ export const PaperSchema = z.object({
   year: z.number().nullable(),
   authors: z.array(z.string()),
   venue: z.string().nullable(),
-  url: z.string().nullable(),
+  url: z.string().nullable().transform(webLink),
   citations: z.number().default(0),
   topics: z.array(z.string()).default([]),
   pinned: z.boolean().default(false),
@@ -323,7 +326,7 @@ export const ExplorePaperInput = z.object({
   year: z.number().int().min(1500).max(2100).nullable().default(null),
   authors: z.array(z.string().max(200)).max(20).default([]),
   venue: z.string().max(300).nullable().default(null),
-  url: z.string().max(1000).nullable().default(null),
+  url: z.string().max(1000).nullable().default(null).transform(webLink),
   citations: z.number().int().min(0).max(10_000_000).default(0),
   topics: z.array(z.string().max(200)).max(10).default([]),
 });
