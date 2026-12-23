@@ -70,6 +70,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       // The last match wins for a header that is set twice.
+      // Files that keep their name when they change: a day in the browser, then a check.
+      ...["/mascot/(.*)", "/demo/(.*)"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
       { source: "/api/(.*)", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
     ];
   },

@@ -25,6 +25,7 @@
     "test:e2e:team": "node scripts/e2e-team.mjs",
     "test:e2e:history": "node scripts/e2e-history.mjs",
     "test:e2e:embeds": "node scripts/e2e-embeds.mjs",
+    "test:perf": "node scripts/perf-budget.mjs",
     "test:e2e:a11y": "node scripts/e2e-a11y.mjs",
     "test:e2e:security": "node scripts/e2e-security.mjs",
     "test:e2e:cache": "node scripts/e2e-cache.mjs",

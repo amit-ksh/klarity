@@ -1,7 +1,5 @@
-"use client";
-
 import clsx from "clsx";
-import { motion, useReducedMotion } from "framer-motion";
+import type { CSSProperties } from "react";
 
 export interface ConsensusRingProps {
   /** share of supporting evidence (0–1, or raw count) */
@@ -21,7 +19,7 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
  * Concentric ring visual (from "Bell Composition") showing the supports vs
  * contradicts share of a theme. Outer ring = supports, inner ring = contradicts.
  */
-export function ConsensusRing({ support, contradict, size = 120, legend = true, className }: ConsensusRingProps) {  const reduce = useReducedMotion();
+export function ConsensusRing({ support, contradict, size = 120, legend = true, className }: ConsensusRingProps) {
   const total = support + contradict;
   const s = total > 0 ? clamp(support / total) : 0;
   const c = total > 0 ? clamp(contradict / total) : 0;
@@ -43,7 +41,7 @@ export function ConsensusRing({ support, contradict, size = 120, legend = true, 
       >
         <circle cx="50" cy="50" r={outerR} fill="none" stroke="var(--color-line)" strokeWidth="5" />
         <circle cx="50" cy="50" r={innerR} fill="none" stroke="var(--color-line)" strokeWidth="3.5" />
-        <motion.circle
+        <circle
           cx="50"
           cy="50"
           r={outerR}
@@ -52,11 +50,11 @@ export function ConsensusRing({ support, contradict, size = 120, legend = true, 
           strokeWidth="5"
           strokeDasharray={outerC}
           transform="rotate(-90 50 50)"
-          initial={reduce ? false : { strokeDashoffset: outerC }}
-          animate={{ strokeDashoffset: outerC * (1 - s) }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
+          strokeDashoffset={outerC * (1 - s)}
+          className="ring-draw"
+          style={{ "--ring": outerC } as CSSProperties}
         />
-        <motion.circle
+        <circle
           cx="50"
           cy="50"
           r={innerR}
@@ -65,9 +63,9 @@ export function ConsensusRing({ support, contradict, size = 120, legend = true, 
           strokeWidth="3.5"
           strokeDasharray={innerC}
           transform="rotate(-90 50 50)"
-          initial={reduce ? false : { strokeDashoffset: innerC }}
-          animate={{ strokeDashoffset: innerC * (1 - c) }}
-          transition={{ duration: 0.8, ease: "easeOut", delay: 0.1 }}
+          strokeDashoffset={innerC * (1 - c)}
+          className="ring-draw"
+          style={{ "--ring": innerC, animationDelay: "0.1s" } as CSSProperties}
         />
         <text
           x="50"

@@ -65,19 +65,12 @@ function StackCard({
  * stack and waves. Reduced motion shows the finished state at once.
  */
 export function LandingHero() {
-  const [started, setStarted] = useState(false);
   const [dashReady, setDashReady] = useState(false);
   const [dashUp, setDashUp] = useState(false);
 
-  // Start the reveal once hydrated, so server HTML and the first paint agree.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setStarted(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
   // Dash hops up after the cards land (or as soon as the model is ready, if later).
   useEffect(() => {
-    if (!started || !dashReady) return;
+    if (!dashReady) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const up = window.setTimeout(() => setDashUp(true), reduce ? 0 : 1100);
     const wave = reduce ? 0 : window.setTimeout(() => emitDashActivity("wave"), 1700);
@@ -85,11 +78,11 @@ export function LandingHero() {
       window.clearTimeout(up);
       if (wave) window.clearTimeout(wave);
     };
-  }, [started, dashReady]);
+  }, [dashReady]);
 
   return (
     <div
-      data-phase={started ? "hero" : "intro"}
+      data-phase="hero"
       className="relative isolate overflow-hidden border border-ink/15 bg-gradient-to-br from-white via-[#faf9fb] to-[#fdf0f7] lg:flex lg:min-h-[min(860px,calc(100svh-2rem))] lg:flex-col"
     >
       {/* dotted lab grid, fading out towards the bottom */}

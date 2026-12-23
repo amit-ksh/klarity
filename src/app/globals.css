@@ -381,6 +381,10 @@
 /* ── Landing hero ─────────────────────────────────────────────────────
    Letters drop in one by one, chips pop, props float. The intro phase
    ("data-phase=intro") holds everything back while Dash fills the frame. */
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--ring); }
+}
+.ring-draw { animation: ring-draw 0.8s ease-out backwards; }
 @keyframes hero-letter {
   0%   { opacity: 0; transform: translateY(0.55em) rotate(8deg); }
   60%  { opacity: 1; }
