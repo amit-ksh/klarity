@@ -75,7 +75,7 @@ export function RailFooter({ collapsed = false }: { collapsed?: boolean }) {
           title="Sign out"
           aria-label="Sign out"
           className={clsx(
-            "shrink-0 text-ink/45 transition-colors hover:text-ink",
+            "shrink-0 text-ink/65 transition-colors hover:text-ink",
             collapsed ? "hidden" : "hidden lg:block",
           )}
         >

@@ -109,7 +109,7 @@ export function Notifications({ collapsed }: { collapsed: boolean }) {
                   >
                     <span className={clsx("block text-xs", !n.readAt && "font-medium")}>{n.text}</span>
                     {n.detail && <span className="mt-0.5 line-clamp-2 block text-[11px] leading-4 text-ink/60">{n.detail}</span>}
-                    <span className="mt-1 block truncate text-[10px] text-ink/45">
+                    <span className="mt-1 block truncate text-[10px] text-ink/65">
                       {n.projectTitle} · {new Date(n.at).toLocaleString()}
                     </span>
                   </button>

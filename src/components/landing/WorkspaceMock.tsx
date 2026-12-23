@@ -84,7 +84,7 @@ function Frame({ tab, children }: { tab: string; children: ReactNode }) {
         <div className="hidden justify-between overflow-hidden border-b border-line px-4 py-2 xl:flex">
           {STAGES.map((s) => (
             <div key={s.stage} className="shrink-0 border-l border-line pl-3 first:border-0 first:pl-0">
-              <p className="label text-[9px] leading-none">{s.stage}</p>
+              <p className="label text-[10px] leading-none">{s.stage}</p>
               <div className="-ml-1.5 mt-1 flex">
                 {s.tabs.map((t) => (
                   <span key={t} className={`flex items-center gap-1 px-1.5 py-1.5 text-xs ${t === tab ? "bg-panel-2 text-fg" : "text-muted"}`}>

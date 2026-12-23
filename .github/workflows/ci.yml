@@ -70,6 +70,9 @@ jobs:
       - name: E2E — security and abuse checks (own servers)
         run: npm run test:e2e:security
 
+      - name: E2E — accessibility (WCAG 2.2 AA, both themes)
+        run: npm run test:e2e:a11y
+
       - name: E2E — analysis cache (fake LLM, own server)
         run: npm run test:e2e:cache
 

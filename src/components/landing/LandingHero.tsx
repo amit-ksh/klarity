@@ -129,7 +129,7 @@ export function LandingHero() {
       <div className="relative z-20 grid gap-12 px-4 pb-10 pt-8 sm:px-8 lg:flex-1 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-6 lg:pb-10 lg:pt-2 xl:px-14">
         {/* copy */}
         <div className="relative">
-          <p className="hero-rise label flex items-center gap-2 text-ink/50" style={d(120)}>
+          <p className="hero-rise label flex items-center gap-2 text-ink/65" style={d(120)}>
             <span className="h-1.5 w-1.5 bg-pink" /> Research workspace for PhD students and their teams
           </p>
           <h1
@@ -200,7 +200,7 @@ export function LandingHero() {
             </span>
           </span>
           <StackCard tag="REVIEW READY" tagClass="bg-mint" rotate="2.5deg" delay={450} className="right-0 top-6 z-10 w-[88%]">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/45">SAMPLE PROJECT</p>
+            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/65">SAMPLE PROJECT</p>
             <p className="mt-2 text-lg font-medium tracking-[-0.02em] text-ink">Chain-of-thought reasoning in LLMs</p>
             <div className="mt-4 grid grid-cols-4 border-t border-ink/10 pt-3">
               {[
@@ -211,7 +211,7 @@ export function LandingHero() {
               ].map(([n, l]) => (
                 <div key={l}>
                   <p className={`text-xl tracking-[-0.03em] ${l === "Coverage" ? "text-pink" : "text-ink"}`}>{n}</p>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink/45">{l}</p>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink/65">{l}</p>
                 </div>
               ))}
             </div>
@@ -219,20 +219,20 @@ export function LandingHero() {
 
           <StackCard tag="CONTRADICTS" tagClass="bg-ember" rotate="-3deg" delay={650} className="left-0 top-[222px] sm:top-[190px] z-20 w-[84%]">
             <p className="text-base font-medium tracking-[-0.02em] text-ink">Gap: benefit is task-dependent</p>
-            <p className="mt-1 text-xs text-ink/55">3 studies disagree · methodological gap</p>
+            <p className="mt-1 text-xs text-ink/65">3 studies disagree · methodological gap</p>
             <div className="mt-3 border-l-2 border-pink bg-[#fff4f9] px-3 py-2 text-[13px] leading-snug text-ink/80">
               &ldquo;Gains from chain-of-thought{" "}
               <span className="hero-squiggle" style={d(1700)}>shrink</span> on tasks without multi-step structure.&rdquo;
             </div>
-            <p className="mt-2 font-mono text-[10px] text-ink/45">[7] · excerpt · page 7 · OpenAlex</p>
+            <p className="mt-2 font-mono text-[10px] text-ink/65">[7] · excerpt · page 7 · OpenAlex</p>
           </StackCard>
 
           <StackCard tag="WRITING" tagClass="bg-lilac" rotate="1.5deg" delay={850} className="right-0 top-[372px] z-10 hidden w-[70%] sm:block">
             <p className="text-base font-medium tracking-[-0.02em] text-ink">Maya and Leo are editing</p>
-            <p className="mt-1 text-xs text-ink/55">2 figures, 1 table and 24 references in place</p>
+            <p className="mt-1 text-xs text-ink/65">2 figures, 1 table and 24 references in place</p>
             <div className="mt-3 flex items-center gap-3">
               <span className="bg-pink px-3 py-1.5 text-xs font-medium text-ink">Export DOCX</span>
-              <span className="font-mono text-[10px] text-ink/45">PDF · LaTeX · BibTeX</span>
+              <span className="font-mono text-[10px] text-ink/65">PDF · LaTeX · BibTeX</span>
             </div>
           </StackCard>
 

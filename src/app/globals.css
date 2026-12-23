@@ -147,6 +147,22 @@
 [data-theme="light"] .hover\:text-ink:hover {
   color: #17161c;
 }
+/* The accents are made for dark surfaces. As text on white they need a darker shade. */
+[data-theme="light"] :is(.text-pink, .hover\:text-pink:hover, .group:hover .group-hover\:text-pink) {
+  color: #b80f6d;
+}
+[data-theme="light"] .text-ember {
+  color: #b3340f;
+}
+[data-theme="light"] .text-mint {
+  color: #0d6b46;
+}
+[data-theme="light"] .text-acid {
+  color: #646200;
+}
+[data-theme="light"] .text-lilac {
+  color: #7a3b91;
+}
 [data-theme="light"] .draft-editor code,
 [data-theme="light"] .draft-editor code {
   background: #eceaf3;
@@ -277,6 +293,11 @@
     outline-offset: 2px;
   }
   /* Hairline scrollbars keep the console feeling flat. */
+  html:has(nav[aria-label="Workspace stages"]) {
+    /* The workspace header is sticky: a control that gets focus must not end up under it. */
+    scroll-padding-top: 8.5rem;
+    scroll-padding-bottom: 2rem;
+  }
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line) transparent;

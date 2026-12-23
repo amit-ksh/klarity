@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JOURNEY, PRICING_TIERS } from "@/lib/pricing";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/site";
-import { buttonStyles } from "@/components/ui";
+import { buttonStyles, SkipLink } from "@/components/ui";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Mascot } from "@/components/mascot/Mascot";
 import { Features } from "@/components/landing/Features";
@@ -39,7 +39,7 @@ const DASH_CHAT = [
 function SectionHead({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return (
     <div className="max-w-2xl">
-      <p className="label text-ink/45">{eyebrow}</p>
+      <p className="label text-ink/65">{eyebrow}</p>
       <h2 className="mt-3 text-4xl font-semibold leading-[0.98] tracking-[-0.045em] md:text-6xl">{title}</h2>
       {children && <p className="mt-4 max-w-xl text-sm leading-6 text-ink/60 md:text-base">{children}</p>}
     </div>
@@ -49,6 +49,7 @@ function SectionHead({ eyebrow, title, children }: { eyebrow: string; title: str
 export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-paper text-ink">
+      <SkipLink to="demo" />
       {/* soft pink and lilac light around the hero frame */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[1100px] bg-[radial-gradient(60%_50%_at_100%_0%,rgba(255,62,165,0.22),transparent_70%),radial-gradient(50%_45%_at_0%_70%,rgba(226,182,242,0.35),transparent_70%)]" />
 
@@ -58,11 +59,11 @@ export default function Home() {
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 py-5">
-          <p className="mono text-ink/50">Discover · Screen · Connect · Write · Monitor</p>
-          <p className="mono text-ink/50">Papers from OpenAlex, arXiv and Semantic Scholar</p>
+          <p className="mono text-ink/65">Discover · Screen · Connect · Write · Monitor</p>
+          <p className="mono text-ink/65">Papers from OpenAlex, arXiv and Semantic Scholar</p>
         </div>
 
-        <section id="demo" className="scroll-mt-6 py-20 md:py-28">
+        <section id="demo" tabIndex={-1} className="scroll-mt-6 py-20 md:py-28">
           <SectionHead eyebrow="Demo" title="Watch one project, start to finish." />
           <div className="mt-10 overflow-hidden border border-ink/15 bg-ink shadow-[0_40px_90px_-45px_rgba(10,10,12,0.55)]">
             <video
@@ -77,7 +78,7 @@ export default function Home() {
               <track kind="captions" src="/demo/klarity-demo.vtt" srcLang="en" label="English" default />
             </video>
           </div>
-          <p className="mono mt-3 text-ink/45">
+          <p className="mono mt-3 text-ink/65">
             Recorded in the real app with a sample project. Waits are sped up.
           </p>
         </section>
@@ -101,7 +102,7 @@ export default function Home() {
         <section id="dash" className="scroll-mt-6 pb-20 md:pb-28">
           <div className="grid items-center gap-10 overflow-hidden border border-ink/15 bg-gradient-to-br from-[#ffe6f2] via-white to-[#efe8ff] p-6 sm:p-10 lg:grid-cols-[1fr_1fr]">
             <div>
-              <p className="label text-ink/45">Meet Dash · your research bunny</p>
+              <p className="label text-ink/65">Meet Dash · your research bunny</p>
               <h2 className="mt-3 max-w-md text-4xl font-semibold leading-[0.98] tracking-[-0.045em] md:text-5xl">
                 Ask Dash. It runs the workspace for you.
               </h2>
@@ -135,7 +136,7 @@ export default function Home() {
           <ol className="mt-10 grid grid-cols-1 border-l border-t border-ink/15 sm:grid-cols-2 lg:grid-cols-4">
             {JOURNEY.map((step, i) => (
               <li key={step.title} className="group border-b border-r border-ink/15 bg-white/50 p-6 transition-colors hover:bg-white">
-                <span className="font-mono text-xs text-ink/45 transition-colors group-hover:text-pink">{String(i + 1).padStart(2, "0")}</span>
+                <span className="font-mono text-xs text-ink/65 transition-colors group-hover:text-pink">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="mt-10 text-xl font-semibold tracking-[-0.03em]">{step.title}</h3>
                 <p className="mt-1.5 text-sm leading-5 text-ink/60">{step.body}</p>
               </li>
@@ -156,13 +157,13 @@ export default function Home() {
                 }
               >
                 <div>
-                  <p className={`label ${tier.highlighted ? "text-fg/50" : "text-ink/45"}`}>
+                  <p className={`label ${tier.highlighted ? "text-fg/70" : "text-ink/65"}`}>
                     {tier.name}
                   </p>
                   <p className="mt-3 flex items-baseline gap-1 text-4xl font-medium tracking-[-0.03em]">
                     {tier.price}
                     {tier.cadence && (
-                      <span className={`text-sm font-normal ${tier.highlighted ? "text-muted" : "text-ink/50"}`}>
+                      <span className={`text-sm font-normal ${tier.highlighted ? "text-muted" : "text-ink/65"}`}>
                         {tier.cadence}
                       </span>
                     )}
@@ -217,9 +218,9 @@ export default function Home() {
         </section>
 
         <footer className="flex flex-wrap justify-between gap-3 border-t border-ink/15 py-6 pb-24">
-          <span className="mono text-ink/45">Klarity — your research, connected.</span>
-          <span className="mono text-ink/45">Built for researchers who read too many PDFs.</span>
-          <p className="w-full text-xs leading-5 text-ink/45">
+          <span className="mono text-ink/65">Klarity — your research, connected.</span>
+          <span className="mono text-ink/65">Built for researchers who read too many PDFs.</span>
+          <p className="w-full text-xs leading-5 text-ink/65">
             Paper data from{" "}
             <a href="https://openalex.org" className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">OpenAlex</a>,{" "}
             <a href="https://arxiv.org" className="underline hover:text-ink" target="_blank" rel="noopener noreferrer">arXiv</a> and{" "}

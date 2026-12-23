@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Paper, SharedComment, SharedProject } from "@/lib/schemas";
-import { Button, Logo, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
+import { Button, Logo, Markdown, MetaRow, Panel, Tag, SkipLink } from "@/components/ui";
 import { useEmbeddedFigures } from "@/components/workspace/EmbeddedFigure";
 import { FigureView } from "@/components/workspace/FigureView";
 import { figureHeading } from "@/lib/embeds";
@@ -349,6 +349,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
 
   return (
     <div className="min-h-screen">
+      <SkipLink to="share-main" />
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-ink/90 px-4 backdrop-blur sm:px-5">
         <Link href="/" aria-label="Klarity home" className="shrink-0">
           <Logo />
@@ -377,7 +378,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
       </div>
 
       <div className="mx-auto flex max-w-7xl gap-6 px-4 sm:px-6">
-        <main id="share-main" className="min-w-0 flex-1 space-y-6 pb-16 pt-6 sm:pb-24 sm:pt-8" onClick={onTextClick}>
+        <main id="share-main" tabIndex={-1} className="focus:outline-none min-w-0 flex-1 space-y-6 pb-16 pt-6 sm:pb-24 sm:pt-8" onClick={onTextClick}>
           <header>
             <p className="label">Shared research project</p>
             <h1 className="mt-2 break-words text-3xl font-normal tracking-[-0.035em] sm:text-4xl md:text-5xl">
@@ -635,7 +636,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                         <Tag tone="outline">{gap.kind}</Tag>
                       </div>
                       <p className="mt-1 text-xs leading-5 text-muted">{gap.question}</p>
-                      {gap.rationale && <p className="mt-1 text-xs leading-5 text-muted/80">{gap.rationale}</p>}
+                      {gap.rationale && <p className="mt-1 text-xs leading-5 text-muted">{gap.rationale}</p>}
                     </li>
                   ))}
                 </ul>

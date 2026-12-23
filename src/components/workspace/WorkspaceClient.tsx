@@ -214,7 +214,7 @@ export function WorkspaceClient({ id }: { id: string }) {
 
   if (query.error || !query.data) {
     return (
-      <div className="mx-auto max-w-xl px-6 py-20">
+      <main id="main" className="mx-auto max-w-xl px-6 py-20">
         <EmptyState
           title="Project not found"
           description={(query.error as Error | null)?.message ?? "This project may have been deleted."}
@@ -224,7 +224,7 @@ export function WorkspaceClient({ id }: { id: string }) {
             </Link>
           }
         />
-      </div>
+      </main>
     );
   }
 
@@ -425,7 +425,7 @@ export function WorkspaceClient({ id }: { id: string }) {
                   key={group.stage}
                   className="flex shrink-0 flex-col gap-1 border-l border-line pl-4 first:border-l-0 first:pl-0"
                 >
-                  <span className="label text-[9px] leading-none text-muted/70">{group.stage}</span>
+                  <span className="label text-[10px] leading-none text-muted">{group.stage}</span>
                   <div className="flex items-center gap-0.5">
                     {group.tabs.map((tabId) => {
                       const t = tabById.get(tabId);
@@ -444,7 +444,7 @@ export function WorkspaceClient({ id }: { id: string }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 {stages.map((group) => (
                   <div key={group.stage}>
-                    <p className="label text-[9px] leading-none text-muted/70">{group.stage}</p>
+                    <p className="label text-[10px] leading-none text-muted">{group.stage}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1">
                       {group.tabs.map((tabId) => {
                         const t = tabById.get(tabId);
@@ -458,6 +458,7 @@ export function WorkspaceClient({ id }: { id: string }) {
           )}
         </div>
 
+        <main id="main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
         <header className="px-4 pb-5 pt-6 sm:px-6 sm:pt-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
@@ -587,6 +588,7 @@ export function WorkspaceClient({ id }: { id: string }) {
             />
           </div>
         )}
+        </main>
       </div>
     </RoleProvider>
   );

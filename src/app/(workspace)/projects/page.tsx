@@ -102,7 +102,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-ink">
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 focus:outline-none">
         <div className="relative mb-8 overflow-hidden">
           <p className="label">Workspace</p>
           <h1 className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">Research projects</h1>

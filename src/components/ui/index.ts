@@ -30,3 +30,4 @@ export {
   type RevealProps,
   type TraceRowProps,
 } from "./motion";
+export { SkipLink } from "./SkipLink";

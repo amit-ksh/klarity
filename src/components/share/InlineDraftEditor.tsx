@@ -109,22 +109,21 @@ export function InlineDraftEditor({
         ) : (
           <div
             key={`${i}-${block.slice(0, 24)}`}
-            role="button"
-            tabIndex={0}
-            aria-label={`Paragraph ${i + 1}, press Enter to edit`}
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("button, a")) return;
               begin(i);
             }}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter") {
-                e.preventDefault();
-                begin(i);
-              }
-            }}
-            className="-mx-2 cursor-text border border-transparent px-2 py-0.5 transition-colors hover:border-dashed hover:border-line focus-visible:border-pink focus-visible:outline-none"
+            className="relative -mx-2 cursor-text border border-transparent px-2 py-0.5 transition-colors focus-within:border-dashed focus-within:border-line hover:border-dashed hover:border-line"
           >
+            {/* Clicking the text is a shortcut for the mouse; this is the control, shown on focus. */}
+            <button
+              type="button"
+              onClick={() => begin(i)}
+              disabled={disabled}
+              className="sr-only focus:not-sr-only focus:absolute focus:-top-3 focus:right-0 focus:z-10 focus:bg-pink focus:px-2 focus:py-1 focus:text-xs focus:text-ink"
+            >
+              Edit paragraph {i + 1}
+            </button>
             <Markdown markdown={styleBlock(block)} onCitation={onCitation} renderFigure={renderFigure} />
           </div>
         ),
