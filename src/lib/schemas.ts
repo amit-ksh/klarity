@@ -493,12 +493,16 @@ export const ShareLinkSchema = z.object({
   /** Kept in sync with permission for older clients: true when comments are allowed. */
   allowComments: z.boolean().default(true),
   createdAt: z.string(),
+  /** null for links that never expire, which older ones don't */
+  expiresAt: z.string().nullable().default(null),
 });
 export type ShareLink = z.infer<typeof ShareLinkSchema>;
 
 export const CreateShareInput = z.object({
   allowComments: z.boolean().default(true),
   permission: SharePermissionSchema.optional(),
+  /** null: never expires */
+  expiresInDays: z.number().int().min(1).max(365).nullable().default(90),
 });
 
 export const UpdateShareInput = z.object({

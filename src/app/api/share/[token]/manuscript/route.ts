@@ -3,7 +3,7 @@ import { z } from "zod";
 import * as repo from "@/lib/repo";
 import { DraftConflict, editDraft } from "@/lib/history";
 import { guard } from "@/lib/security";
-import { publicDraft } from "@/lib/share";
+import { guestLimit, publicDraft } from "@/lib/share";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +41,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
     );
   }
 
+  const limited = await guestLimit(token, "edits");
+  if (limited) return limited;
   let manuscript;
   try {
     manuscript = await editDraft(

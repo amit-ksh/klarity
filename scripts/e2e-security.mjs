@@ -2,6 +2,7 @@
  * Security E2E: abuse and privacy checks, run against own servers on local storage.
  * Needs `npm run build` first.
  */
+import { readFileSync, writeFileSync } from "node:fs";
 import { checker, startPeople } from "./lib/people.mjs";
 
 const RUN = Date.now().toString(36);
@@ -31,6 +32,46 @@ async function newProject(who, title = "Security test") {
   if (status !== 201) throw new Error(`project not created: ${status} ${JSON.stringify(body)}`);
   await until(who, body.project.id, (b) => b.project.status === "awaiting-approval", "library");
   return body.project.id;
+}
+
+async function shareLinks(id) {
+  console.log("\nShare links");
+  const rows = Array.from({ length: 8 }, (_, i) => `g${i % 2},${i},patient-${i}`).join("\n");
+  await call("owner", "POST", `/api/projects/${id}/dataset`, { filename: "secret-study.csv", text: `group,score,name\n${rows}` });
+  const make = async (body) => (await call("owner", "POST", `/api/projects/${id}/share`, body)).body.shareLink;
+  const link = await make({ permission: "comment" });
+  const days = (Date.parse(link.expiresAt) - Date.now()) / 86_400_000;
+  check("new links expire after 90 days", days > 89 && days <= 90, link.expiresAt);
+  check("a link can be made without an end date", (await make({ permission: "read", expiresInDays: null })).expiresAt === null);
+  const view = async () => (await call("owner", "GET", `/api/share/${link.token}`)).body;
+  check("no dataset without a chart that uses it", (await view()).project.dataset === null);
+  await call("owner", "POST", `/api/projects/${id}/figures`, { kind: "chart", title: "Scores", source: JSON.stringify({ type: "bar", x: "group", y: "score" }) });
+  const text = JSON.stringify(await view());
+  check("a chart sends its own columns", JSON.stringify(JSON.parse(text).project.dataset.sample[1]) === '{"group":"g1","score":1}', text.slice(0, 80));
+  check("and nothing else of the file", !text.includes("patient-") && !text.includes("secret-study"));
+
+  // Guests: 100 comments a day for the whole link, whatever address they claim.
+  const comment = (n) =>
+    raw("owner", `/api/share/${link.token}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": `10.1.${n >> 6}.${n & 63}` },
+      body: JSON.stringify({ authorName: "Guest", body: `Comment ${n}` }),
+    }).then((r) => r.status);
+  const statuses = [];
+  for (let n = 0; n < 110; n += 22) statuses.push(...(await Promise.all(Array.from({ length: 22 }, (_, i) => comment(n + i)))));
+  const posted = statuses.filter((s) => s === 201).length;
+  check("a link takes 100 comments a day", posted === 100 && statuses.filter((s) => s === 429).length === 10, String(posted));
+
+  // Move the expiry into the past, as time would.
+  const file = (pk, sk) => `.data/${Buffer.from(pk).toString("base64url")}/${Buffer.from(sk).toString("base64url")}.json`;
+  for (const f of [file(`SHARE#${link.token}`, "META"), file(`P#${id}`, `SHARE#${link.token}`)]) {
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")), expiresAt: new Date(Date.now() - 1000).toISOString() }));
+  }
+  const gone = await Promise.all(
+    ["", "/comments"].map((p) => raw("owner", `/api/share/${link.token}${p}`).then((r) => r.status)).concat(raw("owner", `/share/${link.token}`).then((r) => r.status)),
+  );
+  check("an expired link stops working everywhere", gone.join() === "404,404,404", gone.join());
+  check("and can still be removed", (await call("owner", "DELETE", `/api/projects/${id}/share?token=${link.token}`)).status === 200);
 }
 
 async function images(id) {
@@ -141,6 +182,7 @@ try {
   await oneMore();
   const id = await newProject("owner");
   await images(id);
+  await shareLinks(id);
 } catch (e) {
   crash(e);
 } finally {

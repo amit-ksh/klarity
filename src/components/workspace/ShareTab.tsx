@@ -51,6 +51,7 @@ export function ShareTab({
   const [target, setTarget] = useState<CommentTarget>("general");
   const [figureId, setFigureId] = useState(figures[0]?.id ?? "");
   const [body, setBody] = useState("");
+  const [expiry, setExpiry] = useState("90");
   const [newPermission, setNewPermission] = useState<SharePermission>("comment");
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export function ShareTab({
     call("create", `/api/projects/${project.id}/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ permission: newPermission }),
+      body: JSON.stringify({ permission: newPermission, expiresInDays: expiry === "never" ? null : Number(expiry) }),
     });
 
   const setPermission = (token: string, permission: SharePermission) =>
@@ -151,6 +152,17 @@ export function ShareTab({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="New link expiry"
+                value={expiry}
+                onChange={(e) => setExpiry(e.target.value)}
+                className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg"
+              >
+                <option value="7">For 7 days</option>
+                <option value="30">For 30 days</option>
+                <option value="90">For 90 days</option>
+                <option value="never">No end date</option>
+              </select>
               <Button size="sm" onClick={createLink} loading={busy === "create"}>
                 Create share link
               </Button>
@@ -159,7 +171,8 @@ export function ShareTab({
         >
           <p className="mb-3 text-[11px] leading-4 text-muted">
             {PERMISSIONS.find((p) => p.value === newPermission)?.hint} People using a link do not need
-            a Klarity account. Notes, memory, screening decisions and logs are never shared.
+            a Klarity account. Notes, memory, screening decisions and logs are never shared,
+            and of a dataset only the columns your charts draw.
           </p>
           {shareLinks.length === 0 ? (
             <p className="text-xs leading-5 text-muted">
@@ -217,7 +230,11 @@ export function ShareTab({
                         </select>
                       </label>
                       <span className="font-mono text-[11px]">
-                        Created {new Date(link.createdAt).toLocaleString()}
+                        Created {new Date(link.createdAt).toLocaleDateString()}
+                        {link.expiresAt &&
+                          (Date.parse(link.expiresAt) <= Date.now()
+                            ? " · expired"
+                            : ` · expires ${new Date(link.expiresAt).toLocaleDateString()}`)}
                       </span>
                     </div>
                   </li>

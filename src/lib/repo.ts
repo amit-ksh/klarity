@@ -468,9 +468,18 @@ export async function listShareLinks(projectId: string) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export async function getShareLink(token: string) {
+export const shareLinkExpired = (link: ShareLink) =>
+  Boolean(link.expiresAt && Date.parse(link.expiresAt) <= Date.now());
+
+async function storedShareLink(token: string) {
   const link = await db.get<ShareLink>(SHARE_PK(token), "META");
   return link ? normalizeShareLink(link) : null;
+}
+
+/** The link behind a token, if it still works. */
+export async function getShareLink(token: string) {
+  const link = await storedShareLink(token);
+  return link && !shareLinkExpired(link) ? link : null;
 }
 
 export async function updateShareLink(
@@ -478,7 +487,7 @@ export async function updateShareLink(
   token: string,
   patch: { allowComments?: boolean; permission?: SharePermission },
 ) {
-  const cur = await getShareLink(token);
+  const cur = await storedShareLink(token);
   if (!cur || cur.projectId !== projectId) return null;
   const permission =
     patch.permission ??
@@ -489,7 +498,7 @@ export async function updateShareLink(
 }
 
 export async function deleteShareLink(projectId: string, token: string) {
-  const cur = await getShareLink(token);
+  const cur = await storedShareLink(token);
   if (!cur || cur.projectId !== projectId) return false;
   await db.del(P(projectId), `SHARE#${token}`);
   await db.del(SHARE_PK(token), "META");

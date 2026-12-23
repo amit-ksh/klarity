@@ -41,6 +41,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     permission,
     allowComments: permission !== "read",
     createdAt: new Date().toISOString(),
+    expiresAt: parsed.data.expiresInDays
+      ? new Date(Date.now() + parsed.data.expiresInDays * 86_400_000).toISOString()
+      : null,
   });
   await repo.saveShareLink(link);
   const roleLabel =

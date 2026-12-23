@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CommentSchema, GuestCommentInput } from "@/lib/schemas";
 import { notifyComment } from "@/lib/notifications";
 import * as repo from "@/lib/repo";
-import { getSharedProject, stripAuthorId } from "@/lib/share";
+import { guestLimit, stripAuthorId } from "@/lib/share";
 import { guard } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -10,9 +10,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const shared = await getSharedProject(token);
-  if (!shared) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
-  return NextResponse.json({ comments: shared.comments });
+  // Open pages ask every half minute, so read only the comments.
+  const link = await repo.getShareLink(token);
+  if (!link || !(await repo.getProject(link.projectId))) {
+    return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  }
+  return NextResponse.json({ comments: (await repo.listComments(link.projectId)).map(stripAuthorId) });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -46,6 +49,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (parsed.data.parentId && !parent) {
     return NextResponse.json({ error: "That comment was deleted" }, { status: 404 });
   }
+  const limited = await guestLimit(token, "comments");
+  if (limited) return limited;
   // A reply is always about the same thing as the comment it answers.
   const { target, targetId } = parent ?? parsed.data;
 
