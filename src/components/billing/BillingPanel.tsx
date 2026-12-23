@@ -54,15 +54,18 @@ function UsageLine({ usage }: { usage: BillingState["usage"] }) {
 }
 
 export function BillingPanel() {
+  const [paid, setPaid] = useState(false);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["billing"],
     queryFn: getBilling,
-    refetchInterval: 15_000,
+    // Only a payment made a moment ago changes this by itself.
+    refetchInterval: (q) => (paid && q.state.data?.plan !== "pro" ? 3_000 : false),
   });
   const [portalError, setPortalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("billing") === "success") {
+      setPaid(true);
       void refetch();
     }
   }, [refetch]);

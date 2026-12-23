@@ -50,3 +50,27 @@ test("project index", async () => {
   assert.equal((await repo.listProjects("ben")).length, 40);
   assert.equal((await repo.listProjects("nobody")).length, 0);
 });
+
+test("cost doesn't grow with everyone else's projects", async () => {
+  store.items.clear();
+  for (let i = 0; i < 3000; i++) await legacy(project(`x${i}`, `user${i % 1000}`, "02"));
+  assert.equal((await repo.listProjects("user7")).length, 3, "the first visit indexes everyone");
+  assert.equal(store.rows("USER#user8", "OWNED#").length, 3);
+
+  // A project saved by the previous version while this one rolls out is still found.
+  await legacy(project("late", "slow", "03"));
+  store.reads = [];
+  assert.equal(ids(await repo.listProjects("slow")), "late");
+  assert.ok(store.reads.length < 20, `${store.reads.length} reads`);
+
+  await store.put("PROJECTS_META", "OWNERS_INDEXED", { at: Date.now() - 2 * 3_600_000 });
+  store.reads = [];
+  await repo.listProjects("someone new");
+  assert.ok(!store.reads.some((r) => r.startsWith("query PROJECTS ")), "later first visits don't read the full index");
+
+  store.reads = [];
+  await repo.deleteProject("x7");
+  assert.ok(!store.reads.some((r) => r.startsWith("query PROJECTS ")), "neither does deleting");
+  assert.ok(!store.rows("PROJECTS").some((sk) => sk.endsWith("#x7")));
+  assert.equal((await repo.listProjects("user7")).length, 2);
+});

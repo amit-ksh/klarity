@@ -402,18 +402,26 @@ export const reviewRatedFn = inngest.createFunction(
   },
 );
 
-/* 9 · weekly digest: one durable step per person, so a retry never emails anyone twice ─ */
+/* 9 · weekly digest: an event per person, because one run can't hold thousands of steps ─ */
 
 export const weeklyDigest = inngest.createFunction(
   { id: "weekly-digest", triggers: { cron: "0 8 * * 1" } },
   async ({ step }) => {
     const people = await step.run("recipients", digestRecipients);
-    let sent = 0;
-    for (const userId of people) {
-      if (await step.run(`digest-${userId}`, () => sendDigest(userId))) sent++;
+    for (let i = 0; i < people.length; i += 500) {
+      await step.sendEvent(
+        `fan-out-${i / 500}`,
+        people.slice(i, i + 500).map((userId) => ({ name: EV.digestPerson, data: { userId } })),
+      );
     }
-    return { sent };
+    return { people: people.length };
   },
+);
+
+/** One durable step, so a retry never emails anyone twice. */
+export const personDigest = inngest.createFunction(
+  { id: "person-digest", triggers: { event: EV.digestPerson }, concurrency: { limit: 5 } },
+  async ({ event, step }) => step.run("send", () => sendDigest(event.data.userId as string)),
 );
 
 export const functions = [
@@ -428,4 +436,5 @@ export const functions = [
   memoryReindex,
   reviewRatedFn,
   weeklyDigest,
+  personDigest,
 ];

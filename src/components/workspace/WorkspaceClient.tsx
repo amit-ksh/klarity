@@ -125,7 +125,7 @@ export function WorkspaceClient({ id }: { id: string }) {
       const bundle = q.state.data as ProjectBundle | undefined;
       if (!bundle) return 1_500;
       return isRunning(bundle.project.status) || awaitingPaper || awaitingIngest
-        ? 1_500
+        ? 2_500
         : bundle.members.length > 1
           ? 20_000 // pick up teammates' changes
           : false;

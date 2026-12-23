@@ -52,9 +52,11 @@ export function uid(prefix = "") {
 
 /* ── projects ── */
 
+const indexSk = (p: Pick<Project, "id" | "createdAt">) => `${p.createdAt}#${p.id}`;
+
 export async function createProject(p: Project) {
   await db.put(P(p.id), "META", p);
-  await db.put(INDEX, `${p.createdAt}#${p.id}`, { id: p.id });
+  await db.put(INDEX, indexSk(p), { id: p.id, ownerId: p.ownerId ?? null });
   if (p.ownerId) await db.put(U(p.ownerId), ownedSk(p), { id: p.id });
 }
 
@@ -84,22 +86,48 @@ async function withCounts(project: Project) {
 const ownedSk = (p: Pick<Project, "id" | "createdAt">) => `OWNED#${p.createdAt}#${p.id}`;
 const exists = (p: Project | null): p is Project => p !== null;
 
+const OWNERS_DONE = { pk: "PROJECTS_META", sk: "OWNERS_INDEXED" };
+/** While a release rolls out, the version before it may still add projects without their index rows. */
+const ROLLOUT_MS = 3_600_000;
+
+/** Run `fn` for every item, `limit` at a time. */
+async function each<T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>) {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
+    }),
+  );
+}
+
 /**
- * Projects owned by one person, newest first, read through their own index rows.
- * Projects made before those rows existed are found once, by going through the full
- * index the first time their owner asks. createProject always writes its own row, so
- * a project created during that first pass can't be missed.
+ * Give every project from before owners had index rows its row, for all owners at once.
+ * The first list after a release does this. It is repeated for an hour and then never
+ * again, so what one person's first visit costs doesn't grow with everyone else's projects.
  */
+async function indexOwners() {
+  const done = await db.get<{ at: number }>(OWNERS_DONE.pk, OWNERS_DONE.sk);
+  if (done && Date.now() - done.at > ROLLOUT_MS) return;
+  const rows = await db.query<{ id: string; ownerId?: string | null }>(INDEX);
+  await each(
+    rows.filter((r) => r.value.ownerId === undefined),
+    25,
+    async ({ sk, value }) => {
+      const project = await getProject(value.id);
+      if (project?.ownerId) await db.put(U(project.ownerId), ownedSk(project), { id: project.id });
+      if (project) await db.put(INDEX, sk, { id: project.id, ownerId: project.ownerId ?? null });
+    },
+  );
+  await db.create(OWNERS_DONE.pk, OWNERS_DONE.sk, { at: Date.now() });
+}
+
+/** Projects owned by one person, newest first, read through their own index rows. */
 export async function listOwnedProjects(
   ownerId: string,
   opts: { consistent?: boolean } = {},
 ): Promise<Project[]> {
   if (!(await db.get(U(ownerId), "INDEXED"))) {
-    const all = await db.query<{ id: string }>(INDEX);
-    const owned = (await Promise.all(all.map(({ value }) => getProject(value.id))))
-      .filter(exists)
-      .filter((p) => p.ownerId === ownerId);
-    await Promise.all(owned.map((p) => db.put(U(ownerId), ownedSk(p), { id: p.id })));
+    await indexOwners();
     await db.put(U(ownerId), "INDEXED", { at: now() });
   }
   const rows = await db.query<{ id: string }>(U(ownerId), "OWNED#", opts);
@@ -152,8 +180,7 @@ export async function deleteProject(id: string) {
   const idsOf = (prefix: string) => all.filter((r) => r.sk.startsWith(prefix)).map((r) => r.sk.slice(prefix.length));
   await files.deleteProjectFiles(id, idsOf("PAPER#"), idsOf("FIGURE#"));
   await Promise.all(all.map((r) => db.del(P(id), r.sk)));
-  const idx = await db.query<{ id: string }>(INDEX);
-  await Promise.all(idx.filter((r) => r.value.id === id).map((r) => db.del(INDEX, r.sk)));
+  if (project) await db.del(INDEX, indexSk(project));
 }
 
 /* ── team ── */
@@ -572,7 +599,10 @@ export async function log(
     message,
     level: opts.level ?? "info",
   };
-  await db.put(P(projectId), `LOG#${entry.at}#${Math.random().toString(36).slice(2, 7)}`, entry);
+  await db.put(P(projectId), `LOG#${entry.at}#${Math.random().toString(36).slice(2, 7)}`, entry, {
+    // The whole project loads at once, and the log only shows its last 200 lines.
+    expiresAt: Date.now() + 90 * 86_400_000,
+  });
 }
 
 /* ── bundle ── */

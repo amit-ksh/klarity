@@ -65,7 +65,7 @@ Set `NEXT_PUBLIC_SITE_URL` too if you use a custom domain, because emails link t
 
 Zotero and Mendeley sync (optional): set `KLARITY_SECRET` to at least 32 random characters. It encrypts the stored credentials, so keep it stable: changing it means everyone has to reconnect. That is all Zotero needs. For Mendeley, register an app at https://dev.mendeley.com/myapps.html with the redirect URL `https://<your-app-url>/api/connections/mendeley/callback`, then set `MENDELEY_CLIENT_ID` and `MENDELEY_CLIENT_SECRET`. The redirect is built from `NEXT_PUBLIC_SITE_URL`, so both must match.
 
-Cached analyses carry an `expiresAt` attribute. The app ignores expired entries by itself; turn on TTL once so DynamoDB also deletes them:
+Cached analyses, usage counters, log lines and audit entries carry an `expiresAt` attribute. The app ignores expired ones by itself; turn on TTL once so DynamoDB also deletes them:
 
 ```bash
 aws dynamodb update-time-to-live --table-name <table> \
