@@ -76,6 +76,10 @@ Inngest Cloud: after the first deploy, sync the app to `https://<your-app-url>/a
 
 Paddle: the webhook destination must point at `https://<your-app-url>/api/billing/webhook` with the events `transaction.completed`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `customer.created`, `customer.updated`. Sandbox and production catalogs have different product/price IDs — set the matching `PADDLE_*_ID` vars for the environment you deploy.
 
+Limits and health details (optional, with safe defaults): `FREE_PROJECTS_PER_MONTH` (3), `AI_DAILY_ALLOWANCE_FREE` (60), `AI_DAILY_ALLOWANCE_PRO` (600) and `HEALTH_KEY`. `PADDLE_PRO_PRODUCT_ID` and both price ids must be right, because only those count as Pro. See `.env.example`.
+
+Production accounts confirm their email address. The shared sender stops at 100 emails a day for the whole AWS account, so set your own mail server (`platform.customEmail.smtp` in `amplify.jsonc`) before a launch.
+
 ## Deploy a change
 
 ```bash

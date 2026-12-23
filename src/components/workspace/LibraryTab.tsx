@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Paper, PaperInsight, ProjectBundle, ProjectMember } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Progress, Tag, type TagTone } from "@/components/ui";
+import { PatientDataNote } from "./PatientDataNote";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { FullTextReader } from "./FullTextReader";
 import { ReferenceSync } from "./ReferenceSync";
@@ -371,6 +372,7 @@ function FullTextUpload({
           provenance.
         </p>
       </div>
+      <PatientDataNote />
       {error && (
         <p className="mt-2 border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
           {error}

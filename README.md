@@ -73,7 +73,8 @@ First-time setup, secrets, Inngest and Paddle webhooks: [docs/AMPLIFY.md](docs/A
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): apps, data model, Inngest workflow, API surface
 - [AMPLIFY.md](docs/AMPLIFY.md): deployment
 - [BILLING.md](docs/BILLING.md): Paddle catalog, webhooks and plan gates
-- [SECURITY.md](docs/SECURITY.md): analytics, security headers, rate limits
+- [SECURITY.md](docs/SECURITY.md): how Klarity is protected
+- [COMPLIANCE.md](docs/COMPLIANCE.md): SOC 2, HIPAA and privacy readiness
 - [FEATURES.md](docs/FEATURES.md): feature notes
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): design tokens and components
 - [QA-REPORT.md](docs/QA-REPORT.md): Dash mascot audit

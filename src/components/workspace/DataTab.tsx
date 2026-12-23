@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, MetaRow, Panel, Tag } from "@/components/ui";
+import { PatientDataNote } from "./PatientDataNote";
 import { Can } from "./role";
 
 const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "—");
@@ -121,6 +122,7 @@ export function DataTab({ bundle, onUploaded }: { bundle: ProjectBundle; onUploa
             Up to 5 MB. The data is analysed in memory; the summary statistics and a sample of up to 200
             rows (used for charts) are stored with the project.
           </p>
+          <PatientDataNote />
         </Panel>
       </Can>
 
