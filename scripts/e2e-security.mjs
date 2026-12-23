@@ -6,7 +6,10 @@ import { checker, startPeople } from "./lib/people.mjs";
 
 const RUN = Date.now().toString(36);
 const { check, crash, finish } = checker();
-const people = await startPeople(["owner"], 4361, RUN);
+// "free" gets the real plan rules; the others count as Pro, like in the other suites.
+const people = await startPeople(["owner", "free"], 4361, RUN, {}, {
+  free: { KLARITY_BILLING_TEST: "1", FREE_PROJECTS_PER_MONTH: "3" },
+});
 const { call, until, raw } = people;
 
 const PNG = Buffer.from(
@@ -53,7 +56,33 @@ async function images(id) {
   check("text before the drawing is refused", (await upload(`hello ${SVG}`, "image/svg+xml", "x.svg")).status === 415);
 }
 
+async function projectLimits() {
+  console.log("\nProject limits (Free account)");
+  const start = (title) =>
+    call("free", "POST", "/api/projects", { title, question: "Does chronic microplastic exposure harm memory in mammals?" });
+  const together = await Promise.all([1, 2, 3, 4, 5].map((n) => start(`Parallel ${n}`)));
+  const made = together.filter((r) => r.status === 201);
+  check("five requests at once make one project", made.length === 1, together.map((r) => r.status).join());
+  let current = made[0].body.project.id;
+  const second = await start("Second");
+  check("a second project needs Pro", second.status === 402 && second.body.code === "upgrade_required", String(second.status));
+
+  // Delete and start again until it stops.
+  let started = 1;
+  let last;
+  for (let i = 0; i < 6; i++) {
+    await call("free", "DELETE", `/api/projects/${current}`);
+    last = await start(`Again ${i}`);
+    if (last.status !== 201) break;
+    started++;
+    current = last.body.project.id;
+  }
+  check("deleting doesn't give a project back", started === 3 && last.status === 402, `${started} started, then ${last.status}`);
+  check("the message says when to come back", /You can start another on \d+ \w+/.test(last.body.error ?? ""), last.body.error);
+}
+
 try {
+  await projectLimits();
   const id = await newProject("owner");
   await images(id);
 } catch (e) {

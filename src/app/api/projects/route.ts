@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CreateProjectInput, ProjectSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
-import { assertProjectQuota, QuotaExceededError } from "@/lib/limits";
-import { getEntitlement } from "@/lib/billing";
+import { createWithinLimits, QuotaExceededError } from "@/lib/limits";
 import { runtimeMode, startProject } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 import { currentUserId } from "@/lib/auth";
@@ -20,20 +19,6 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const blocked = guard(req, "projects:create", 10);
   if (blocked) return blocked;
-
-  const entitlement = await getEntitlement(userId);
-  if (entitlement.plan === "free") {
-    const existing = await repo.listOwnedProjects(userId);
-    if (existing.length >= (entitlement.limits.maxProjects ?? 1)) {
-      return NextResponse.json(
-        {
-          error: "Free includes one research project. Upgrade to Pro for unlimited projects.",
-          code: "upgrade_required",
-        },
-        { status: 402 },
-      );
-    }
-  }
 
   let body: unknown;
   try {
@@ -69,15 +54,16 @@ export async function POST(req: NextRequest) {
   });
 
   try {
-    await assertProjectQuota(userId);
+    await createWithinLimits({ ...project, ownerId: userId });
   } catch (e) {
     if (e instanceof QuotaExceededError) {
-      return NextResponse.json({ error: e.message }, { status: e.status });
+      return NextResponse.json(
+        { error: e.message, ...(e.code ? { code: e.code } : {}) },
+        { status: e.status, headers: e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined },
+      );
     }
     throw e;
   }
-
-  await repo.createProject(project);
   await repo.log(project.id, "api", "Project created");
   await startProject(project.id);
 

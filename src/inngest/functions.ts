@@ -1,6 +1,7 @@
 import { experiment, group, NonRetriableError, RetryAfterError } from "inngest";
 import { inngest } from "./client";
 import { EV } from "./events";
+import { refundEmptyStart } from "@/lib/limits";
 import * as repo from "@/lib/repo";
 import { digestRecipients, sendDigest } from "@/lib/notifications";
 import * as pipe from "@/lib/pipeline";
@@ -25,6 +26,7 @@ export const researchPipeline = inngest.createFunction(
         level: "error",
       });
       await repo.updateProject(projectId, { status: "failed", error: error.message });
+      await refundEmptyStart(projectId);
     },
   },
   async ({ event, step, runId }) => {

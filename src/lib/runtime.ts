@@ -1,6 +1,7 @@
 import "server-only";
 import { inngest } from "@/inngest/client";
 import { EV } from "@/inngest/events";
+import { refundEmptyStart } from "./limits";
 import * as repo from "./repo";
 import * as pipe from "./pipeline";
 import type { ReviewVariant } from "./pipeline";
@@ -20,6 +21,7 @@ export function runtimeMode(): RuntimeMode {
 }
 
 async function fail(projectId: string, message: string) {
+  await refundEmptyStart(projectId);
   await repo.updateProject(projectId, { status: "failed", error: message });
   await repo.log(projectId, "pipeline", message, { level: "error" });
 }

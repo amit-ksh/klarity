@@ -68,6 +68,15 @@ export class MemoryStore {
     await this.put(pk, sk, value);
     return value;
   }
+  async bump(pk, sk, by, { limit } = {}) {
+    const n = (this.items.get(this.key(pk, sk))?.n ?? 0) + by;
+    if (limit !== undefined && n > limit) return null;
+    this.items.set(this.key(pk, sk), { n });
+    return n;
+  }
+  async counter(pk, sk) {
+    return this.items.get(this.key(pk, sk))?.n ?? 0;
+  }
 }
 
 export const store = new MemoryStore();

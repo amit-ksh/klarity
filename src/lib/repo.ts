@@ -50,8 +50,8 @@ export async function createProject(p: Project) {
   if (p.ownerId) await db.put(U(p.ownerId), ownedSk(p), { id: p.id });
 }
 
-export async function getProject(id: string) {
-  return db.get<Project>(P(id), "META");
+export async function getProject(id: string, opts: { consistent?: boolean } = {}) {
+  return db.get<Project>(P(id), "META", opts);
 }
 
 export async function updateProject(id: string, patch: Partial<Project>) {
@@ -61,6 +61,9 @@ export async function updateProject(id: string, patch: Partial<Project>) {
   await db.put(P(id), "META", next);
   return next;
 }
+
+/** True for the first caller only, for things that may happen once per project. */
+export const markOnce = (projectId: string, what: string) => db.create(P(projectId), `ONCE#${what}`, { at: now() });
 
 async function withCounts(project: Project) {
   const [paperCount, progress] = await Promise.all([
@@ -79,7 +82,10 @@ const exists = (p: Project | null): p is Project => p !== null;
  * index the first time their owner asks. createProject always writes its own row, so
  * a project created during that first pass can't be missed.
  */
-export async function listOwnedProjects(ownerId: string): Promise<Project[]> {
+export async function listOwnedProjects(
+  ownerId: string,
+  opts: { consistent?: boolean } = {},
+): Promise<Project[]> {
   if (!(await db.get(U(ownerId), "INDEXED"))) {
     const all = await db.query<{ id: string }>(INDEX);
     const owned = (await Promise.all(all.map(({ value }) => getProject(value.id))))
@@ -88,8 +94,8 @@ export async function listOwnedProjects(ownerId: string): Promise<Project[]> {
     await Promise.all(owned.map((p) => db.put(U(ownerId), ownedSk(p), { id: p.id })));
     await db.put(U(ownerId), "INDEXED", { at: now() });
   }
-  const rows = await db.query<{ id: string }>(U(ownerId), "OWNED#");
-  const projects = await Promise.all(rows.reverse().map(({ value }) => getProject(value.id)));
+  const rows = await db.query<{ id: string }>(U(ownerId), "OWNED#", opts);
+  const projects = await Promise.all(rows.reverse().map(({ value }) => getProject(value.id, opts)));
   return projects.filter(exists).filter((p) => p.ownerId === ownerId);
 }
 

@@ -18,8 +18,13 @@ import {
  * Records are deliberately small and independent (one per paper, insight, log line…)
  * so that parallel Inngest steps never read-modify-write the same item.
  */
+type ReadOptions = {
+  /** Also see writes made a moment ago by another request. Costs twice as much to read. */
+  consistent?: boolean;
+};
+
 interface Backend {
-  get<T>(pk: string, sk: string): Promise<T | null>;
+  get<T>(pk: string, sk: string, opts?: ReadOptions): Promise<T | null>;
   /** `expiresAt` (epoch ms) lets DynamoDB TTL remove the item; readers must still check expiry. */
   put<T>(pk: string, sk: string, value: T, opts?: { expiresAt?: number }): Promise<void>;
   del(pk: string, sk: string): Promise<void>;
@@ -27,11 +32,18 @@ interface Backend {
   create<T>(pk: string, sk: string, value: T): Promise<boolean>;
   /** Delete and return the item in one atomic step, so only one caller can claim it. */
   take<T>(pk: string, sk: string): Promise<T | null>;
-  query<T>(pk: string, skPrefix?: string): Promise<{ sk: string; value: T }[]>;
+  query<T>(pk: string, skPrefix?: string, opts?: ReadOptions): Promise<{ sk: string; value: T }[]>;
   /** Number of items under a prefix, without fetching them. */
   count(pk: string, skPrefix: string): Promise<number>;
   /** Atomic numeric increments on fields inside `value` (used by the progress ledger). */
   incr(pk: string, sk: string, fields: Record<string, number>): Promise<Record<string, number>>;
+  /**
+   * Add to a counter and return the new count. With `limit`, a count that would go above it
+   * is left alone and null is returned; check and change are one atomic step.
+   */
+  bump(pk: string, sk: string, by: number, opts?: { limit?: number; expiresAt?: number }): Promise<number | null>;
+  /** The value of a `bump` counter. */
+  counter(pk: string, sk: string): Promise<number>;
 }
 
 class DynamoBackend implements Backend {
@@ -40,8 +52,10 @@ class DynamoBackend implements Backend {
   });
   constructor(private table: string) {}
 
-  async get<T>(pk: string, sk: string) {
-    const out = await this.doc.send(new GetCommand({ TableName: this.table, Key: { pk, sk } }));
+  async get<T>(pk: string, sk: string, opts: ReadOptions = {}) {
+    const out = await this.doc.send(
+      new GetCommand({ TableName: this.table, Key: { pk, sk }, ConsistentRead: opts.consistent }),
+    );
     return (out.Item?.value as T | undefined) ?? null;
   }
   async put<T>(pk: string, sk: string, value: T, opts: { expiresAt?: number } = {}) {
@@ -69,7 +83,7 @@ class DynamoBackend implements Backend {
     );
     return (out.Attributes?.value as T | undefined) ?? null;
   }
-  async query<T>(pk: string, skPrefix?: string) {
+  async query<T>(pk: string, skPrefix?: string, opts: ReadOptions = {}) {
     const items: { sk: string; value: T }[] = [];
     let ExclusiveStartKey: Record<string, unknown> | undefined;
     do {
@@ -78,6 +92,7 @@ class DynamoBackend implements Backend {
           TableName: this.table,
           KeyConditionExpression: skPrefix ? "pk = :pk AND begins_with(sk, :p)" : "pk = :pk",
           ExpressionAttributeValues: skPrefix ? { ":pk": pk, ":p": skPrefix } : { ":pk": pk },
+          ConsistentRead: opts.consistent,
           ExclusiveStartKey,
         }),
       );
@@ -126,6 +141,39 @@ class DynamoBackend implements Backend {
       }),
     );
     return (out.Attributes?.value ?? {}) as Record<string, number>;
+  }
+
+  async bump(pk: string, sk: string, by: number, opts: { limit?: number; expiresAt?: number } = {}) {
+    const { limit, expiresAt } = opts;
+    // On a row that doesn't exist yet the condition below passes whatever the limit is.
+    if (limit !== undefined && by > limit) return null;
+    try {
+      const out = await this.doc.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { pk, sk },
+          UpdateExpression: `${expiresAt ? "SET expiresAt = :e " : ""}ADD #n :by`,
+          ConditionExpression: limit === undefined ? undefined : "attribute_not_exists(#n) OR #n <= :room",
+          // A top-level attribute, because ADD can't create a field inside a map that isn't there yet.
+          ExpressionAttributeNames: { "#n": "n" },
+          ExpressionAttributeValues: {
+            ":by": by,
+            ...(expiresAt ? { ":e": Math.floor(expiresAt / 1000) } : {}),
+            ...(limit === undefined ? {} : { ":room": limit - by }),
+          },
+          ReturnValues: "ALL_NEW",
+        }),
+      );
+      return out.Attributes?.n as number;
+    } catch (e) {
+      if ((e as Error).name === "ConditionalCheckFailedException") return null;
+      throw e;
+    }
+  }
+
+  async counter(pk: string, sk: string) {
+    const out = await this.doc.send(new GetCommand({ TableName: this.table, Key: { pk, sk } }));
+    return (out.Item?.n as number | undefined) ?? 0;
   }
 }
 
@@ -254,6 +302,21 @@ class FileBackend implements Backend {
       await this.writeJson(f, next);
       return next;
     }));
+  }
+  async bump(pk: string, sk: string, by: number, opts: { limit?: number } = {}) {
+    const f = this.file(pk, sk);
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    return this.enqueue(f, () =>
+      this.exclusive(f, async () => {
+        const n = (await this.counter(pk, sk)) + by;
+        if (opts.limit !== undefined && n > opts.limit) return null;
+        await this.writeJson(f, { n });
+        return n;
+      }),
+    );
+  }
+  async counter(pk: string, sk: string) {
+    return (await this.get<{ n: number }>(pk, sk))?.n ?? 0;
   }
   async count(pk: string, skPrefix: string) {
     const names = await fs.readdir(path.join(this.root, this.enc(pk))).catch(() => []);

@@ -20,7 +20,7 @@ export const PRICING_TIERS: PricingTier[] = [
     price: "$0",
     description: "For one paper trail.",
     features: [
-      "1 research project",
+      "1 research project at a time",
       "25 papers per library",
       "Evidence graph, gaps and cited review",
       "Teams, live editing and comments",
