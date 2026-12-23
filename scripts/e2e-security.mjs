@@ -14,6 +14,7 @@ const FREE = {
   FREE_PROJECTS_PER_MONTH: "3",
   AI_DAILY_ALLOWANCE_FREE: "12",
   KLARITY_DEMO_USER_ID: `e2e-free-${RUN}`,
+  KLARITY_DEMO_USER_EMAIL: `free-${RUN}@example.test`,
 };
 const people = await startPeople(["owner", "free", "free2", "visitor"], 4371, RUN, {}, {
   free: FREE,
@@ -36,6 +37,25 @@ async function newProject(who, title = "Security test") {
   if (status !== 201) throw new Error(`project not created: ${status} ${JSON.stringify(body)}`);
   await until(who, body.project.id, (b) => b.project.status === "awaiting-approval", "library");
   return body.project.id;
+}
+
+async function accountData() {
+  console.log("\nMy data");
+  const res = await raw("free", "/api/account/export");
+  const data = await res.json();
+  check("the download is complete JSON", data.projects.length === 1 && data.projects[0].papers.length === 25, `${data.projects?.length}`);
+  check("and is saved as a file", /attachment; filename="klarity-data-/.test(res.headers.get("content-disposition") ?? ""));
+  const { activity } = (await call("free", "GET", "/api/account/activity")).body;
+  const events = activity.map((e) => e.event);
+  check("activity lists starts, deletions and the download", ["account.exported", "project.deleted", "project.created"].every((e) => events.includes(e)), events.join());
+  check("deleting needs confirmation", (await call("free", "DELETE", "/api/account", {})).status === 400);
+  const other = await raw("free", "/api/account", { method: "DELETE", headers: { "Content-Type": "application/json", Origin: "https://evil.example" }, body: '{"confirm":"delete my account"}' });
+  check("another site can't do it", other.status === 403, String(other.status));
+  const gone = await call("free", "DELETE", "/api/account", { confirm: "delete my account" });
+  check("the account is deleted", gone.status === 200, JSON.stringify(gone.body));
+  check("with its projects", (await call("free", "GET", "/api/projects")).body.projects.length === 0);
+  const again = await call("free", "POST", "/api/projects", { title: "Fresh start", question: "Does chronic microplastic exposure harm memory?" });
+  check("signing up again doesn't restore the limit", again.status === 402, String(again.status));
 }
 
 const file = (pk, sk) => `.data/${Buffer.from(pk).toString("base64url")}/${Buffer.from(sk).toString("base64url")}.json`;
@@ -207,6 +227,7 @@ try {
   const oneMore = await projectLimits();
   await aiAllowance();
   await libraryLimit();
+  await accountData();
   await oneMore();
   await contentLimits();
   const id = await newProject("owner");

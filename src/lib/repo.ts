@@ -199,6 +199,8 @@ export async function saveMember(projectId: string, member: ProjectMember) {
 export async function removeMember(projectId: string, userId: string) {
   await db.del(P(projectId), `MEMBER#${userId}`);
   await db.del(U(userId), `PROJECT#${projectId}`);
+  // What they wrote stays behind with their name, so remember where, in case they delete their account.
+  await db.put(U(userId), `LEFT#${projectId}`, { projectId });
   const mine = (await listAssignments(projectId)).filter((a) => a.userId === userId);
   await Promise.all(mine.map((a) => assignPaper(projectId, a.paperId, null)));
 }

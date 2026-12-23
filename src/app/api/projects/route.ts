@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { CreateProjectInput, ProjectSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { createWithinLimits, QuotaExceededError } from "@/lib/limits";
 import { runtimeMode, startProject } from "@/lib/runtime";
 import { guard } from "@/lib/security";
-import { currentUserId } from "@/lib/auth";
+import { currentUser, currentUserId } from "@/lib/auth";
+import { carryOverUse } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +17,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const userId = await currentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = user.id;
   const blocked = guard(req, "projects:create", 10);
   if (blocked) return blocked;
 
@@ -53,6 +56,7 @@ export async function POST(req: NextRequest) {
     runtime: runtimeMode(),
   });
 
+  await carryOverUse(user);
   try {
     await createWithinLimits({ ...project, ownerId: userId });
   } catch (e) {
@@ -65,6 +69,7 @@ export async function POST(req: NextRequest) {
     throw e;
   }
   await repo.log(project.id, "api", "Project created");
+  await audit("project.created", { accountId: userId, actorId: userId, projectId: project.id });
   await startProject(project.id);
 
   const fresh = (await repo.getProject(project.id)) ?? project;

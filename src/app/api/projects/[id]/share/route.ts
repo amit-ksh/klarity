@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { CreateShareInput, ShareLinkSchema, UpdateShareInput } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       : null,
   });
   await repo.saveShareLink(link);
+  await audit("share.created", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { permission } });
   const roleLabel =
     permission === "edit" ? "edit-access" : permission === "comment" ? "comment" : "read-only";
   await repo.log(id, "share", `Created a ${roleLabel} share link`, { level: "info" });
@@ -74,6 +76,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     permission: parsed.data.permission,
   });
   if (!link) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  await audit("share.changed", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { permission: link.permission } });
   return NextResponse.json({ shareLink: link });
 }
 
@@ -88,6 +91,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 });
   const removed = await repo.deleteShareLink(id, token);
   if (!removed) return NextResponse.json({ error: "Share link not found" }, { status: 404 });
+  await audit("share.revoked", { accountId: access.billingId, actorId: access.userId, projectId: id });
   await repo.log(id, "share", "Revoked a share link", { level: "info" });
   return NextResponse.json({ revoked: true });
 }

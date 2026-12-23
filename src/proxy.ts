@@ -14,6 +14,7 @@ const PROTECTED = [
   /^\/api\/invites(?:\/|$)/,
   /^\/api\/notifications(?:\/|$)/,
   /^\/api\/connections(?:\/|$)/,
+  /^\/api\/account(?:\/|$)/,
 ];
 
 const isProtected = (pathname: string) =>
@@ -57,6 +58,8 @@ export const config = {
     "/api/billing/:path*",
     "/invite/:path*",
     "/api/invites/:path*",
+    "/api/account",
+    "/api/account/:path*",
     "/api/connections",
     "/api/connections/:path*",
     "/api/notifications",

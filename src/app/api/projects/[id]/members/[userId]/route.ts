@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { displayName, getProjectAccess } from "@/lib/access";
 import * as repo from "@/lib/repo";
 import { UpdateMemberInput } from "@/lib/schemas";
@@ -27,6 +28,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   const member = await repo.setMemberRole(id, userId, parsed.data.role);
   if (!member) return NextResponse.json({ error: "Member not found" }, { status: 404 });
+  await audit("member.role", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { member: userId, role: member.role } });
   await repo.log(id, "team", `Changed ${member.name} to ${member.role}`, { primitive: "api" });
   return NextResponse.json({ member });
 }
@@ -48,6 +50,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const member = await repo.getMember(id, userId);
   if (!member) return NextResponse.json({ error: "Member not found" }, { status: 404 });
   await repo.removeMember(id, userId);
+  await audit("member.removed", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { member: userId } });
   await repo.log(
     id,
     "team",

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { z } from "zod";
 import { CITATION_STYLES } from "@/lib/citation-style";
 import { bundleFor, getProjectAccess } from "@/lib/access";
@@ -53,5 +54,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (access.response) return access.response;
   await repo.deleteProject(id);
   await projectDeleted(id);
+  await audit("project.deleted", { accountId: access.billingId, actorId: access.userId, projectId: id });
   return NextResponse.json({ ok: true, id });
 }

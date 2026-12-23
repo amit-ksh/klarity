@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { displayName, getProjectAccess } from "@/lib/access";
 import * as repo from "@/lib/repo";
 import { CreateInviteInput, type ProjectInvite } from "@/lib/schemas";
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     expiresAt: new Date(now + INVITE_TTL_MS).toISOString(),
   };
   await repo.saveInvite(invite);
+  await audit("invite.created", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { role: invite.role } });
   await repo.log(id, "team", `Created an invite (${invite.role})`, { primitive: "api" });
   return NextResponse.json({ invite }, { status: 201 });
 }
@@ -78,5 +80,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!(await repo.deleteInvite(id, token))) {
     return NextResponse.json({ error: "Invite not found" }, { status: 404 });
   }
+  await audit("invite.revoked", { accountId: access.billingId, actorId: access.userId, projectId: id });
   return NextResponse.json({ revoked: true });
 }

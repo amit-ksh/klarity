@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useAuthUser } from "@/components/auth/AuthProvider";
 import { Suspense, useEffect, useState } from "react";
-import { clearProfile, defaultProfile, useProfile } from "@/lib/profile";
+import { useProfile } from "@/lib/profile";
 import { Button, Panel, Tag } from "@/components/ui";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 import { AvatarUploader } from "@/components/settings/AvatarUploader";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { YourData } from "@/components/settings/YourData";
 import { ReferenceManagers } from "@/components/settings/ReferenceManagers";
 
 export default function SettingsPage() {
@@ -23,12 +24,6 @@ export default function SettingsPage() {
     save(form);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2_000);
-  }
-
-  function reset() {
-    clearProfile();
-    setForm(defaultProfile);
-    setSaved(false);
   }
 
   const input =
@@ -66,7 +61,7 @@ export default function SettingsPage() {
 
       <AvatarUploader />
 
-      <Panel title="Account" subtitle="Managed by Amplify Auth" className="mt-4">
+      <Panel title="Account" subtitle="How you sign in" className="mt-4">
         <p className="text-sm text-fg">{user?.name || "Signed-in researcher"}</p>
         <p className="mt-1 text-sm text-muted">{user?.email ?? "No email address"}</p>
         <Link
@@ -87,15 +82,7 @@ export default function SettingsPage() {
         <BillingPanel />
       </div>
 
-      <Panel title="Privacy & data" subtitle="Demo workspace" className="mt-4">
-        <p className="text-sm leading-6 text-muted">
-          Projects and research data live in the deployed workspace. This local workspace name is
-          stored in this browser. PostHog analytics is anonymous and does not capture research text.
-        </p>
-        <Button variant="danger" size="sm" className="mt-4" onClick={reset}>
-          Clear local workspace name
-        </Button>
-      </Panel>
+      <YourData />
 
       <Panel title="Guided tour" subtitle="Walk through every screen and action" className="mt-4">
         <p className="text-sm leading-6 text-muted">

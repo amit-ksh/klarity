@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { displayName } from "@/lib/access";
 import { currentUser } from "@/lib/auth";
 import * as repo from "@/lib/repo";
@@ -51,6 +52,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     email: user.email ?? null,
     role: invite.role,
     addedAt: new Date().toISOString(),
+  });
+  await audit("member.joined", {
+    accountId: project.ownerId ?? user.id,
+    actorId: user.id,
+    projectId: project.id,
+    detail: { role: invite.role },
   });
   await repo.log(project.id, "team", `${displayName(user)} joined as ${invite.role}`, {
     primitive: "api",

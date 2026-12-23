@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import * as repo from "@/lib/repo";
 import { getProjectAccess } from "@/lib/access";
 import { MARK, resolveReferences, styleDraft } from "@/lib/citation-style";
@@ -43,6 +44,7 @@ async function exportDraft(
     repo.listPapers(id),
   ]);
   const base = slug(project.title);
+  await audit("project.exported", { accountId: access.billingId, actorId: access.userId, projectId: id, detail: { format: format.slice(0, 10) } });
 
   if (format === "bib") return file(toBibtex(papers), "application/x-bibtex; charset=utf-8", `${base}.bib`);
   if (format === "ris") {
