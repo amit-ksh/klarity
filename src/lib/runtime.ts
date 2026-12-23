@@ -1,7 +1,7 @@
 import "server-only";
 import { inngest } from "@/inngest/client";
 import { EV } from "@/inngest/events";
-import { refundEmptyStart } from "./limits";
+import { changingLibrary, refundEmptyStart } from "./limits";
 import * as repo from "./repo";
 import * as pipe from "./pipeline";
 import type { ReviewVariant } from "./pipeline";
@@ -207,18 +207,20 @@ export async function writePaper(projectId: string): Promise<RuntimeMode> {
 export async function ingestPapers(
   projectId: string,
   papers: Paper[],
-): Promise<{ added: Paper[]; skipped: number; runtime: RuntimeMode }> {
+): Promise<{ added: Paper[]; skipped: number; overLimit: number; runtime: RuntimeMode }> {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const { added, skipped } = await pipe.addToLibrary(projectId, papers);
-  if (!added.length) return { added, skipped, runtime: runtimeMode() };
+  const { added, skipped, overLimit } = await changingLibrary(project, (room) =>
+    pipe.addToLibrary(projectId, papers, room),
+  );
+  if (!added.length) return { added, skipped, overLimit, runtime: runtimeMode() };
 
   if (runtimeMode() === "inngest" && project.runtime === "inngest") {
     try {
       for (const paper of added) {
         await inngest.send({ name: EV.paperAnalyze, data: { projectId, paperId: paper.id } });
       }
-      return { added, skipped, runtime: "inngest" };
+      return { added, skipped, overLimit, runtime: "inngest" };
     } catch (e) {
       console.warn("[runtime] Inngest send failed for explore ingest, falling back to inline:", (e as Error).message);
     }
@@ -226,7 +228,7 @@ export async function ingestPapers(
   void pipe.analyzeAll(project, added).catch((e) => {
     console.warn("[runtime] explore analysis failed:", (e as Error).message);
   });
-  return { added, skipped, runtime: "inline" };
+  return { added, skipped, overLimit, runtime: "inline" };
 }
 
 /** Force a monitor check now (inline) or ask Inngest to run one. */

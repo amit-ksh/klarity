@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { authBypass, currentUser } from "@/lib/auth";
 import { paddleServer, proPriceId } from "@/lib/paddle";
+import { getEntitlement } from "@/lib/billing";
 import * as repo from "@/lib/repo";
 import { guard } from "@/lib/security";
 
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
   const parsed = CheckoutInput.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "interval must be month or year" }, { status: 400 });
+  }
+  // A second subscription would charge them twice for the same thing.
+  if ((await repo.listSubscriptions(userId)).length && (await getEntitlement(userId)).plan === "pro") {
+    return NextResponse.json({ error: "You already have Pro. You can manage it in Settings." }, { status: 409 });
   }
   const priceId = proPriceId(parsed.data.interval);
   if (!priceId) {

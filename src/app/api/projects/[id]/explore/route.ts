@@ -4,6 +4,7 @@ import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 import { searchLiterature, SourceRateLimited } from "@/lib/sources";
 import { titleKey, urlKey } from "@/lib/pipeline";
+import { LIBRARY_FULL, paperRoom, QuotaExceededError } from "@/lib/limits";
 import { ingestPapers } from "@/lib/runtime";
 import * as repo from "@/lib/repo";
 import { ExploreIngestInput, type Paper } from "@/lib/schemas";
@@ -76,14 +77,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  const spent = await spendAi(access.billingId, "paper", parsed.data.papers.length);
+  const room = await paperRoom(access.project);
+  if (!room) return NextResponse.json({ error: LIBRARY_FULL, code: "upgrade_required" }, { status: 402 });
+  const spent = await spendAi(access.billingId, "paper", Math.min(room, parsed.data.papers.length));
   if (spent) return spent;
 
-  const result = await ingestPapers(id, parsed.data.papers as Paper[]);
+  let result;
+  try {
+    result = await ingestPapers(id, parsed.data.papers as Paper[]);
+  } catch (e) {
+    if (e instanceof QuotaExceededError) return NextResponse.json({ error: e.message }, { status: e.status });
+    throw e;
+  }
   return NextResponse.json(
     {
       added: result.added.length,
       skipped: result.skipped,
+      overLimit: result.overLimit,
       papers: result.added,
       runtime: result.runtime,
     },

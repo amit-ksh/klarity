@@ -260,6 +260,8 @@ export const getPaper = (projectId: string, paperId: string) =>
 export const listPapers = async (projectId: string) =>
   (await db.query<Paper>(P(projectId), "PAPER#")).map((r) => r.value);
 
+export const countPapers = (projectId: string) => db.count(P(projectId), "PAPER#");
+
 export const saveInsight = (projectId: string, insight: PaperInsight) =>
   db.put(P(projectId), `INSIGHT#${insight.paperId}`, insight);
 export const listInsights = async (projectId: string) =>

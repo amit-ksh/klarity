@@ -105,7 +105,9 @@ export const urlKey = (url: string | null | undefined) =>
 export async function addToLibrary(
   projectId: string,
   incoming: Paper[],
-): Promise<{ added: Paper[]; skipped: number }> {
+  /** Places left in the library; papers beyond that are left out. */
+  room = Infinity,
+): Promise<{ added: Paper[]; skipped: number; overLimit: number }> {
   const existing = await repo.listPapers(projectId);
   const ids = new Set(existing.map((p) => p.id));
   const titles = new Set(existing.map((p) => titleKey(p.title)));
@@ -113,11 +115,16 @@ export async function addToLibrary(
 
   const added: Paper[] = [];
   let skipped = 0;
+  let overLimit = 0;
   for (const raw of incoming) {
     const title = titleKey(raw.title);
     const url = urlKey(raw.url);
     if (!title || ids.has(raw.id) || titles.has(title) || (url && urls.has(url))) {
       skipped++;
+      continue;
+    }
+    if (added.length >= room) {
+      overLimit++;
       continue;
     }
     ids.add(raw.id);
@@ -145,7 +152,7 @@ export async function addToLibrary(
       { primitive: "api" },
     );
   }
-  return { added, skipped };
+  return { added, skipped, overLimit };
 }
 
 export async function initProgress(projectId: string, total: number) {
@@ -324,11 +331,7 @@ export async function writeReviewStep(
 }
 
 export async function finalizeProject(projectId: string, review: Review) {
-  const project = await repo.getProject(projectId);
-  const entitlement = project?.ownerId ? await getEntitlement(project.ownerId) : null;
-  if (!entitlement || entitlement.plan === "pro") {
-    await startMonitorState(projectId);
-  }
+  await startMonitorState(projectId);
   // Last, so that a project that says it is ready has everything in place.
   await repo.updateProject(projectId, { status: "ready" });
   return review;
@@ -410,7 +413,13 @@ function intervalMs(spec: string): number {
   return n * (m[2] === "s" ? 1_000 : m[2] === "m" ? 60_000 : m[2] === "h" ? 3_600_000 : 86_400_000);
 }
 
+/** The monitor is a Pro feature. Free projects and expired plans keep what it found but aren't checked. */
+async function monitorAllowed(project: Project | null) {
+  return !project?.ownerId || (await getEntitlement(project.ownerId)).limits.monitor;
+}
+
 export async function startMonitorState(projectId: string) {
+  if (!(await monitorAllowed(await repo.getProject(projectId)))) return null;
   const cur = await repo.getMonitor(projectId);
   const state: MonitorState = {
     active: true,
@@ -435,6 +444,11 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
   if (!project) throw new Error(`Project ${projectId} not found`);
   const existing = new Set((await repo.listPapers(projectId)).map((p) => p.id));
   const monitor = await repo.getMonitor(projectId);
+  // Asked every time, because plans end. The schedule keeps running, so it resumes after an upgrade.
+  if (!(await monitorAllowed(project))) {
+    if (monitor?.active) await repo.saveMonitor(projectId, { ...monitor, active: false, nextCheckAt: null });
+    return { newPapers: [] };
+  }
   const lastCheckedAt = monitor?.lastCheckedAt ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
 
   const { papers } = await searchLiterature(project.question, {

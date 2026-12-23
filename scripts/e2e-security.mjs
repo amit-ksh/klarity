@@ -113,9 +113,31 @@ async function aiAllowance() {
   check("settings show the use", body.usage?.ai.used === 12 && body.usage?.ai.limit === 12 && body.usage?.projects.used === 3, JSON.stringify(body.usage));
 }
 
+async function libraryLimit() {
+  console.log("\nLibrary limit (Free account, 25 papers)");
+  const { id } = (await call("free", "GET", "/api/projects")).body.projects[0];
+  await until("free", id, (b) => b.project.status === "ready", "review");
+  const papers = async () => (await call("free", "GET", `/api/projects/${id}`)).body.papers.length;
+  const before = await papers();
+  const send = (tag, count) =>
+    call("free", "POST", `/api/projects/${id}/papers/import`, {
+      format: "bibtex",
+      text: Array.from({ length: count }, (_, i) => `@article{${tag}${i},\n  title = {Reference ${tag} ${i}},\n  author = {Doe, Jane},\n  year = {2020}\n}`).join("\n"),
+    });
+  const both = await Promise.all([send("a", 10), send("b", 10)]);
+  const after = await papers();
+  check("two imports at once stop at 25", after === 25, `${before} before, ${after} after`);
+  check("says how many were left out", both.reduce((n, r) => n + (r.body.overLimit ?? 0), 0) === before + 20 - 25, JSON.stringify(both.map((r) => r.body.overLimit)));
+  const full = await send("c", 1);
+  check("a full library asks for Pro", full.status === 402 && full.body.code === "upgrade_required", String(full.status));
+  const explore = await call("free", "POST", `/api/projects/${id}/explore`, { papers: [{ id: "W1", source: "openalex", title: "Another paper" }] });
+  check("Explore respects it too", explore.status === 402, String(explore.status));
+}
+
 try {
   const oneMore = await projectLimits();
   await aiAllowance();
+  await libraryLimit();
   await oneMore();
   const id = await newProject("owner");
   await images(id);

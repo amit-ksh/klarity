@@ -17,7 +17,7 @@ function describe(r: SyncResult) {
     r.failed && `${papers(r.failed)} could not be sent`,
   ].filter(Boolean);
   const text = parts.length ? parts.join(", ") : "everything was already up to date";
-  return `Synced: ${text}.${r.remaining ? ` ${r.remaining} more to import; sync again to continue.` : ""}`;
+  return `Synced: ${text}.${r.remaining ? ` ${r.remaining} more to import; sync again to continue.` : ""}${r.overLimit ? ` ${papers(r.overLimit)} left out: the library is full on the Free plan.` : ""}`;
 }
 
 export function ReferenceSync({ bundle, onChanged }: { bundle: ProjectBundle; onChanged: () => void }) {

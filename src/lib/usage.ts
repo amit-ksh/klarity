@@ -54,20 +54,31 @@ export const used = async (accountId: string, meter: string, period: Period) =>
 
 const LOCK_MS = 20_000;
 
-/** Run `fn` while no other request of this account does the same. Returns null if one is. */
-export async function oneAtATime<T>(accountId: string, name: string, fn: () => Promise<T>): Promise<T | null> {
-  const sk = `LOCK#${name}`;
-  const lock = { until: Date.now() + LOCK_MS };
-  if (!(await db.create(PK(accountId), sk, lock))) {
-    const held = await db.get<typeof lock>(PK(accountId), sk);
-    if (held && held.until > Date.now()) return null;
-    // A server that stopped halfway leaves its lock behind.
-    await db.del(PK(accountId), sk);
-    if (!(await db.create(PK(accountId), sk, lock))) return null;
+/**
+ * Run `fn` while no other request of this account does the same. Returns null if one is,
+ * after waiting `waitMs` for it to finish.
+ */
+export async function oneAtATime<T>(accountId: string, name: string, fn: () => Promise<T>, waitMs = 0): Promise<T | null> {
+  const giveUp = Date.now() + waitMs;
+  for (;;) {
+    if (await lock(accountId, name)) break;
+    if (Date.now() >= giveUp) return null;
+    await new Promise((r) => setTimeout(r, 100));
   }
   try {
     return await fn();
   } finally {
-    await db.del(PK(accountId), sk);
+    await db.del(PK(accountId), LOCK(name));
   }
+}
+
+const LOCK = (name: string) => `LOCK#${name}`;
+async function lock(accountId: string, name: string): Promise<boolean> {
+  const mine = { until: Date.now() + LOCK_MS };
+  if (await db.create(PK(accountId), LOCK(name), mine)) return true;
+  const held = await db.get<typeof mine>(PK(accountId), LOCK(name));
+  if (held && held.until > Date.now()) return false;
+  // A server that stopped halfway leaves its lock behind.
+  await db.del(PK(accountId), LOCK(name));
+  return db.create(PK(accountId), LOCK(name), mine);
 }

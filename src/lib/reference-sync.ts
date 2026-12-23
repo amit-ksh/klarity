@@ -12,6 +12,7 @@ import {
   type ZoteroCredential,
 } from "./reference-managers";
 import { spendAiUpTo } from "./ai-allowance";
+import { paperRoom } from "./limits";
 import * as repo from "./repo";
 import { ingestPapers } from "./runtime";
 import { PaperSchema, type Paper, type Project, type ReferenceLink, type ReferenceProvider } from "./schemas";
@@ -80,6 +81,8 @@ export type SyncResult = {
   failed: number;
   /** items left for the next sync */
   remaining: number;
+  /** items that don't fit in the plan's library */
+  overLimit: number;
 };
 
 const toPaper = (item: ExternalItem): Paper =>
@@ -127,7 +130,9 @@ export async function syncReferences(project: Project, link: ReferenceLink): Pro
       else fresh.push(item);
     }
 
-    const affordable = fresh.length ? await spendAiUpTo(project.ownerId ?? link.userId, "paper", Math.min(fresh.length, MAX_IMPORT)) : 0;
+    const room = fresh.length ? await paperRoom(project) : Infinity;
+    const wanted = Math.min(fresh.length, MAX_IMPORT, room);
+    const affordable = wanted ? await spendAiUpTo(project.ownerId ?? link.userId, "paper", wanted) : 0;
     const batch = fresh.slice(0, affordable).map((item) => ({ item, paper: toPaper(item) }));
     const { added } = batch.length ? await ingestPapers(project.id, batch.map((b) => b.paper)) : { added: [] };
     const accepted = new Set(added.map((p) => p.id));
@@ -154,7 +159,8 @@ export async function syncReferences(project: Project, link: ReferenceLink): Pro
       imported: added.length,
       exported,
       failed: missing.length - exported,
-      remaining: fresh.length - batch.length,
+      remaining: Math.max(0, Math.min(fresh.length, room) - batch.length),
+      overLimit: Math.max(0, fresh.length - room),
     };
     await saveLink(project.id, { ...link, lastSyncAt: new Date().toISOString() });
     await repo.log(

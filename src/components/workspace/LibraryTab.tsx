@@ -231,10 +231,11 @@ function ReferenceImport({
       const data = (await res.json().catch(() => ({}))) as {
         imported?: number;
         skipped?: number;
+        overLimit?: number;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? "Import failed");
-      setMessage(`Imported ${data.imported ?? 0} references${data.skipped ? ` · ${data.skipped} duplicates skipped` : ""}.`);
+      setMessage(`Imported ${data.imported ?? 0} references${data.skipped ? ` · ${data.skipped} duplicates skipped` : ""}${data.overLimit ? ` · ${data.overLimit} left out: the library is full on the Free plan` : ""}.`);
       setText("");
       onImported();
     } catch (err) {

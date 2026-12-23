@@ -113,10 +113,13 @@ export function ExploreTab({
       const data = (await res.json().catch(() => ({}))) as {
         added?: number;
         skipped?: number;
+        overLimit?: number;
+        papers?: { id: string }[];
         error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? "Could not add papers");
-      const addedIds = new Set(fresh.map((p) => p.id));
+      const overLimit = data.overLimit ?? 0;
+      const addedIds = new Set((overLimit ? (data.papers ?? []) : fresh).map((p) => p.id));
       setResults((prev) =>
         prev ? prev.map((p) => (addedIds.has(p.id) ? { ...p, inLibrary: true } : p)) : prev,
       );
@@ -125,7 +128,7 @@ export function ExploreTab({
       const skipped = data.skipped ?? 0;
       setMessage(
         added > 0
-          ? `Added ${added} paper${added === 1 ? "" : "s"} to the library — analysing now.${skipped ? ` ${skipped} duplicate${skipped === 1 ? "" : "s"} skipped.` : ""}`
+          ? `Added ${added} paper${added === 1 ? "" : "s"} to the library — analysing now.${skipped ? ` ${skipped} duplicate${skipped === 1 ? "" : "s"} skipped.` : ""}${overLimit ? ` ${overLimit} left out: the library is full on the Free plan.` : ""}`
           : "Those papers are already in the library.",
       );
       onIngested();

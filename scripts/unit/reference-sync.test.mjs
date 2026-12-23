@@ -53,17 +53,17 @@ test("Zotero: both directions, and a second sync changes nothing", async () => {
     { key: "N", data: { itemType: "note" } },
     zItem("Z4", "Only in Zotero"),
   ];
-  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 1, exported: 1, failed: 0, remaining: 0 });
+  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 1, exported: 1, failed: 0, remaining: 0, overLimit: 0 });
   const got = (await repo.listPapers("z1")).find((p) => p.title === "Only in Zotero");
   assert.deepEqual([got.year, got.venue, got.authors, got.url], [2021, "Nature", ["A B"], "https://doi.org/10.1000/ccc"]);
   const sent = fake.state.zotero.find((i) => i.key.startsWith("NEW")).data;
   assert.deepEqual(sent.creators[0], { creatorType: "author", firstName: "Jane Q.", lastName: "Doe" });
   assert.ok(sent.DOI === "10.1000/aaa" && sent.collections[0] === "COLL");
-  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 0, exported: 0, failed: 0, remaining: 0 });
+  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 0, exported: 0, failed: 0, remaining: 0, overLimit: 0 });
 
   fake.state.zotero = fake.state.zotero.filter((i) => !i.key.startsWith("NEW"));
   fake.state.zotero[0].data.title = "Renamed there";
-  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 0, exported: 0, failed: 0, remaining: 0 }, "removed items are not sent back, renamed ones not duplicated");
+  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 0, exported: 0, failed: 0, remaining: 0, overLimit: 0 }, "removed items are not sent back, renamed ones not duplicated");
   assert.ok(!fake.state.requests.some((r) => /^(DELETE|PUT|PATCH)/.test(r)), "never deletes or changes anything");
   await repo.deleteProject("z1");
   assert.ok(![...store.items.keys()].some((k) => k.startsWith("REFPAIRS#z1")));
@@ -71,9 +71,16 @@ test("Zotero: both directions, and a second sync changes nothing", async () => {
 
 test("large collections come in parts; refused papers are reported", async () => {
   const project = await make("z2");
+  fake.state.zotero = Array.from({ length: 30 }, (_, i) => zItem(`B${i}`, `Bulk paper number ${i}`));
+  const free = await sync.syncReferences(project, link("zotero", "COLL"));
+  assert.deepEqual([free.imported, free.remaining, free.overLimit], [25, 0, 5], "Free libraries stop at 25");
+  await repo.deleteProject("z2");
+  await repo.createProject(project);
+  // Pro from here on
+  await store.put("BILLING#ana", "SUBSCRIPTION#s", { id: "s", status: "active", productId: null, priceId: null, currentPeriodEnd: null });
   await repo.savePaper("z2", paper("bad", "refuse me"));
   fake.state.zotero = Array.from({ length: 60 }, (_, i) => zItem(`B${i}`, `Bulk paper number ${i}`));
-  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 50, exported: 0, failed: 1, remaining: 10 });
+  assert.deepEqual(await sync.syncReferences(project, link("zotero", "COLL")), { imported: 50, exported: 0, failed: 1, remaining: 10, overLimit: 0 });
   assert.equal((await sync.syncReferences(project, link("zotero", "COLL"))).imported, 10);
 });
 
@@ -86,13 +93,13 @@ test("Mendeley: refreshes the sign-in, survives a filing failure, no duplicates"
   fake.state.folder = new Set(["in"]);
   fake.state.failFolder = 1;
   const result = await sync.syncReferences(project, link("mendeley", "F"));
-  assert.deepEqual(result, { imported: 1, exported: 2, failed: 0, remaining: 0 });
+  assert.deepEqual(result, { imported: 1, exported: 2, failed: 0, remaining: 0, overLimit: 0 });
   assert.equal(fake.state.refreshed, 1);
   const papers = await repo.listPapers("m1");
   assert.ok(!papers.some((p) => p.title === "Elsewhere in library"), "only the chosen folder");
   assert.equal(papers.find((p) => p.title === "In folder").url, null, "unsafe links are dropped");
   assert.equal(fake.state.folder.size, 3);
-  assert.deepEqual(await sync.syncReferences(project, link("mendeley", "F")), { imported: 0, exported: 0, failed: 0, remaining: 0 });
+  assert.deepEqual(await sync.syncReferences(project, link("mendeley", "F")), { imported: 0, exported: 0, failed: 0, remaining: 0, overLimit: 0 });
   assert.equal(fake.state.mendeley.length, 4);
 });
 

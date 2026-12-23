@@ -12,6 +12,7 @@ Done:
 - `POST /api/billing/webhook` verifies `Paddle-Signature`, syncs subscriptions/customers into DynamoDB, and is idempotent/order-safe.
 - `GET /api/billing` returns plan, subscription and limits.
 - `POST /api/billing/portal` returns a Paddle customer portal URL, with subscription management-URL fallback.
+- Free libraries stop at 25 papers (import, Explore and sync); the monitor checks the plan before every run; only Klarity Pro prices count as Pro.
 - Free/Pro gates: one project at a time on Free, up to 3 started a month (deleted ones count, `FREE_PROJECTS_PER_MONTH`); full-text PDFs, CSV analysis, full manuscript and monitor on Pro.
 - Billing panel in Settings; monthly/annual upgrade buttons on the landing page.
 - Billing E2E: `npm run test:e2e:billing` (13 checks).

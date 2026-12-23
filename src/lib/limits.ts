@@ -1,5 +1,5 @@
 import "server-only";
-import { getEntitlement } from "./billing";
+import { FREE_LIMITS, getEntitlement } from "./billing";
 import * as repo from "./repo";
 import type { Plan, Project } from "./schemas";
 import { giveBack, oneAtATime, periodEnd, use, used } from "./usage";
@@ -30,6 +30,21 @@ export const projectLimits = () => ({
   /** Free has one project at a time. This is how many may be started, deleted ones included. */
   freeProjectsPerMonth: num(process.env.FREE_PROJECTS_PER_MONTH, 3),
 });
+
+/** How many more papers the plan of the project's owner allows. Infinity on Pro. */
+export async function paperRoom(project: Project): Promise<number> {
+  const max = project.ownerId ? (await getEntitlement(project.ownerId)).limits.maxPapers : null;
+  return max === null ? Infinity : Math.max(0, max - (await repo.countPapers(project.id)));
+}
+
+/** Change a library while nobody else does, so that two imports can't share the last free places. */
+export async function changingLibrary<T>(project: Project, fn: (room: number) => Promise<T>): Promise<T> {
+  const done = await oneAtATime(`library-${project.id}`, "add", async () => ({ value: await fn(await paperRoom(project)) }), 8_000);
+  if (!done) throw new QuotaExceededError("Papers are being added to this project already. Try again in a moment.", 429, undefined, 5);
+  return done.value;
+}
+
+export const LIBRARY_FULL = `Free libraries hold ${FREE_LIMITS.maxPapers} papers, and this one is full. Upgrade to Pro for unlimited papers.`;
 
 const seconds = (until: Date) => Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
 const STARTS = "project-starts";

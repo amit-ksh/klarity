@@ -112,6 +112,7 @@ class DynamoBackend implements Backend {
           KeyConditionExpression: "pk = :pk AND begins_with(sk, :p)",
           ExpressionAttributeValues: { ":pk": pk, ":p": skPrefix },
           Select: "COUNT",
+          ConsistentRead: true, // plan limits count right after writing
           ExclusiveStartKey,
         }),
       );
