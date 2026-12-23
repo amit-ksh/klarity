@@ -24,8 +24,7 @@ export async function GET(
     headers: {
       "Content-Type": asset.mime,
       "Cache-Control": "private, max-age=300",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      // next.config.ts adds the sandbox policy and nosniff to every API response
     },
   });
 }

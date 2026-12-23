@@ -5,7 +5,8 @@
  */
 import { spawn } from "node:child_process";
 
-export async function startPeople(names, firstPort, run) {
+/** `env` adds settings for every server; `envOf` for one person's. */
+export async function startPeople(names, firstPort, run, env = {}, envOf = {}) {
   const servers = [];
   const idOf = (who) => `e2e-${who}-${run}`;
   const base = (who) => `http://localhost:${firstPort + names.indexOf(who)}`;
@@ -27,6 +28,8 @@ export async function startPeople(names, firstPort, run) {
           MAX_ACTIVE_PROJECTS: "0",
           KLARITY_DEMO_USER_ID: idOf(who),
           KLARITY_DEMO_USER_NAME: who,
+          ...env,
+          ...envOf[who],
         },
       }),
     );
@@ -40,6 +43,9 @@ export async function startPeople(names, firstPort, run) {
     }
     throw new Error("server did not start (run `npm run build` first)");
   }
+
+  /** A plain fetch, for headers and form data. */
+  const raw = (who, url, init) => fetch(base(who) + url, init);
 
   async function call(who, method, url, body) {
     const res = await fetch(base(who) + url, {
@@ -67,7 +73,7 @@ export async function startPeople(names, firstPort, run) {
     stop();
     throw e;
   }
-  return { idOf, call, until, stop };
+  return { idOf, call, raw, until, stop };
 }
 
 export function checker() {

@@ -39,6 +39,7 @@ async function main() {
   check("health 200", health.res.status === 200 && health.body.ok === true);
   check("storage dynamodb", health.body.storage === "dynamodb", health.body.storage);
   check("runtime inngest", health.body.runtime === "inngest", health.body.runtime);
+  check("API responses are sandboxed", /(^|; )sandbox(;|$)/.test(health.res.headers.get("content-security-policy") ?? ""));
   check("fixtures off", health.body.fixtures === false, String(health.body.fixtures));
   check("auth configured", health.body.auth === true, String(health.body.auth));
   check("billing configured", health.body.billing === true, String(health.body.billing));

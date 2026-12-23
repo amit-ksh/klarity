@@ -35,6 +35,13 @@ const csp = [
   ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
+/**
+ * API responses are data and are never meant to be opened as a page. Uploaded SVGs are
+ * among them and may contain scripts, so nothing in here may run or reach Klarity's origin.
+ * The headers below replace those a route sets itself, which is why this lives here.
+ */
+const apiCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox";
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -60,7 +67,11 @@ const nextConfig: NextConfig = {
     AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      // The last match wins for a header that is set twice.
+      { source: "/api/(.*)", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
+    ];
   },
 };
 

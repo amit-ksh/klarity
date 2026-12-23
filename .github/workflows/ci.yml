@@ -67,6 +67,9 @@ jobs:
       - name: E2E — embedded figures and exports (own servers)
         run: npm run test:e2e:embeds
 
+      - name: E2E — security and abuse checks (own servers)
+        run: npm run test:e2e:security
+
       - name: E2E — analysis cache (fake LLM, own server)
         run: npm run test:e2e:cache
 
