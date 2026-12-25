@@ -39,7 +39,7 @@ export default $config({
         KLARITY_RUNTIME: "inngest",
         KLARITY_FIXTURES: "0",
         LLM_BASE_URL: process.env.LLM_BASE_URL ?? "https://api.fireworks.ai/inference/v1",
-        LLM_MODEL: process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash",
+        LLM_MODEL: process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash-1214",
         LLM_API_KEY: llmApiKey.value,
         OPENALEX_API_KEY: openAlexKey.value,
         INNGEST_EVENT_KEY: inngestEventKey.value,
