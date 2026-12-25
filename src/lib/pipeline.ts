@@ -439,15 +439,24 @@ export async function startMonitorState(projectId: string) {
   return state;
 }
 
-export async function monitorCheck(projectId: string): Promise<{ newPapers: Paper[] }> {
+/** Finished projects of an account whose plan includes the monitor, but that have no schedule running. */
+export async function projectsToMonitor(ownerId: string): Promise<string[]> {
+  if (!(await getEntitlement(ownerId)).limits.monitor) return [];
+  const ready = (await repo.listOwnedProjects(ownerId)).filter((p) => p.status === "ready");
+  const monitors = await Promise.all(ready.map((p) => repo.getMonitor(p.id)));
+  return ready.filter((_, i) => !monitors[i]?.active).map((p) => p.id);
+}
+
+/** `stopped` means there is nothing to check any more, so the schedule should end: the project is gone or the plan doesn't include the monitor. */
+export async function monitorCheck(projectId: string): Promise<{ newPapers: Paper[]; stopped?: true }> {
   const project = await repo.getProject(projectId);
-  if (!project) throw new Error(`Project ${projectId} not found`);
+  if (!project) return { newPapers: [], stopped: true }; // deleted
   const existing = new Set((await repo.listPapers(projectId)).map((p) => p.id));
   const monitor = await repo.getMonitor(projectId);
-  // Asked every time, because plans end. The schedule keeps running, so it resumes after an upgrade.
+  // Asked every time, because plans end. An upgrade starts the schedule again (runtime.ts, startMonitors).
   if (!(await monitorAllowed(project))) {
     if (monitor?.active) await repo.saveMonitor(projectId, { ...monitor, active: false, nextCheckAt: null });
-    return { newPapers: [] };
+    return { newPapers: [], stopped: true };
   }
   const lastCheckedAt = monitor?.lastCheckedAt ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
 

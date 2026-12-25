@@ -2,6 +2,7 @@ import "server-only";
 import { EventName, type EventEntity } from "@paddle/paddle-node-sdk";
 import { audit } from "./audit";
 import * as repo from "./repo";
+import { startMonitors } from "./runtime";
 import { SubscriptionSchema, type Subscription } from "./schemas";
 
 type PaddleCustomData = Record<string, unknown> | null | undefined;
@@ -150,6 +151,8 @@ export async function processPaddleEvent(event: EventEntity) {
       if (before?.status !== next.status) {
         await audit("plan.changed", { accountId, actorId: null, detail: { status: next.status } });
       }
+      // If this fails, Paddle sends the event again and only what is still missing is started.
+      await startMonitors(accountId);
       return;
     }
     case EventName.CustomerCreated:

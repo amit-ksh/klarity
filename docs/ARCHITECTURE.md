@@ -221,7 +221,7 @@ research/project.created
 research/paper.analyze ──► analyze-paper      [concurrency key=projectId, priority pinned→+120s]
                               └─ step.run summarise → step.sendEvent research/paper.analyzed
 research/paper.analyzed ─► evidence-ledger    [batchEvents maxSize 5 / 5s, key=projectId] → PROGRESS
-research/monitor.start ──► research-monitor   [cancelOn project.deleted] loop: step.sleep(interval) → search(fromDate)
+research/monitor.start ──► research-monitor   [cancelOn project.deleted, one per project] loop: step.sleep(interval) → search(fromDate); ends when the plan doesn't include it, started again by the upgrade webhook
 research/notes.updated ──► memory-reindex     [debounce 5s key=projectId] → MEMORY digest
 ```
 

@@ -231,6 +231,16 @@ export async function ingestPapers(
   return { added, skipped, overLimit, runtime: "inline" };
 }
 
+/**
+ * An account may have just upgraded: start the daily checks its plan now includes. Does
+ * nothing for projects that are already checked. Without Inngest there is no schedule.
+ */
+export async function startMonitors(ownerId: string): Promise<void> {
+  if (runtimeMode() !== "inngest") return;
+  const ids = await pipe.projectsToMonitor(ownerId);
+  if (ids.length) await inngest.send(ids.map((projectId) => ({ name: EV.monitorStart, data: { projectId } })));
+}
+
 /** Force a monitor check now (inline) or ask Inngest to run one. */
 export async function checkMonitor(projectId: string): Promise<RuntimeMode> {
   if (runtimeMode() === "inngest") {
