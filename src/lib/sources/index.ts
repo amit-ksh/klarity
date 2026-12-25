@@ -12,7 +12,7 @@ type SearchOpts = { limit?: number; fromDate?: string };
 
 export type LiteratureResult = { papers: Paper[]; source: string };
 
-/** Discover papers: OpenAlex first (rich metadata, citations), arXiv as a keyless fallback. */
+/** Discover papers: OpenAlex first (rich metadata, citations), arXiv as a keyless fallback. Semantic Scholar is off: its license needs permission for commercial use. */
 export async function searchLiterature(
   query: string,
   opts: SearchOpts = {},
@@ -37,12 +37,14 @@ export async function searchLiterature(
     if (e instanceof SourceRateLimited) rateLimited = e;
     else console.warn("[sources] arXiv failed:", (e as Error).message);
   }
-  try {
-    const papers = await searchSemanticScholar(query, limit, opts.fromDate);
-    if (papers.length) return { papers, source: "Semantic Scholar" };
-  } catch (e) {
-    if (e instanceof SourceRateLimited) rateLimited = e;
-    else console.warn("[sources] Semantic Scholar failed:", (e as Error).message);
+  if (process.env.SEMANTIC_SCHOLAR_ENABLED === "1") {
+    try {
+      const papers = await searchSemanticScholar(query, limit, opts.fromDate);
+      if (papers.length) return { papers, source: "Semantic Scholar" };
+    } catch (e) {
+      if (e instanceof SourceRateLimited) rateLimited = e;
+      else console.warn("[sources] Semantic Scholar failed:", (e as Error).message);
+    }
   }
   if (rateLimited) throw rateLimited;
   return { papers: [], source: "none" };
