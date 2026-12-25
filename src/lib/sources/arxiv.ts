@@ -1,5 +1,5 @@
 import type { Paper } from "@/lib/schemas";
-import { SourceRateLimited } from "./errors";
+import { askSource } from "./ask";
 
 const decode = (s: string) =>
   s
@@ -27,10 +27,7 @@ export async function searchArxiv(query: string, limit: number, fromDate?: strin
   if (!terms.length) return [];
   const q = terms.map((t) => `all:${encodeURIComponent(t)}`).join("+AND+");
   const url = `https://export.arxiv.org/api/query?search_query=${q}&max_results=${limit * 2}&sortBy=relevance`;
-  const res = await fetch(url, { cache: "no-store" });
-  if (res.status === 429 || res.status === 503) throw new SourceRateLimited(20);
-  if (!res.ok) throw new Error(`arXiv ${res.status}`);
-  const xml = await res.text();
+  const xml = await askSource("arXiv", url, { busy: [429, 503] });
   const at = new Date().toISOString();
   const entries = xml.split("<entry>").slice(1);
   let papers: Paper[] = entries.map((e) => {

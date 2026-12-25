@@ -329,7 +329,12 @@ export const researchMonitor = inngest.createFunction(
     await step.run("init-monitor", () => pipe.startMonitorState(projectId));
     for (let i = 0; i < 365; i++) {
       await step.sleep(`wait-${i}`, process.env.MONITOR_INTERVAL ?? "1d");
-      await step.run(`check-${i}`, () => pipe.monitorCheck(projectId));
+      try {
+        await step.run(`check-${i}`, () => pipe.monitorCheck(projectId));
+      } catch (e) {
+        // Out of retries, for example while a source is down. Tomorrow's check covers these days too.
+        console.warn(`[monitor] check failed for ${projectId}:`, (e as Error).message);
+      }
     }
   },
 );

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Paper } from "@/lib/schemas";
 import { searchArxiv } from "./arxiv";
-import { SourceRateLimited } from "./errors";
+import { SourceRateLimited, SourceUnavailable } from "./errors";
 import { fixturePapers } from "./fixtures";
 import { searchOpenAlex } from "./openalex";
 import { searchSemanticScholar } from "./semanticscholar";
@@ -23,12 +23,14 @@ export async function searchLiterature(
 
   const limit = opts.limit ?? 12;
   let rateLimited: SourceRateLimited | null = null;
+  let unavailable: SourceUnavailable | null = null;
   try {
     const papers = await searchOpenAlex(query, limit, opts.fromDate);
     if (papers.length) return { papers, source: "OpenAlex" };
   } catch (e) {
     if (e instanceof SourceRateLimited) rateLimited = e;
     else console.warn("[sources] OpenAlex failed:", (e as Error).message);
+    if (e instanceof SourceUnavailable) unavailable = e;
   }
   try {
     const papers = await searchArxiv(query, limit, opts.fromDate);
@@ -47,5 +49,7 @@ export async function searchLiterature(
     }
   }
   if (rateLimited) throw rateLimited;
+  // The main source didn't answer, so "no papers" could be wrong. Failing lets the search be tried again.
+  if (unavailable) throw unavailable;
   return { papers: [], source: "none" };
 }
