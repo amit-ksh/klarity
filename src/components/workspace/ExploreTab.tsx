@@ -143,7 +143,7 @@ export function ExploreTab({
     <div className="space-y-4">
       <Panel
         title="Explore literature"
-        subtitle="Search OpenAlex, arXiv and Semantic Scholar, then add papers straight to this library"
+        subtitle="Search OpenAlex and arXiv, then add papers straight to this library"
         action={<Tag tone="pink">Manual search</Tag>}
       >
         <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
@@ -167,9 +167,8 @@ export function ExploreTab({
         </p>
         <p className="mt-1 text-[11px] leading-4 text-muted">
           Paper data from{" "}
-          <a href="https://openalex.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">OpenAlex</a>,{" "}
-          <a href="https://arxiv.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">arXiv</a> and{" "}
-          <a href="https://www.semanticscholar.org/?utm_source=api" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">Semantic Scholar</a>.
+          <a href="https://openalex.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">OpenAlex</a> and{" "}
+          <a href="https://arxiv.org" className="underline hover:text-fg" target="_blank" rel="noopener noreferrer">arXiv</a>.
           Thank you to arXiv for use of its open access interoperability.
         </p>
         {error && (

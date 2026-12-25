@@ -20,7 +20,7 @@ Both run on AWS Amplify Gen 3 and read/write the same `KlarityTable` in DynamoDB
 | Motion | **framer-motion** + **three.js** (Dash mascot) | Graph transitions, pipeline trace, hero orbs; Dash is a rigged GLB (`public/mascot/dash.glb`) driven by a behaviour engine (`src/components/mascot/Mascot3D.tsx`, `dash.ts`) |
 | Workflows | **Inngest v4** (`inngest` SDK, `createFunction({ id, triggers, … }, handler)`) | Durable, observable research pipeline (all 12 primitives) with an inline fallback |
 | AI | **Fireworks AI** via an OpenAI-compatible client (`LLM_BASE_URL`, `LLM_MODEL`) | Fast integration, open-model quality; swap providers by changing the base URL |
-| Literature | **OpenAlex** (primary), **arXiv**, **Semantic Scholar** | Free, broad coverage, abstracts and citation counts |
+| Literature | **OpenAlex** (primary), **arXiv** (Semantic Scholar is off, see `SEMANTIC_SCHOLAR_ENABLED`) | Free, broad coverage, abstracts and citation counts |
 | Chemistry | **PubChem PUG REST** + **smiles-drawer** | Compound lookup by name/CAS and client-side structure rendering |
 | Diagrams | **Mermaid** (server-generated, client-rendered) | AI turns plain-language descriptions or pasted steps into diagrams; users never write Mermaid |
 | Auth | **Amplify Gen 3 backend auth** (email/password, `@aws-amplifygen3/auth-js`) | First-party sign-in with no third-party identity provider |
@@ -55,7 +55,7 @@ Both run on AWS Amplify Gen 3 and read/write the same `KlarityTable` in DynamoDB
 - **Klarity Admin app** (`amplify.jsonc` → app `klarity-admin`, env `production`): separate Next.js app with its own Amplify deployment, sharing `KlarityTable`. It signs in with an HMAC-signed, expiring `klarity_admin` cookie derived from `ADMIN_PASSWORD` (no default; unset password locks the console), throttles failed logins, and talks to DynamoDB directly through the AWS SDK. Optional Paddle cancel uses `PADDLE_API_KEY`.
 - **Inngest Cloud** calls back into the Klarity app per step (`POST /api/inngest`). Each step is a short invocation; retries, waits, fan-out and schedules are managed by Inngest.
 - **Paddle Billing**: the browser opens the Paddle.js checkout overlay with a server-created transaction; Paddle posts signed webhooks to `POST /api/billing/webhook`; the app syncs customer/subscription records into `KlarityTable` and derives the plan server-side. The admin console can cancel a subscription at period end through the Paddle API.
-- **External services** (Fireworks, OpenAlex, arXiv, Semantic Scholar, PubChem, Paddle, PostHog) are only reached server-side (except Paddle.js and PostHog browser SDK).
+- **External services** (Fireworks, OpenAlex, arXiv, PubChem, Paddle, PostHog) are only reached server-side (except Paddle.js and PostHog browser SDK).
 - **Local dev** uses the same code. If `KLARITY_TABLE` is unset, `src/lib/store.ts` writes JSON files under `.data/`; `KLARITY_RUNTIME=inline`, `KLARITY_FIXTURES=1` and `KLARITY_AUTH_DISABLED=1` give a fast, self-contained test mode. Auth locally uses `aws amplifygen3 local run`.
 
 ### Environment & secrets (Klarity app)

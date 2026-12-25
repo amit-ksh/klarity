@@ -21,7 +21,7 @@ Last reviewed: 23 December 2026.
 | Inngest | Background jobs | Ids, and the results of each step: project title and question, found papers, themes, gaps and draft text |
 | Paddle | Payments, as merchant of record | Name, email, account id, payment details |
 | PostHog (optional) | Anonymous usage counts | Event names and page addresses with tokens removed. No names, no research text |
-| OpenAlex, arXiv, Semantic Scholar | Paper search | The research question or search words |
+| OpenAlex, arXiv | Paper search | The research question or search words |
 | PubChem | Compound lookup | Compound names |
 | Zotero, Mendeley (only if someone connects them) | Reference sync | References in the linked collection |
 

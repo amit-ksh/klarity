@@ -12,7 +12,7 @@
 
 ## Features
 
-- **Discover & Explore**: papers from OpenAlex, arXiv and Semantic Scholar, found for you or searched by hand.
+- **Discover & Explore**: papers from OpenAlex and arXiv, found for you or searched by hand.
 - **Library**: extracted findings per paper, with PDF upload for page-level excerpts.
 - **Evidence & Gaps**: themes, contradictions, research gaps and an evidence graph.
 - **Review**: a structured literature review with clickable, source-linked citations.

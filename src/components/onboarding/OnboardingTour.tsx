@@ -31,7 +31,7 @@ const STEPS: Step[] = [
     body: "Start a project with a research question. Klarity searches OpenAlex and arXiv, pulls the most relevant papers and analyses each one in parallel.",
     bullets: [
       "Library — every paper with its summary, claims and citations; pin the ones that matter.",
-      "Explore — search OpenAlex, arXiv and Semantic Scholar yourself and add papers straight to the library.",
+      "Explore — search OpenAlex and arXiv yourself and add papers straight to the library.",
       "Screen — include, exclude or mark uncertain. In a team, everyone decides for themselves and disagreements are flagged.",
       "Approve the library when it looks right so synthesis can begin.",
     ],
