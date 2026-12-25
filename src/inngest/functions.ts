@@ -322,15 +322,20 @@ export const researchMonitor = inngest.createFunction(
   {
     id: "research-monitor",
     triggers: { event: EV.monitorStart },
+    // One schedule per project, however often the review is run again or the plan changes.
+    singleton: { key: "event.data.projectId", mode: "skip" },
     cancelOn: [{ event: EV.projectDeleted, if: "async.data.projectId == event.data.projectId" }],
   },
   async ({ event, step }) => {
     const projectId = event.data.projectId as string;
-    await step.run("init-monitor", () => pipe.startMonitorState(projectId));
+    // The id is new, so that schedules from before plans were checked here look at the plan again.
+    const state = await step.run("start-monitor-state", () => pipe.startMonitorState(projectId));
+    if (!state) return;
     for (let i = 0; i < 365; i++) {
       await step.sleep(`wait-${i}`, process.env.MONITOR_INTERVAL ?? "1d");
       try {
-        await step.run(`check-${i}`, () => pipe.monitorCheck(projectId));
+        const { stopped } = await step.run(`check-${i}`, () => pipe.monitorCheck(projectId));
+        if (stopped) return;
       } catch (e) {
         // Out of retries, for example while a source is down. Tomorrow's check covers these days too.
         console.warn(`[monitor] check failed for ${projectId}:`, (e as Error).message);

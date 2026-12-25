@@ -47,7 +47,7 @@ test("the monitor runs for Pro and pauses when the plan ends", async () => {
 
   await subscribe("mia", { status: "canceled" });
   const papers = store.rows("P#m", "PAPER#").length;
-  assert.deepEqual(await pipe.monitorCheck("m"), { newPapers: [] });
+  assert.deepEqual(await pipe.monitorCheck("m"), { newPapers: [], stopped: true }, "the schedule ends");
   const state = await store.get("P#m", "MONITOR");
   assert.deepEqual([state.active, state.checks, store.rows("P#m", "PAPER#").length], [false, 1, papers]);
 
@@ -62,4 +62,20 @@ test("room in the library follows the owner's plan", async () => {
   assert.equal(await paperRoom(free), 0, "already above the limit: nothing is removed, nothing added");
   await subscribe("ray");
   assert.equal(await paperRoom(free), Infinity);
+});
+
+test("an upgrade starts the checks its projects are missing", async () => {
+  const repo = await app("lib/repo");
+  for (const [id, status] of [["n1", "ready"], ["n2", "ready"], ["n3", "analyzing"]])
+    await repo.createProject({ id, ownerId: "nia", title: id, question: "Does it?", status, createdAt: `2026-01-0${id[1]}T00:00:00.000Z` });
+  assert.deepEqual(await pipe.projectsToMonitor("nia"), [], "nothing on Free");
+
+  await subscribe("nia");
+  assert.deepEqual((await pipe.projectsToMonitor("nia")).sort(), ["n1", "n2"], "finished projects only");
+  await pipe.startMonitorState("n1");
+  assert.deepEqual(await pipe.projectsToMonitor("nia"), ["n2"], "not the one that is checked already");
+});
+
+test("a deleted project's schedule ends", async () => {
+  assert.deepEqual(await pipe.monitorCheck("gone"), { newPapers: [], stopped: true });
 });
