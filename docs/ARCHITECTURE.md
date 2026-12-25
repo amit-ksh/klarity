@@ -233,7 +233,7 @@ research/notes.updated ──► memory-reindex     [debounce 5s key=projectId] 
 | 4 | Wait for event `step.waitForEvent` | `await-library-approval` | The researcher curates the library before synthesis (human in the loop) |
 | 5 | Sleep & cancel `step.sleep` + `cancelOn` | `research-monitor`, pipeline | Watch for new papers daily; stop everything when a project is deleted |
 | 6 | Concurrency keys | `analyze-paper` `{limit: 3, key: event.data.projectId}` | One project can't starve others of LLM capacity |
-| 7 | Throttling | `research-pipeline` `{limit: 5, period: "1m"}` | Respect OpenAlex/arXiv rate limits |
+| 7 | Throttling | `research-pipeline` `{limit: 5, period: "1m"}` | Respect OpenAlex/arXiv rate limits. arXiv requests also take turns, three seconds apart on all servers together (`src/lib/sources/turns.ts`) |
 | 8 | Debounce | `memory-reindex` `{period: "5s", key: event.data.projectId}` | Re-digest memory once after a burst of note edits |
 | 9 | Fan-out | `step.sendEvent` × N papers | Analyse papers in parallel |
 | 10 | Priority | `analyze-paper` `priority.run: "event.data.pinned ? 120 : 0"` | Most-cited papers are analysed first, so the UI fills with what matters |
