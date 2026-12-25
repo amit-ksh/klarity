@@ -1,5 +1,6 @@
 import "server-only";
-import { llmJson, llmText, LlmTransientError } from "./client";
+import { cacheKey, INSIGHT_TTL_MS, readCache, writeCache } from "@/lib/cache";
+import { llmEnabled, llmJson, llmModel, llmText, LlmTransientError } from "./client";
 import {
   EvidenceThemeLLMSchema,
   GapsLLMSchema,
@@ -75,10 +76,24 @@ function findSource(fullText: string[] | null | undefined, claim: string) {
   return { excerpt: best.excerpt, page: best.page };
 }
 
+type InsightBody = z.infer<typeof PaperInsightLLMSchema>;
+
+const PAPER_ANALYST =
+  "You are a meticulous research analyst helping a PhD student. Extract a structured, faithful summary of a paper. Use the full text when provided, otherwise the abstract. Never invent numbers or quotes that are not in the text. For every claim, include a verbatim sourceExcerpt (max 40 words) and its 1-indexed sourcePage when the full text has page markers.";
+
+/**
+ * Analyse one paper, reusing an earlier LLM result for the same text when there is one.
+ *
+ * The prompt deliberately leaves out the project's research question: that is what lets
+ * projects with different questions share a result. The question is applied later, when
+ * the evidence graph, gaps and review are built.
+ *
+ * Uploaded PDFs are private, so their results are only reused within `ownerId`'s account.
+ */
 export async function analyzePaper(
   paper: Paper,
-  question: string,
   fullText?: string[] | null,
+  opts: { ownerId?: string | null; fresh?: boolean } = {},
 ): Promise<PaperInsight> {
   const fullTextBlock = fullText?.length
     ? fullText
@@ -88,22 +103,34 @@ export async function analyzePaper(
         .slice(0, 18_000)
     : "";
 
-  const { value, engine } = await withFallback(
-    () =>
-      llmJson({
-        schema: PaperInsightLLMSchema,
-        maxTokens: fullTextBlock ? 4000 : 3000,
-        system:
-          "You are a meticulous research analyst helping a PhD student. Extract a structured, faithful summary of a paper. Use the full text when provided, otherwise the abstract. Never invent numbers or quotes that are not in the text. For every claim, include a verbatim sourceExcerpt (max 40 words) and its 1-indexed sourcePage when the full text has page markers.",
-        user: `Research question of the student: ${question}
-
-Paper: "${paper.title}" (${paper.year ?? "n.d."})
+  const user = `Paper: "${paper.title}" (${paper.year ?? "n.d."})
 ${fullTextBlock ? `Full text:\n${fullTextBlock}` : `Abstract: ${paper.abstract.slice(0, 3500)}`}
 
-Return JSON: {"objective": string, "methodology": string, "findings": string[1-5], "limitations": string[0-4], "futureWork": string[0-3], "claims": [{"text": string, "strength": "strong"|"moderate"|"tentative", "sourceExcerpt": string|null, "sourcePage": number|null}] (1-3 atomic, testable claims), "studyType": string (e.g. RCT, meta-analysis, simulation, survey, benchmark), "sampleSize": string|null}`,
-      }),
-    () => heuristicInsight(paper, fullText),
-  );
+Return JSON: {"objective": string, "methodology": string, "findings": string[1-5], "limitations": string[0-4], "futureWork": string[0-3], "claims": [{"text": string, "strength": "strong"|"moderate"|"tentative", "sourceExcerpt": string|null, "sourcePage": number|null}] (1-3 atomic, testable claims), "studyType": string (e.g. RCT, meta-analysis, simulation, survey, benchmark), "sampleSize": string|null}`;
+
+  // Without an owner there is no account to scope a private PDF to, so skip the cache.
+  const cacheable = llmEnabled() && (!fullTextBlock || Boolean(opts.ownerId));
+  const scope = fullTextBlock ? `owner:${opts.ownerId}` : "public";
+  const key = cacheKey(scope, llmModel(), PAPER_ANALYST, user);
+  const hit = cacheable && !opts.fresh ? await readCache<InsightBody>("INSIGHT", key) : null;
+
+  const { value, engine } = hit
+    ? { value: hit.data, engine: "llm" as const }
+    : await withFallback<InsightBody>(
+        () =>
+          llmJson({
+            schema: PaperInsightLLMSchema,
+            maxTokens: fullTextBlock ? 4000 : 3000,
+            system: PAPER_ANALYST,
+            user,
+          }),
+        () => heuristicInsight(paper, fullText),
+      );
+  // Only LLM results: caching the fallback would outlive the outage that caused it.
+  if (cacheable && !hit && engine === "llm") {
+    await writeCache<InsightBody>("INSIGHT", key, value, INSIGHT_TTL_MS);
+  }
+
   return {
     ...value,
     paperId: paper.id,
@@ -115,8 +142,9 @@ Return JSON: {"objective": string, "methodology": string, "findings": string[1-5
       sourcePage: c.sourcePage ?? null,
     })),
     engine,
-    analyzedAt: at(),
+    analyzedAt: hit?.cachedAt ?? at(),
     fullTextUsed: Boolean(fullTextBlock),
+    cached: Boolean(hit),
   };
 }
 
@@ -632,7 +660,12 @@ Use citations [n] throughout. Keep it coherent and specific to the question.`;
 
   const body = value.split(/\n##\s+References\b/i)[0].trim();
   const refs = `\n\n## References\n\n${referenceList(papers)}`;
-  return { markdown: body + refs, engine, createdAt: at() };
+  return {
+    markdown: body + refs,
+    engine,
+    createdAt: at(),
+    references: papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
+  };
 }
 
 function heuristicManuscript({

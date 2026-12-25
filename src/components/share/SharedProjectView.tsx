@@ -3,25 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Paper, SharedComment, SharedProject } from "@/lib/schemas";
-import { Button, Logo, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
+import { Button, Logo, Markdown, MetaRow, Panel, Tag, SkipLink } from "@/components/ui";
+import { useEmbeddedFigures } from "@/components/workspace/EmbeddedFigure";
 import { FigureView } from "@/components/workspace/FigureView";
+import { figureHeading } from "@/lib/embeds";
 import { SourceSheet, type SourceTarget } from "@/components/workspace/SourceSheet";
-import { CommentSidebar, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
+import { everyStyle, resolveReferences, styleDraft } from "@/lib/citation-style";
+import { quoteIsGone } from "@/lib/diff";
+import { useLocalDates } from "@/lib/use-local-dates";
+import { CommentSidebar, NAME_KEY, type CommentSidebarHandle, type Composer } from "./CommentSidebar";
 import { InlineDraftEditor } from "./InlineDraftEditor";
 import { caretAt, findQuoteRange, highlightApi } from "./textRanges";
-
-/** Deterministic formatting so server and browser render identical text (no hydration mismatch). */
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
 
 const version = (m: { createdAt: string; editedAt?: string }) => m.editedAt ?? m.createdAt;
 const STATUS_LABEL: Record<string, string> = {
@@ -43,6 +35,7 @@ type SaveState =
 type SelectionPrompt = { top: number; left: number; target: "review" | "manuscript"; quote: string };
 
 export function SharedProjectView({ token, project }: { token: string; project: SharedProject }) {
+  const dates = useLocalDates();
   const { review, figures, graph, gaps, papers, dataset, integrity } = project;
   const permission = project.share.permission;
   const canComment = permission !== "read" && project.share.allowComments;
@@ -52,6 +45,29 @@ export function SharedProjectView({ token, project }: { token: string; project: 
   const [comments, setComments] = useState<SharedComment[]>(project.comments);
   const [manuscript, setManuscript] = useState(project.manuscript);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
+  // Edits are recorded under this name, so there is no editing without one.
+  const [editorName, setEditorName] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(NAME_KEY)?.trim() ?? "";
+      setEditorName(saved);
+      setNameDraft(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  function startEditing(e: React.FormEvent) {
+    e.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) return;
+    setEditorName(name);
+    try {
+      localStorage.setItem(NAME_KEY, name);
+    } catch {
+      /* storage unavailable */
+    }
+  }
   const [composer, setComposer] = useState<Composer>({ target: "general", targetId: null, quote: null });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -61,22 +77,38 @@ export function SharedProjectView({ token, project }: { token: string; project: 
   const drawer = useRef<CommentSidebarHandle>(null);
   const ranges = useRef(new Map<string, Range>());
 
+  const embed = { figures, projectId: token, dataset, imageBase: `/api/share/${token}` };
+  const inReview = useEmbeddedFigures({ ...embed, numberFrom: review?.markdown });
+  const inDraft = useEmbeddedFigures({ ...embed, numberFrom: manuscript?.markdown });
+  const labels = manuscript ? inDraft.labels : inReview.labels;
+
   const integrityByPaper = useMemo(() => new Map(integrity.map((r) => [r.paperId, r])), [integrity]);
   const retracted = integrity.filter((r) => r.retracted || r.parody);
   const byId = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
-  const refs = useMemo(
-    () =>
-      review?.references?.length
-        ? [...review.references].sort((a, b) => a.n - b.n)
-        : papers.map((p, i) => ({ n: i + 1, paperId: p.id })),
+  const style = project.project.citationStyle;
+  const reviewRefs = useMemo(
+    () => resolveReferences(review?.markdown ?? "", review?.references, papers),
     [review, papers],
+  );
+  const draftRefs = useMemo(
+    () => resolveReferences(manuscript?.markdown ?? "", manuscript?.references ?? review?.references, papers),
+    [manuscript, review, papers],
+  );
+  const refs = manuscript ? draftRefs : reviewRefs;
+  const shownReview = useMemo(
+    () => (review ? styleDraft(review.markdown, reviewRefs, papers, style) : null),
+    [review, reviewRefs, papers, style],
+  );
+  const shownDraft = useMemo(
+    () => (manuscript ? styleDraft(manuscript.markdown, draftRefs, papers, style) : null),
+    [manuscript, draftRefs, papers, style],
   );
   const citedIds = new Set(refs.map((r) => r.paperId));
   const uncited = papers.filter((p) => !citedIds.has(p.id));
 
   const openCitation = useCallback(
-    (n: number, engine?: string) => {
-      const ref = refs.find((r) => r.n === n);
+    (n: number, engine?: string, list = refs) => {
+      const ref = list.find((r) => r.n === n);
       const paper = ref ? byId.get(ref.paperId) : papers[n - 1];
       if (paper) setSource({ paper, citationNumber: n, engine });
     },
@@ -122,7 +154,11 @@ export function SharedProjectView({ token, project }: { token: string; project: 
       const res = await fetch(`/api/share/${token}/manuscript`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(force ? { markdown } : { markdown, baseVersion: version(manuscript) }),
+        body: JSON.stringify({
+          markdown,
+          authorName: editorName,
+          ...(force ? {} : { baseVersion: version(manuscript) }),
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         manuscript?: NonNullable<SharedProject["manuscript"]>;
@@ -194,7 +230,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     const api = highlightApi();
     ranges.current.clear();
     for (const c of comments) {
-      if (!c.quote || (c.target !== "review" && c.target !== "manuscript")) continue;
+      if (!c.quote || c.resolvedAt || (c.target !== "review" && c.target !== "manuscript")) continue;
       const host = document.querySelector<HTMLElement>(`[data-comment-target="${c.target}"]`);
       const range = host ? findQuoteRange(host, c.quote) : null;
       if (range) ranges.current.set(c.id, range);
@@ -281,6 +317,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     token,
     comments,
     figures,
+    figureLabels: labels,
     canComment,
     hasReview: Boolean(review),
     hasManuscript: Boolean(manuscript),
@@ -292,10 +329,16 @@ export function SharedProjectView({ token, project }: { token: string; project: 
     },
     activeId,
     onActivate: activate,
+    textChanged: (c: SharedComment) => {
+      const draft = c.target === "review" ? review : c.target === "manuscript" ? manuscript : null;
+      if (!c.quote || !draft || !quoteIsGone(draft.markdown, c.quote)) return false;
+      return quoteIsGone(draft.markdown, c.quote, everyStyle(draft.markdown, draft.references ?? review?.references, papers));
+    },
   };
 
   return (
     <div className="min-h-screen">
+      <SkipLink to="share-main" />
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line bg-ink/90 px-4 backdrop-blur sm:px-5">
         <Link href="/" aria-label="Klarity home" className="shrink-0">
           <Logo />
@@ -324,7 +367,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
       </div>
 
       <div className="mx-auto flex max-w-7xl gap-6 px-4 sm:px-6">
-        <main id="share-main" className="min-w-0 flex-1 space-y-6 pb-16 pt-6 sm:pb-24 sm:pt-8" onClick={onTextClick}>
+        <main id="share-main" tabIndex={-1} className="focus:outline-none min-w-0 flex-1 space-y-6 pb-16 pt-6 sm:pb-24 sm:pt-8" onClick={onTextClick}>
           <header>
             <p className="label">Shared research project</p>
             <h1 className="mt-2 break-words text-3xl font-normal tracking-[-0.035em] sm:text-4xl md:text-5xl">
@@ -337,7 +380,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                 { label: "Papers", value: papers.length },
                 { label: "Figures", value: figures.length },
                 { label: "Comments", value: comments.length },
-                { label: "Updated", value: fmtDate(manuscript?.editedAt ?? project.project.updatedAt) },
+                { label: "Updated", value: dates.date(manuscript?.editedAt ?? project.project.updatedAt) },
               ]}
             />
           </header>
@@ -373,7 +416,11 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                 }
               >
                 <article className="max-w-3xl" data-comment-target="review">
-                  <Markdown markdown={review.markdown} onCitation={(n) => openCitation(n, review.engine)} />
+                  <Markdown
+                    markdown={shownReview?.markdown ?? ""}
+                    onCitation={(n) => openCitation(n, review.engine, reviewRefs)}
+                    renderFigure={inReview.renderFigure}
+                  />
                 </article>
               </Panel>
             </section>
@@ -387,7 +434,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                   canEdit
                     ? "You can edit this draft — click any paragraph to change it. Changes save automatically."
                     : manuscript.editedAt
-                      ? `Shared for feedback · edited ${fmtDateTime(manuscript.editedAt)} — not a final submission`
+                      ? `Shared for feedback · edited ${dates.dateTime(manuscript.editedAt)} — not a final submission`
                       : "Shared for feedback — not a final submission"
                 }
                 action={
@@ -396,9 +443,9 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                       {save.kind === "saving"
                         ? "Saving…"
                         : save.kind === "saved"
-                          ? `Saved · ${fmtDateTime(save.at)}`
+                          ? `Saved · ${dates.dateTime(save.at)}`
                           : manuscript.editedAt
-                            ? `Last edited ${fmtDateTime(manuscript.editedAt)}`
+                            ? `Last edited ${dates.dateTime(manuscript.editedAt)}`
                             : "Not edited yet"}
                     </span>
                   ) : canComment ? (
@@ -431,16 +478,46 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                     </Button>
                   </div>
                 )}
+                {canEdit &&
+                  (editorName ? (
+                    <p className="mb-3 text-[11px] text-muted">
+                      Editing as <span className="text-fg">{editorName}</span>.{" "}
+                      <button type="button" onClick={() => setEditorName("")} className="underline hover:text-fg">
+                        Change name
+                      </button>
+                    </p>
+                  ) : (
+                    <form onSubmit={startEditing} className="mb-4 flex flex-wrap items-center gap-2">
+                      <input
+                        aria-label="Your name for edits"
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        maxLength={80}
+                        placeholder="Your name"
+                        className="h-8 border border-line bg-panel-2 px-2.5 text-xs text-fg focus:border-pink focus:outline-none"
+                      />
+                      <Button size="sm" type="submit" disabled={!nameDraft.trim()}>
+                        Start editing
+                      </Button>
+                      <span className="text-[11px] text-muted">The author sees this name next to your changes.</span>
+                    </form>
+                  ))}
                 <article className="max-w-3xl" data-comment-target="manuscript">
                   {canEdit ? (
                     <InlineDraftEditor
                       markdown={manuscript.markdown}
                       onCommit={(md) => persist(md)}
                       onCitation={(n) => openCitation(n, manuscript.engine)}
-                      disabled={save.kind === "conflict"}
+                      renderFigure={inDraft.renderFigure}
+                      styleBlock={shownDraft?.block}
+                      disabled={save.kind === "conflict" || !editorName}
                     />
                   ) : (
-                    <Markdown markdown={manuscript.markdown} onCitation={(n) => openCitation(n, manuscript.engine)} />
+                    <Markdown
+                      markdown={shownDraft?.markdown ?? ""}
+                      onCitation={(n) => openCitation(n, manuscript.engine)}
+                      renderFigure={inDraft.renderFigure}
+                    />
                   )}
                 </article>
               </Panel>
@@ -457,7 +534,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
             <section id="figures" className="scroll-mt-20">
               <Panel title="Figures & tables" subtitle={`${figures.length} item(s)`}>
                 <div className="space-y-6">
-                  {figures.map((figure, i) => {
+                  {figures.map((figure) => {
                     const n = figureComments(figure.id);
                     return (
                       <figure key={figure.id} id={`figure-${figure.id}`} className="scroll-mt-20 space-y-2">
@@ -466,7 +543,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                         </div>
                         <figcaption className="flex flex-wrap items-start justify-between gap-2 text-xs leading-5 text-muted">
                           <span className="min-w-0 flex-1">
-                            <span className="font-medium text-fg">Figure {i + 1}.</span> {figure.title}
+                            <span className="font-medium text-fg">{figureHeading(labels.get(figure.id), figure.title)}</span>
                             {figure.caption ? ` — ${figure.caption}` : ""}
                           </span>
                           {(canComment || n > 0) && (
@@ -548,7 +625,7 @@ export function SharedProjectView({ token, project }: { token: string; project: 
                         <Tag tone="outline">{gap.kind}</Tag>
                       </div>
                       <p className="mt-1 text-xs leading-5 text-muted">{gap.question}</p>
-                      {gap.rationale && <p className="mt-1 text-xs leading-5 text-muted/80">{gap.rationale}</p>}
+                      {gap.rationale && <p className="mt-1 text-xs leading-5 text-muted">{gap.rationale}</p>}
                     </li>
                   ))}
                 </ul>

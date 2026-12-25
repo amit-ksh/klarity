@@ -3,6 +3,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, MetaRow, Panel, Tag } from "@/components/ui";
+import { usePrices } from "@/lib/local-prices";
+import { PriceNote } from "./PriceNote";
 import { UpgradeButton } from "./UpgradeButton";
 
 type BillingState = {
@@ -25,8 +27,11 @@ type BillingState = {
     paper: boolean;
     monitor: boolean;
   };
+  /** `limit` null means no limit */
+  usage: { ai: Usage; projects: Usage };
   email: string | null;
 };
+type Usage = { used: number; limit: number | null };
 
 async function getBilling(): Promise<BillingState> {
   const res = await fetch("/api/billing");
@@ -37,16 +42,33 @@ async function getBilling(): Promise<BillingState> {
 const fmt = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—";
 
+function UsageLine({ usage }: { usage: BillingState["usage"] }) {
+  const parts = [
+    usage.ai.limit !== null && `${usage.ai.used} of ${usage.ai.limit} AI actions used today`,
+    usage.projects.limit !== null && `${usage.projects.used} of ${usage.projects.limit} new projects started this month`,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <p className="text-xs leading-5 text-muted">
+      {parts.join(" · ")}. A review or manuscript counts as 10 actions, most others as 1. Times are UTC.
+    </p>
+  );
+}
+
 export function BillingPanel() {
+  const prices = usePrices();
+  const [paid, setPaid] = useState(false);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["billing"],
     queryFn: getBilling,
-    refetchInterval: 15_000,
+    // Only a payment made a moment ago changes this by itself.
+    refetchInterval: (q) => (paid && q.state.data?.plan !== "pro" ? 3_000 : false),
   });
   const [portalError, setPortalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("billing") === "success") {
+      setPaid(true);
       void refetch();
     }
   }, [refetch]);
@@ -106,6 +128,7 @@ export function BillingPanel() {
               },
             ]}
           />
+          <UsageLine usage={data.usage} />
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="secondary"
@@ -124,16 +147,18 @@ export function BillingPanel() {
       ) : (
         <div className="space-y-4">
           <p className="max-w-xl text-sm leading-6 text-muted">
-            Free includes one research project, 25 papers, the evidence graph, gaps and the
-            literature review. Pro adds unlimited projects and papers, full-text PDFs, data
+            Free includes one research project, 25 papers, the evidence graph, gaps, the
+            literature review, teams and exports. Pro adds unlimited projects and papers, full-text PDFs, data
             analysis, full manuscripts and the research monitor.
           </p>
+          <UsageLine usage={data.usage} />
           <div className="flex flex-wrap items-center gap-3">
-            <UpgradeButton interval="month">Upgrade — $15/month</UpgradeButton>
+            <UpgradeButton interval="month">Upgrade — {prices.month}/month</UpgradeButton>
             <UpgradeButton interval="year" variant="secondary">
-              Annual — $144/year
+              Annual — {prices.year}/year
             </UpgradeButton>
           </div>
+          <PriceNote prices={prices} />
           <p className="text-[11px] leading-4 text-muted">
             Sandbox billing. Paddle handles tax and payment details; use a Paddle test card.
           </p>

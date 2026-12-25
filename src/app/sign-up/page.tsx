@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 
@@ -9,7 +10,9 @@ export default function SignUpPage() {
       title="Create your workspace"
       subtitle="Klarity connects papers, evidence and gaps so you can write with confidence."
     >
-      <SignUpForm />
+      <Suspense fallback={<p className="text-sm text-muted">Loading sign up…</p>}>
+        <SignUpForm />
+      </Suspense>
     </AuthShell>
   );
 }

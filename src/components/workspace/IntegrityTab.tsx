@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
+import { Can } from "./role";
 
 const FLAG_LABELS: Record<string, string> = {
   "missing-doi": "No DOI or link",
@@ -71,9 +72,11 @@ export function IntegrityTab({
         title="Research integrity checks"
         subtitle="Retraction and parody status from OpenAlex (by DOI, or title match) plus local metadata checks"
         action={
-          <Button size="sm" onClick={() => run(checkedCount > 0)} loading={running}>
-            {checkedCount === 0 ? "Run integrity check" : "Re-run check"}
-          </Button>
+          <Can role="editor">
+            <Button size="sm" onClick={() => run(checkedCount > 0)} loading={running}>
+              {checkedCount === 0 ? "Run integrity check" : "Re-run check"}
+            </Button>
+          </Can>
         }
       >
         <div className="flex flex-wrap gap-3 text-xs">

@@ -2,6 +2,8 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
+import { hasGraphicsCard } from "@/lib/graphics";
+import { whenIdle } from "@/lib/when-idle";
 import { Mascot } from "./Mascot";
 import {
   DASH_ACTIVITY_MS,
@@ -218,8 +220,10 @@ export function Mascot3D({
     let raf = 0;
     let disposeFn: (() => void) | null = null;
 
-    (async () => {
+    // The 3D engine is the heaviest thing on the page and nobody waits for it: a drawing stands in.
+    const cancelStart = whenIdle(async () => {
       try {
+        if (!hasGraphicsCard()) throw new Error("no graphics card");
         const [THREE, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
           import("three"),
           import("three/examples/jsm/loaders/GLTFLoader.js"),
@@ -1122,9 +1126,10 @@ export function Mascot3D({
           onReadyRef.current?.();
         }
       }
-    })();
+    });
 
     return () => {
+      cancelStart();
       disposed = true;
       disposeFn?.();
     };
@@ -1146,7 +1151,7 @@ export function Mascot3D({
       className={clsx("relative aspect-[8/9] select-none", interactive && "cursor-pointer", className)}
     >
       <canvas ref={canvasRef} className={clsx("h-full w-full", ready && !failed ? "opacity-100" : "opacity-0")} />
-      {failed && <Mascot className="absolute inset-0 h-full w-full" animate={animate} />}
+      {(failed || !ready) && <Mascot className="absolute inset-0 h-full w-full" animate={animate} />}
     </div>
   );
 }

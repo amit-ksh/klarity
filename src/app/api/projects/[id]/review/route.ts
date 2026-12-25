@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { UpdateDraftInput } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { displayName, getProjectAccess } from "@/lib/access";
+import { DraftConflict, editDraft } from "@/lib/history";
 import { guard } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const blocked = guard(req, "review:edit", 30);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;
@@ -23,10 +24,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!parsed.success) {
     return NextResponse.json({ error: "Review text is required" }, { status: 400 });
   }
-  const review = await repo.updateReviewMarkdown(id, parsed.data.markdown);
+  const author = { id: access.userId, name: displayName(access.user) };
+  let review;
+  try {
+    review = await editDraft(
+      id,
+      "review",
+      parsed.data.markdown,
+      { source: "edit", author },
+      parsed.data.baseVersion,
+    );
+  } catch (e) {
+    if (!(e instanceof DraftConflict)) throw e;
+    return NextResponse.json(
+      { error: "Someone else saved a newer version while you were editing.", current: e.current },
+      { status: 409 },
+    );
+  }
   if (!review) {
     return NextResponse.json({ error: "No review to edit yet" }, { status: 404 });
   }
-  await repo.log(id, "review-edit", "Review edited by hand", { primitive: "api" });
+  await repo.log(id, "review-edit", `Review edited by ${author.name}`, { primitive: "api" });
   return NextResponse.json({ review });
 }

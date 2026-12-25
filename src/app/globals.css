@@ -147,6 +147,22 @@
 [data-theme="light"] .hover\:text-ink:hover {
   color: #17161c;
 }
+/* The accents are made for dark surfaces. As text on white they need a darker shade. */
+[data-theme="light"] :is(.text-pink, .hover\:text-pink:hover, .group:hover .group-hover\:text-pink) {
+  color: #b80f6d;
+}
+[data-theme="light"] .text-ember {
+  color: #b3340f;
+}
+[data-theme="light"] .text-mint {
+  color: #0d6b46;
+}
+[data-theme="light"] .text-acid {
+  color: #646200;
+}
+[data-theme="light"] .text-lilac {
+  color: #7a3b91;
+}
 [data-theme="light"] .draft-editor code,
 [data-theme="light"] .draft-editor code {
   background: #eceaf3;
@@ -277,6 +293,11 @@
     outline-offset: 2px;
   }
   /* Hairline scrollbars keep the console feeling flat. */
+  html:has(nav[aria-label="Workspace stages"]) {
+    /* The workspace header is sticky: a control that gets focus must not end up under it. */
+    scroll-padding-top: 8.5rem;
+    scroll-padding-bottom: 2rem;
+  }
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line) transparent;
@@ -360,6 +381,10 @@
 /* ── Landing hero ─────────────────────────────────────────────────────
    Letters drop in one by one, chips pop, props float. The intro phase
    ("data-phase=intro") holds everything back while Dash fills the frame. */
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--ring); }
+}
+.ring-draw { animation: ring-draw 0.8s ease-out backwards; }
 @keyframes hero-letter {
   0%   { opacity: 0; transform: translateY(0.55em) rotate(8deg); }
   60%  { opacity: 1; }
@@ -429,9 +454,6 @@
 .hero-float {
   animation: hero-float 7s ease-in-out infinite;
 }
-.hero-float-slow {
-  animation: hero-float 10s ease-in-out infinite;
-}
 /* hand-drawn pink underline under a quoted phrase, inked in after the reveal */
 @keyframes hero-squiggle {
   from { text-decoration-color: transparent; }
@@ -458,4 +480,32 @@
   }
   .hero-highlight { transform: none; animation: none !important; }
   .hero-squiggle { text-decoration-color: #ff3ea5; }
+}
+
+/* Mermaid names its own classes "label"; keep our caption style off diagram text,
+   which mermaid has already measured to fit its boxes. */
+svg .label {
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Where someone else is, in the live draft editor. */
+.draft-editor [data-peer] {
+  position: relative;
+  box-shadow: -0.75rem 0 0 -0.625rem var(--color-mint);
+}
+.draft-editor [data-peer]::after {
+  content: attr(data-peer);
+  position: absolute;
+  right: 0;
+  top: -0.6rem;
+  padding: 0 0.35rem;
+  background: var(--color-mint);
+  color: #17161c;
+  font-size: 0.625rem;
+  line-height: 1rem;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
 }

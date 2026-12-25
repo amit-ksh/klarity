@@ -79,6 +79,27 @@ async function main() {
     );
     check("query returns the partition", (queried.Items?.length ?? 0) === 1, String(queried.Items?.length));
 
+    // The usage limits: a counter that refuses to go above its limit.
+    const bump = () =>
+      doc
+        .send(
+          new UpdateCommand({
+            TableName: table,
+            Key: { pk, sk },
+            UpdateExpression: "SET expiresAt = :e ADD #n :by",
+            ConditionExpression: "attribute_not_exists(#n) OR #n <= :room",
+            ExpressionAttributeNames: { "#n": "n" },
+            ExpressionAttributeValues: { ":by": 1, ":room": 1, ":e": Math.floor(Date.now() / 1000) + 3600 },
+          }),
+        )
+        .then(() => true)
+        .catch((e) => {
+          if (e.name === "ConditionalCheckFailedException") return false;
+          throw e;
+        });
+    const granted = (await Promise.all([bump(), bump(), bump(), bump(), bump()])).filter(Boolean).length;
+    check("a limited counter stops at its limit", granted === 2, String(granted));
+
     await doc.send(new DeleteCommand({ TableName: table, Key: { pk, sk } }));
     const gone = await doc.send(new GetCommand({ TableName: table, Key: { pk, sk } }));
     check("delete removes the record", gone.Item === undefined);

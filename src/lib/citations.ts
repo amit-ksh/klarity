@@ -1,3 +1,4 @@
+import { formatReference, type CitationStyle } from "./citation-style";
 import type { Paper } from "./schemas";
 
 const clean = (s: string | null | undefined) => (s ?? "").replace(/[{}]/g, "").trim();
@@ -22,92 +23,10 @@ export function toBibtex(papers: Paper[]) {
     .join("\n\n");
 }
 
-/** Simple APA-style reference for one paper. */
-export function toApa(paper: Paper) {
-  const authors =
-    paper.authors.length > 3
-      ? `${clean(paper.authors[0])} et al.`
-      : paper.authors.map(clean).join(", ");
-  const year = paper.year ?? "n.d.";
-  const venue = paper.venue ? ` ${clean(paper.venue)}.` : "";
-  const url = paper.url ? ` ${paper.url}` : "";
-  return `${authors} (${year}). ${clean(paper.title)}.${venue}${url}`.replace(/\s+/g, " ").trim();
-}
-
-export const CITATION_STYLES = ["apa", "mla", "chicago", "vancouver", "harvard"] as const;
-export type CitationStyle = (typeof CITATION_STYLES)[number];
-
-/** Split "First Last" into { last, initials }. */
-function nameParts(name: string) {
-  const parts = clean(name).split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return { last: parts[0] ?? "", initials: "" };
-  const last = parts[parts.length - 1];
-  const initials = parts
-    .slice(0, -1)
-    .map((p) => `${p[0]?.toUpperCase()}.`)
-    .join(" ");
-  return { last, initials };
-}
-
-function invertedName(name: string) {
-  const { last, initials } = nameParts(name);
-  return initials ? `${last}, ${initials}` : last;
-}
-
-function authorList(paper: Paper, style: CitationStyle) {
-  const names = paper.authors.map(clean);
-  if (!names.length) return "";
-  if (style === "vancouver") {
-    return names
-      .slice(0, 6)
-      .map((n) => {
-        const { last, initials } = nameParts(n);
-        return `${last} ${initials.replace(/[.\s]/g, "")}`.trim();
-      })
-      .join(", ");
-  }
-  if (names.length > 3) return `${invertedName(names[0])} et al.`;
-  if (style === "mla" && names.length === 2) {
-    return `${invertedName(names[0])}, and ${names[1]}`;
-  }
-  if (names.length === 1) return invertedName(names[0]);
-  const first = invertedName(names[0]);
-  const rest = names.slice(1).map((n) => clean(n));
-  if (style === "apa") {
-    return `${first}, ${rest.map((n) => {
-      const { last, initials } = nameParts(n);
-      return `${initials} ${last}`;
-    }).join(", ")}`;
-  }
-  return `${first}, ${rest.join(", ")}`;
-}
-
-/** Format a reference in the chosen citation style. */
-export function formatCitation(paper: Paper, style: CitationStyle = "apa") {
-  const authors = authorList(paper, style);
-  const year = paper.year ?? "n.d.";
-  const title = clean(paper.title);
-  const venue = clean(paper.venue);
-  const url = paper.url ? ` ${paper.url}` : "";
-  let out: string;
-  switch (style) {
-    case "mla":
-      out = `${authors}. “${title}.”${venue ? ` ${venue},` : ""} ${year}.${url}`;
-      break;
-    case "chicago":
-      out = `${authors}. “${title}.”${venue ? ` ${venue}` : ""} (${year}).${url}`;
-      break;
-    case "vancouver":
-      out = `${authors}. ${title}.${venue ? ` ${venue}.` : ""} ${year}.${url}`;
-      break;
-    case "harvard":
-      out = `${authors} (${year}) ‘${title}’,${venue ? ` ${venue}.` : ""}${url}`;
-      break;
-    default:
-      out = `${authors} (${year}). ${title}.${venue ? ` ${venue}.` : ""}${url}`;
-  }
-  return out.replace(/\s+/g, " ").replace(/\s+\./g, ".").trim();
-}
+/** A reference in the chosen style, as plain text. */
+export const formatCitation = (paper: Paper, style: CitationStyle = "apa") =>
+  formatReference(paper, style).replace(/\*/g, "");
+export const toApa = (paper: Paper) => formatCitation(paper, "apa");
 
 /* ───────────────────────── Reference import ───────────────────────── */
 
@@ -129,23 +48,81 @@ function normalizeAuthor(raw: string) {
   return value;
 }
 
+const FIELDS = ["title", "author", "year", "abstract", "journal", "booktitle", "publisher", "url", "doi"];
+const MAX_FIELD = 50_000;
+/** Broken entries skipped before giving up on a file. */
+const MAX_BROKEN = 50;
+
+/**
+ * Read `@type{key, name = value, …}` from `at`. Goes through the text once and counts braces,
+ * so nested ones are kept together and no input can make it slow. null if it never ends.
+ */
+function readEntry(text: string, at: number): { fields: Map<string, string>; end: number } | null {
+  const fields = new Map<string, string>();
+  const skip = (chars: RegExp) => {
+    while (at < text.length && chars.test(text[at])) at++;
+  };
+  const word = () => {
+    const from = at;
+    skip(/[\w-]/);
+    return text.slice(from, at);
+  };
+  at++; // the @
+  word();
+  skip(/\s/);
+  if (text[at] !== "{") return { fields, end: at };
+  at++;
+  skip(/[^,}]/); // the key
+  for (;;) {
+    skip(/[\s,]/);
+    if (at >= text.length) return null;
+    if (text[at] === "}") return { fields, end: at + 1 };
+    const name = word().toLowerCase();
+    skip(/\s/);
+    if (!name || text[at] !== "=") {
+      // Not a field. Move on, at least by one character.
+      at++;
+      skip(/[^,}]/);
+      continue;
+    }
+    at++;
+    skip(/\s/);
+    const quote = text[at] === '"';
+    const from = at;
+    if (quote || text[at] === "{") {
+      let depth = 0;
+      for (; ; at++) {
+        if (at >= text.length || at - from > MAX_FIELD) return null;
+        if (text[at] === "{") depth++;
+        else if (text[at] === "}") depth--;
+        if (depth === 0 && (!quote || (at > from && text[at] === '"'))) break;
+      }
+      at++;
+    } else skip(/[^,}\n]/);
+    if (!fields.has(name)) fields.set(name, text.slice(quote ? from + 1 : from, quote ? at - 1 : at).replace(/[{}]/g, "").trim());
+  }
+}
+
 /** Parse a BibTeX file/string into references. Tolerant of braces and quoted values. */
 export function parseBibtex(text: string): ImportedReference[] {
   const refs: ImportedReference[] = [];
-  const entryRe = /@\w+\s*\{\s*[^,]+,\s*([\s\S]*?)\n\s*\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = entryRe.exec(text))) {
-    const body = match[1];
-    const fields: Record<string, string> = {};
-    const fieldRe = /(\w+)\s*=\s*(\{([\s\S]*?)\}|"([^"]*)"|([^,\n]+))/g;
-    let f: RegExpExecArray | null;
-    while ((f = fieldRe.exec(body))) {
-      fields[f[1].toLowerCase()] = (f[3] ?? f[4] ?? f[5] ?? "").replace(/[{}]/g, "").trim();
+  let broken = 0;
+  for (let at = text.indexOf("@"); at !== -1; at = text.indexOf("@", at)) {
+    const entry = readEntry(text, at);
+    if (!entry) {
+      // Carry on with the next entry that starts on a line of its own.
+      const next = text.indexOf("\n@", at);
+      if (next === -1 || ++broken > MAX_BROKEN) break;
+      at = next + 1;
+      continue;
     }
+    at = Math.max(entry.end, at + 1);
+    const fields = Object.fromEntries(FIELDS.map((name) => [name, entry.fields.get(name)]));
     const title = fields.title;
     if (!title) continue;
     const authors = (fields.author ?? "")
-      .split(/\s+and\s+/i)
+      .replace(/\s+/g, " ")
+      .split(/ and /i)
       .map(normalizeAuthor)
       .filter(Boolean);
     const yearNum = Number((fields.year ?? "").match(/\d{4}/)?.[0]);
@@ -164,22 +141,23 @@ export function parseBibtex(text: string): ImportedReference[] {
 /** Parse an RIS file/string into references. */
 export function parseRis(text: string): ImportedReference[] {
   const refs: ImportedReference[] = [];
-  let current: Record<string, string[]> = {};
+  let current = new Map<string, string[]>();
+  const first = (tag: string) => current.get(tag)?.[0];
   const flush = () => {
-    const title = current.TI?.[0] ?? current.T1?.[0];
+    const title = first("TI") ?? first("T1");
     if (title) {
-      const yearRaw = current.PY?.[0] ?? current.Y1?.[0] ?? "";
+      const yearRaw = first("PY") ?? first("Y1") ?? "";
       const yearNum = Number(yearRaw.match(/\d{4}/)?.[0]);
       refs.push({
         title: clean(title),
-        abstract: current.AB?.[0] ?? "",
+        abstract: first("AB") ?? "",
         year: Number.isFinite(yearNum) && yearNum > 0 ? yearNum : null,
-        authors: (current.AU ?? current.A1 ?? []).map(normalizeAuthor).filter(Boolean),
-        venue: current.JO?.[0] ?? current.JF?.[0] ?? current.T2?.[0] ?? null,
-        url: current.UR?.[0] ?? (current.DO?.[0] ? `https://doi.org/${current.DO[0]}` : null),
+        authors: (current.get("AU") ?? current.get("A1") ?? []).map(normalizeAuthor).filter(Boolean),
+        venue: first("JO") ?? first("JF") ?? first("T2") ?? null,
+        url: first("UR") ?? (first("DO") ? `https://doi.org/${first("DO")}` : null),
       });
     }
-    current = {};
+    current = new Map();
   };
   for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^([A-Z0-9]{2})\s*-\s?(.*)$/);
@@ -189,7 +167,9 @@ export function parseRis(text: string): ImportedReference[] {
       flush();
       continue;
     }
-    (current[tag] ??= []).push(value.trim());
+    const values = current.get(tag);
+    if (values) values.push(value.trim());
+    else current.set(tag, [value.trim()]);
   }
   flush();
   return refs;

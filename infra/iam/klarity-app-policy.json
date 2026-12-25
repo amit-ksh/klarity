@@ -14,6 +14,26 @@
         "dynamodb:DescribeTable"
       ],
       "Resource": "arn:aws:dynamodb:<region>:<account-id>:table/<table-name>"
+    },
+    {
+      "Sid": "KlarityFiles",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<bucket-name>/projects/*"
+    },
+    {
+      "Sid": "KlarityFilesList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<bucket-name>",
+      "Condition": { "StringLike": { "s3:prefix": "projects/*" } }
+    },
+    {
+      "Sid": "KlarityEmail",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "arn:aws:ses:<region>:<account-id>:identity/*",
+      "Condition": { "StringEquals": { "ses:FromAddress": "<sender-address>" } }
     }
   ]
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { EventName, type EventEntity } from "@paddle/paddle-node-sdk";
+import { audit } from "./audit";
 import * as repo from "./repo";
 import { SubscriptionSchema, type Subscription } from "./schemas";
 
@@ -143,7 +144,12 @@ export async function processPaddleEvent(event: EventEntity) {
         console.warn("[paddle] subscription event without an account mapping", data.id);
         return;
       }
-      await repo.saveSubscription(toSubscription(data, accountId));
+      const next = toSubscription(data, accountId);
+      const before = await repo.getSubscription(next.id);
+      await repo.saveSubscription(next);
+      if (before?.status !== next.status) {
+        await audit("plan.changed", { accountId, actorId: null, detail: { status: next.status } });
+      }
       return;
     }
     case EventName.CustomerCreated:

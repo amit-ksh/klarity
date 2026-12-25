@@ -10,7 +10,7 @@ export const SITE_NAME = "Klarity";
 export const SITE_TITLE = "Klarity — your research, connected";
 
 export const SITE_DESCRIPTION =
-  "AI research workspace for PhD students: discover and explore papers, connect evidence, surface research gaps, draft citation-backed literature reviews and full manuscripts.";
+  "AI research workspace for PhD students and their teams: find and read papers, connect the evidence, spot research gaps, and write cited reviews and manuscripts together.";
 
 export const SITE_KEYWORDS = [
   "Klarity",
@@ -23,6 +23,10 @@ export const SITE_KEYWORDS = [
   "research gaps",
   "manuscript drafting",
   "citation verification",
+  "citation styles",
+  "collaborative writing",
+  "Zotero",
+  "Mendeley",
   "OpenAlex",
   "arXiv",
   "Fireworks AI",

@@ -9,34 +9,45 @@ export type PricingTier = {
   highlighted?: boolean;
 };
 
+/** Pro in US dollars, as set in Paddle. Shown until the price for the visitor's country is known. */
+export const BASE_PRICES = { month: "$15", year: "$144", zero: "$0" };
+
+/** "$15.00" reads better as "$15". Everything else stays as Paddle wrote it. */
+export const tidyPrice = (price: string) => price.replace(/[.,]00(?=\D*$)/, "");
+
 /**
  * Provisional tiers, accepted for the first release. Revisit with the real product
  * brief after launch. Keeping them here gives the landing page one source of truth.
+ * What Pro unlocks is decided in billing.ts and the API routes: keep these lists in step.
  */
 export const PRICING_TIERS: PricingTier[] = [
   {
     name: "Free",
-    price: "$0",
+    price: BASE_PRICES.zero,
     description: "For one paper trail.",
     features: [
-      "1 research project",
+      "1 research project at a time",
       "25 papers per library",
-      "Evidence graph & gap finder",
-      "Markdown export",
+      "Evidence graph, gaps and cited review",
+      "Teams, live editing and comments",
+      "Figures, 8 citation styles, all exports",
+      "Zotero and Mendeley sync",
     ],
     cta: "Start free",
     href: "/projects",
   },
   {
     name: "Pro",
-    price: "$15",
+    price: BASE_PRICES.month,
     cadence: "/ month",
     description: "For a thesis-sized library.",
     features: [
-      "Unlimited projects",
-      "Unlimited papers & full-text claims",
-      "Research monitor & alerts",
-      "Zotero / BibTeX import & export",
+      "Everything in Free",
+      "Unlimited projects and papers",
+      "Full-text PDFs with page numbers",
+      "Full manuscript drafts",
+      "Data analysis",
+      "Research monitor and alerts",
     ],
     cta: "Go Pro",
     href: "/projects",
@@ -47,10 +58,9 @@ export const PRICING_TIERS: PricingTier[] = [
     price: "Custom",
     description: "For groups and institutions.",
     features: [
-      "Shared lab workspaces",
-      "Institution SSO",
-      "Citation styles (APA / IEEE)",
+      "Everything in Pro, for your group",
       "Priority support",
+      "Institution SSO (planned)",
     ],
     cta: "Talk to us",
     href: "/projects",
@@ -58,36 +68,12 @@ export const PRICING_TIERS: PricingTier[] = [
 ];
 
 export const JOURNEY = [
-  { n: "01", title: "Ask", body: "State your research question in a sentence." },
-  { n: "02", title: "Discover", body: "OpenAlex and arXiv surface the relevant literature." },
-  {
-    n: "03",
-    title: "Analyse",
-    body: "Each paper becomes objective, method, findings, limitations and claims.",
-  },
-  {
-    n: "04",
-    title: "Approve",
-    body: "You curate the library before any synthesis happens.",
-  },
-  {
-    n: "05",
-    title: "Connect",
-    body: "Themes link to papers with supports, contradicts and mixed edges.",
-  },
-  {
-    n: "06",
-    title: "Find gaps",
-    body: "Contradictions, methodological, population and temporal gaps.",
-  },
-  {
-    n: "07",
-    title: "Review",
-    body: "A citation-backed literature review, thematic or debate style.",
-  },
-  {
-    n: "08",
-    title: "Monitor",
-    body: "A watcher keeps checking for new papers while you sleep.",
-  },
+  { title: "Ask", body: "State your research question in a sentence." },
+  { title: "Discover", body: "Klarity searches the literature. Add your own from Zotero, Mendeley or BibTeX." },
+  { title: "Analyse", body: "Each paper becomes objective, method, findings, limitations and claims." },
+  { title: "Approve", body: "You and your team choose what stays before anything is synthesised." },
+  { title: "Connect", body: "Themes show which papers agree, which don't, and what nobody has studied." },
+  { title: "Review", body: "A literature review where every citation leads back to its paper." },
+  { title: "Write", body: "Edit the draft together, add figures and tables, then export." },
+  { title: "Monitor", body: "Klarity keeps looking for new papers on your question." },
 ];

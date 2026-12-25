@@ -1,6 +1,10 @@
 import "server-only";
 import * as repo from "./repo";
 import { getEntitlement } from "./billing";
+import { cacheKey, readCache, SEARCH_TTL_MS, writeCache } from "./cache";
+import { embedLine } from "./embeds";
+import { saveGenerated } from "./history";
+import { notifyNewPapers } from "./notifications";
 import { searchLiterature, SourceRateLimited } from "./sources";
 import {
   analyzePaper,
@@ -53,8 +57,27 @@ export async function validateProject(projectId: string): Promise<Project> {
   return project;
 }
 
+const DISCOVERY_LIMIT = 12;
+
+/**
+ * Find papers for a new project, reusing a search for the same question from the last day.
+ * The research monitor searches directly instead: it exists to notice new papers.
+ */
 export async function discover(project: Project): Promise<Paper[]> {
-  const { papers } = await searchLiterature(project.question, { limit: 12 });
+  const normalized = project.question.trim().toLowerCase().replace(/\s+/g, " ");
+  const key = cacheKey(normalized, DISCOVERY_LIMIT);
+  // Fixtures are already instant, and a stale copy would hide edits to them.
+  const cacheable = process.env.KLARITY_FIXTURES !== "1";
+  const hit = cacheable ? await readCache<Paper[]>("SEARCH", key) : null;
+  if (hit) {
+    await repo.log(project.id, "discover-literature", "Reused a recent search for this question", {
+      primitive: "cache",
+    });
+    const addedAt = new Date().toISOString();
+    return hit.data.map((paper) => ({ ...paper, addedAt }));
+  }
+  const { papers } = await searchLiterature(project.question, { limit: DISCOVERY_LIMIT });
+  if (cacheable && papers.length) await writeCache("SEARCH", key, papers, SEARCH_TTL_MS);
   return papers;
 }
 
@@ -82,7 +105,9 @@ export const urlKey = (url: string | null | undefined) =>
 export async function addToLibrary(
   projectId: string,
   incoming: Paper[],
-): Promise<{ added: Paper[]; skipped: number }> {
+  /** Places left in the library; papers beyond that are left out. */
+  room = Infinity,
+): Promise<{ added: Paper[]; skipped: number; overLimit: number }> {
   const existing = await repo.listPapers(projectId);
   const ids = new Set(existing.map((p) => p.id));
   const titles = new Set(existing.map((p) => titleKey(p.title)));
@@ -90,11 +115,16 @@ export async function addToLibrary(
 
   const added: Paper[] = [];
   let skipped = 0;
+  let overLimit = 0;
   for (const raw of incoming) {
     const title = titleKey(raw.title);
     const url = urlKey(raw.url);
     if (!title || ids.has(raw.id) || titles.has(title) || (url && urls.has(url))) {
       skipped++;
+      continue;
+    }
+    if (added.length >= room) {
+      overLimit++;
       continue;
     }
     ids.add(raw.id);
@@ -122,7 +152,7 @@ export async function addToLibrary(
       { primitive: "api" },
     );
   }
-  return { added, skipped };
+  return { added, skipped, overLimit };
 }
 
 export async function initProgress(projectId: string, total: number) {
@@ -131,31 +161,32 @@ export async function initProgress(projectId: string, total: number) {
 
 /* ── stage 4: fan-out analysis ─────────────────────────────────────── */
 
+/** How an analysis was produced, for the pipeline log. */
+export const analysisLabel = (i: PaperInsight) => (i.cached ? `${i.engine}, cached` : i.engine);
+
 export async function analyzeOne(
-  projectId: string,
+  project: Project,
   paperId: string,
-  question: string,
-  fullText?: string[] | null,
+  opts: { fresh?: boolean } = {},
 ): Promise<PaperInsight> {
+  const projectId = project.id;
   const paper = await repo.getPaper(projectId, paperId);
   if (!paper) throw new Error(`Paper ${paperId} not found in project ${projectId}`);
-  const text = fullText === undefined ? await repo.getFullText(projectId, paperId) : fullText;
-  const insight = await analyzePaper(paper, question, text);
+  const text = await repo.getFullText(projectId, paperId);
+  const insight = await analyzePaper(paper, text, { ownerId: project.ownerId, fresh: opts.fresh });
   await repo.saveInsight(projectId, insight);
   return insight;
 }
 
-/** Re-run one paper's analysis using its uploaded full text. */
-export async function reanalyzeOne(projectId: string, paperId: string) {
+/** Re-run one paper's analysis. `fresh` ignores the cached result and replaces it. */
+export async function reanalyzeOne(projectId: string, paperId: string, fresh = false) {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const text = await repo.getFullText(projectId, paperId);
-  if (!text?.length) throw new Error(`No full text uploaded for ${paperId}`);
-  const insight = await analyzeOne(projectId, paperId, project.question, text);
+  const insight = await analyzeOne(project, paperId, { fresh });
   await repo.log(
     projectId,
     "reanalyze-paper",
-    `Re-analysed ${paperId} with ${text.length} full-text pages (${insight.engine})`,
+    `Re-analysed ${paperId} from its ${insight.fullTextUsed ? "full text" : "abstract"} (${analysisLabel(insight)})`,
     { primitive: "step.run" },
   );
   return insight;
@@ -167,15 +198,16 @@ export async function tallyAnalyses(projectId: string, batchSize: number) {
 }
 
 /** Inline equivalent of the fan-out: analyse with concurrency 3, like the Inngest limit. */
-export async function analyzeAll(projectId: string, papers: Paper[], question: string) {
+export async function analyzeAll(project: Project, papers: Paper[]) {
+  const projectId = project.id;
   const queue = [...papers];
   const worker = async () => {
     for (;;) {
       const paper = queue.shift();
       if (!paper) return;
       try {
-        const insight = await analyzeOne(projectId, paper.id, question);
-        await repo.log(projectId, "analyze-paper", `Analysed “${paper.title}” (${insight.engine})`, {
+        const insight = await analyzeOne(project, paper.id);
+        await repo.log(projectId, "analyze-paper", `Analysed “${paper.title}” (${analysisLabel(insight)})`, {
           primitive: "step.run",
         });
       } catch (e) {
@@ -279,7 +311,7 @@ export async function finalizeReviewStep(
     ? await finalizeReviewDraft(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps, draft)
     : await writeReview(variant, ctx.question, ctx.papers, ctx.insights, ctx.graph, ctx.gaps);
   const withRun: Review = { ...review, experimentRunId };
-  await repo.saveReview(projectId, withRun);
+  await saveGenerated(projectId, "review", withRun);
   await repo.log(
     projectId,
     "write-review",
@@ -299,12 +331,9 @@ export async function writeReviewStep(
 }
 
 export async function finalizeProject(projectId: string, review: Review) {
+  await startMonitorState(projectId);
+  // Last, so that a project that says it is ready has everything in place.
   await repo.updateProject(projectId, { status: "ready" });
-  const project = await repo.getProject(projectId);
-  const entitlement = project?.ownerId ? await getEntitlement(project.ownerId) : null;
-  if (!entitlement || entitlement.plan === "pro") {
-    await startMonitorState(projectId);
-  }
   return review;
 }
 
@@ -342,13 +371,11 @@ export async function writeManuscriptStep(projectId: string): Promise<Manuscript
     const figures = await repo.listFigures(projectId);
     let markdown = manuscript.markdown;
     if (figures.length) {
-      const lines = figures.map(
-        (f, i) => `**Figure ${i + 1}. ${f.title}.** ${f.caption || "See the Figures tab for the full rendering."}`,
-      );
-      markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${lines.join("\n\n")}`;
+      // The author moves these to where they belong in the text.
+      markdown = `${markdown.trimEnd()}\n\n## Figures\n\n${figures.map(embedLine).join("\n\n")}`;
     }
     const finalManuscript = { ...manuscript, markdown };
-    await repo.saveManuscript(projectId, finalManuscript);
+    await saveGenerated(projectId, "manuscript", finalManuscript);
     await repo.log(
       projectId,
       "write-manuscript",
@@ -386,7 +413,13 @@ function intervalMs(spec: string): number {
   return n * (m[2] === "s" ? 1_000 : m[2] === "m" ? 60_000 : m[2] === "h" ? 3_600_000 : 86_400_000);
 }
 
+/** The monitor is a Pro feature. Free projects and expired plans keep what it found but aren't checked. */
+async function monitorAllowed(project: Project | null) {
+  return !project?.ownerId || (await getEntitlement(project.ownerId)).limits.monitor;
+}
+
 export async function startMonitorState(projectId: string) {
+  if (!(await monitorAllowed(await repo.getProject(projectId)))) return null;
   const cur = await repo.getMonitor(projectId);
   const state: MonitorState = {
     active: true,
@@ -411,6 +444,11 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
   if (!project) throw new Error(`Project ${projectId} not found`);
   const existing = new Set((await repo.listPapers(projectId)).map((p) => p.id));
   const monitor = await repo.getMonitor(projectId);
+  // Asked every time, because plans end. The schedule keeps running, so it resumes after an upgrade.
+  if (!(await monitorAllowed(project))) {
+    if (monitor?.active) await repo.saveMonitor(projectId, { ...monitor, active: false, nextCheckAt: null });
+    return { newPapers: [] };
+  }
   const lastCheckedAt = monitor?.lastCheckedAt ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
 
   const { papers } = await searchLiterature(project.question, {
@@ -425,7 +463,7 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
     await repo.saveProgress(projectId, { ...progress, total: progress.total + fresh.length });
     for (const p of fresh) {
       try {
-        await analyzeOne(projectId, p.id, project.question);
+        await analyzeOne(project, p.id);
       } catch (e) {
         console.warn(`[monitor] analysis failed for ${p.id}:`, (e as Error).message);
       }
@@ -451,5 +489,6 @@ export async function monitorCheck(projectId: string): Promise<{ newPapers: Pape
       : `Check #${state.checks}: nothing new`,
     { primitive: "step.sleep", level: fresh.length ? "success" : "info" },
   );
+  if (fresh.length) await notifyNewPapers(project, fresh.map((p) => p.title));
   return { newPapers: fresh };
 }

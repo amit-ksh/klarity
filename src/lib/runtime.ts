@@ -1,6 +1,7 @@
 import "server-only";
 import { inngest } from "@/inngest/client";
 import { EV } from "@/inngest/events";
+import { changingLibrary, refundEmptyStart } from "./limits";
 import * as repo from "./repo";
 import * as pipe from "./pipeline";
 import type { ReviewVariant } from "./pipeline";
@@ -20,6 +21,7 @@ export function runtimeMode(): RuntimeMode {
 }
 
 async function fail(projectId: string, message: string) {
+  await refundEmptyStart(projectId);
   await repo.updateProject(projectId, { status: "failed", error: message });
   await repo.log(projectId, "pipeline", message, { level: "error" });
 }
@@ -81,15 +83,15 @@ async function runInlinePipeline(projectId: string) {
       { primitive: "step.sendEvent" },
     );
 
-    await pipe.analyzeAll(projectId, papers, project.question);
+    await pipe.analyzeAll(project, papers);
 
-    await repo.updateProject(projectId, { status: "awaiting-approval" });
     await repo.log(
       projectId,
       "await-library-approval",
       "Library ready — approve to synthesise",
       { primitive: "step.waitForEvent" },
     );
+    await repo.updateProject(projectId, { status: "awaiting-approval" });
   } catch (e) {
     await fail(projectId, (e as Error).message);
   }
@@ -159,17 +161,26 @@ export async function reviewRated(
   }
 }
 
-/** Re-run one paper's analysis with its uploaded full text. */
-export async function reanalyzePaper(projectId: string, paperId: string): Promise<RuntimeMode> {
+/** Re-run one paper's analysis; `fresh` skips the cached result. */
+export async function reanalyzePaper(
+  projectId: string,
+  paperId: string,
+  fresh = false,
+): Promise<RuntimeMode> {
   if (runtimeMode() === "inngest") {
     try {
-      await inngest.send({ name: EV.paperReanalyze, data: { projectId, paperId } });
+      await inngest.send({ name: EV.paperReanalyze, data: { projectId, paperId, fresh } });
       return "inngest";
     } catch (e) {
       console.warn("[runtime] Inngest send failed, falling back to inline:", (e as Error).message);
     }
   }
-  void pipe.reanalyzeOne(projectId, paperId).catch((e) => fail(projectId, (e as Error).message));
+  // The earlier analysis is still in place, so a failed re-run must not fail the project.
+  void pipe.reanalyzeOne(projectId, paperId, fresh).catch((e) =>
+    repo.log(projectId, "reanalyze-paper", `Re-analysis failed for ${paperId}: ${(e as Error).message}`, {
+      level: "error",
+    }),
+  );
   return "inline";
 }
 
@@ -196,26 +207,28 @@ export async function writePaper(projectId: string): Promise<RuntimeMode> {
 export async function ingestPapers(
   projectId: string,
   papers: Paper[],
-): Promise<{ added: Paper[]; skipped: number; runtime: RuntimeMode }> {
+): Promise<{ added: Paper[]; skipped: number; overLimit: number; runtime: RuntimeMode }> {
   const project = await repo.getProject(projectId);
   if (!project) throw new Error(`Project ${projectId} not found`);
-  const { added, skipped } = await pipe.addToLibrary(projectId, papers);
-  if (!added.length) return { added, skipped, runtime: runtimeMode() };
+  const { added, skipped, overLimit } = await changingLibrary(project, (room) =>
+    pipe.addToLibrary(projectId, papers, room),
+  );
+  if (!added.length) return { added, skipped, overLimit, runtime: runtimeMode() };
 
   if (runtimeMode() === "inngest" && project.runtime === "inngest") {
     try {
       for (const paper of added) {
         await inngest.send({ name: EV.paperAnalyze, data: { projectId, paperId: paper.id } });
       }
-      return { added, skipped, runtime: "inngest" };
+      return { added, skipped, overLimit, runtime: "inngest" };
     } catch (e) {
       console.warn("[runtime] Inngest send failed for explore ingest, falling back to inline:", (e as Error).message);
     }
   }
-  void pipe.analyzeAll(projectId, added, project.question).catch((e) => {
+  void pipe.analyzeAll(project, added).catch((e) => {
     console.warn("[runtime] explore analysis failed:", (e as Error).message);
   });
-  return { added, skipped, runtime: "inline" };
+  return { added, skipped, overLimit, runtime: "inline" };
 }
 
 /** Force a monitor check now (inline) or ask Inngest to run one. */

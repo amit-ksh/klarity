@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, MetaRow, Panel, Tag } from "@/components/ui";
+import { PatientDataNote } from "./PatientDataNote";
+import { Can } from "./role";
 
 const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "—");
 
@@ -60,66 +62,69 @@ export function DataTab({ bundle, onUploaded }: { bundle: ProjectBundle; onUploa
 
   return (
     <div className="space-y-4">
-      <Panel title="Dataset" subtitle="Enter data directly or upload a file — descriptive statistics, correlations and tests">
-        <div className="space-y-5">
-          <div>
-            <span className="label mb-1.5 block">Enter or paste data</span>
-            <textarea
-              name="dataset-paste"
-              rows={7}
-              value={pasteText}
-              onChange={(e) => setPasteText(e.target.value)}
-              spellCheck={false}
-              className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-5 text-fg placeholder:text-muted focus:border-pink focus:outline-none"
-              placeholder={
-                "Paste CSV, tab-separated data (Excel / Google Sheets), a Markdown table or semicolon-separated values.\nFirst row = column names.\n\ne.g.\ngroup,score,confidence\ncontrol,42,0.61\ntreatment,58,0.78"
-              }
-            />
-            <div className="mt-2 flex flex-wrap items-end gap-3">
-              <label className="min-w-0 flex-1">
-                <span className="label mb-1.5 block">Dataset name (optional)</span>
-                <input
-                  name="dataset-name"
-                  value={pasteName}
-                  onChange={(e) => setPasteName(e.target.value)}
-                  className="h-10 w-full border border-line bg-panel-2 px-3 text-sm text-fg placeholder:text-muted focus:border-pink focus:outline-none"
-                  placeholder="e.g. Pilot survey results"
-                />
-              </label>
-              <Button onClick={analyzePasted} loading={uploading} disabled={!pasteText.trim()}>
-                Analyse data
-              </Button>
+      <Can role="editor">
+        <Panel title="Dataset" subtitle="Enter data directly or upload a file — descriptive statistics, correlations and tests">
+          <div className="space-y-5">
+            <div>
+              <span className="label mb-1.5 block">Enter or paste data</span>
+              <textarea
+                name="dataset-paste"
+                rows={7}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                spellCheck={false}
+                className="w-full border border-line bg-panel-2 p-3 font-mono text-xs leading-5 text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+                placeholder={
+                  "Paste CSV, tab-separated data (Excel / Google Sheets), a Markdown table or semicolon-separated values.\nFirst row = column names.\n\ne.g.\ngroup,score,confidence\ncontrol,42,0.61\ntreatment,58,0.78"
+                }
+              />
+              <div className="mt-2 flex flex-wrap items-end gap-3">
+                <label className="min-w-0 flex-1">
+                  <span className="label mb-1.5 block">Dataset name (optional)</span>
+                  <input
+                    name="dataset-name"
+                    value={pasteName}
+                    onChange={(e) => setPasteName(e.target.value)}
+                    className="h-10 w-full border border-line bg-panel-2 px-3 text-sm text-fg placeholder:text-muted focus:border-pink focus:outline-none"
+                    placeholder="e.g. Pilot survey results"
+                  />
+                </label>
+                <Button onClick={analyzePasted} loading={uploading} disabled={!pasteText.trim()}>
+                  Analyse data
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div className="border-t border-line pt-4">
-            <span className="label mb-1.5 block">Or upload a CSV file</span>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="min-w-0 flex-1">
-                <input
-                  type="file"
-                  accept="text/csv,.csv"
-                  aria-label="CSV file"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
-                />
-              </label>
-              <Button variant="secondary" onClick={upload} loading={uploading} disabled={!file}>
-                Analyse CSV
-              </Button>
+            <div className="border-t border-line pt-4">
+              <span className="label mb-1.5 block">Or upload a CSV file</span>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="min-w-0 flex-1">
+                  <input
+                    type="file"
+                    accept="text/csv,.csv"
+                    aria-label="CSV file"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    className="block w-full text-xs text-muted file:mr-2 file:border file:border-line file:bg-panel-2 file:px-2 file:py-1.5 file:text-xs file:text-fg"
+                  />
+                </label>
+                <Button variant="secondary" onClick={upload} loading={uploading} disabled={!file}>
+                  Analyse CSV
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-        {error && (
-          <p className="mt-2 border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
-            {error}
+          {error && (
+            <p className="mt-2 border border-ember/40 bg-ember/10 px-2 py-1 text-xs text-ember" role="alert">
+              {error}
+            </p>
+          )}
+          <p className="mt-3 text-[11px] leading-4 text-muted">
+            Up to 5 MB. The data is analysed in memory; the summary statistics and a sample of up to 200
+            rows (used for charts) are stored with the project.
           </p>
-        )}
-        <p className="mt-3 text-[11px] leading-4 text-muted">
-          Up to 5 MB. The data is analysed in memory; the summary statistics and a sample of up to 200
-          rows (used for charts) are stored with the project.
-        </p>
-      </Panel>
+          <PatientDataNote />
+        </Panel>
+      </Can>
 
       {!dataset ? (
         <EmptyState

@@ -1,0 +1,241 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Klarity launch film</title>
+<style>
+@font-face{font-family:Geist;src:url(assets/geist.woff2);font-weight:100 900}
+@font-face{font-family:Mono;src:url(assets/geist-mono.woff2);font-weight:100 900}
+:root{--ink:#0a0a0c;--panel:#17161c;--line:#2c2b34;--paper:#f2f2f2;--pink:#ff3ea5;--acid:#e4f24a;--mint:#9ee6c4;--lilac:#e2b6f2;--ember:#ff5a36}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Geist,sans-serif;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+#glow{inset:0;background:radial-gradient(50% 60% at 100% 0%,rgba(255,62,165,.24),transparent 70%),radial-gradient(50% 55% at 0% 90%,rgba(226,182,242,.42),transparent 70%),linear-gradient(#fbfafc,#f3eff4)}
+#grid{left:-4600px;top:-3600px;width:12800px;height:8200px;background-image:radial-gradient(rgba(10,10,12,.15) 1.6px,transparent 1.6px);background-size:44px 44px}
+#world{left:0;top:0;width:0;height:0;transform-origin:0 0}
+.st{position:absolute;width:1920px;height:1080px}
+h1{font-size:128px;line-height:.96;letter-spacing:-.055em;font-weight:600}
+h1 .l{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.06em}
+h1 .l>span{display:inline-block}
+.mono{font-family:Mono,monospace;font-size:19px;letter-spacing:.08em;text-transform:uppercase}
+.tag{font-family:Mono,monospace;font-size:18px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;padding:7px 14px;color:var(--ink);white-space:nowrap}
+.card{position:absolute;background:#fff;border:1.5px solid rgba(10,10,12,.12);box-shadow:0 40px 80px -40px rgba(10,10,12,.38)}
+.card .tag{position:absolute;top:-18px;right:26px}
+.t{font-size:31px;font-weight:600;letter-spacing:-.03em;line-height:1.18}
+.s{font-size:22px;color:rgba(10,10,12,.58);line-height:1.45;letter-spacing:-.01em}
+.btn{display:inline-flex;align-items:center;height:62px;padding:0 28px;font-size:24px;font-weight:500;letter-spacing:-.02em;background:#fff;border:1.5px solid rgba(10,10,12,.16)}
+.pink{background:var(--pink);border-color:var(--pink)}
+.bar{height:13px;background:rgba(10,10,12,.1)}
+.caret{display:inline-block;width:3px;height:1.12em;vertical-align:-.2em;margin:0 1px}
+.name{position:absolute;font-size:18px;font-weight:600;padding:4px 10px;white-space:nowrap}
+#hook{inset:0;background:var(--ink);color:#f5f5f7}
+.pdf{position:absolute;width:250px;height:330px;background:#f6f5f7;color:var(--ink);padding:24px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.7)}
+.pdf i{display:block;height:8px;margin-top:11px;background:rgba(10,10,12,.13)}
+</style>
+<div id="glow" class="abs"></div>
+<div id="world" class="abs"><div id="grid" class="abs"></div></div>
+<div id="hook" class="abs"></div>
+<div id="cursor" class="abs" style="width:46px;height:46px;left:0;top:0"><svg width="46" height="46" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#0a0a0c" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+<script>
+/* ── small engine: every value is a function of time, so frames can be drawn in any order ── */
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const prog=(t,a,d)=>clamp((t-a)/d);
+const out=x=>1-Math.pow(1-x,4), io=x=>x<.5?8*x**4:1-Math.pow(-2*x+2,4)/2;
+const back=x=>{const c=1.55;return 1+(c+1)*(x-1)**3+c*(x-1)**2};
+const mix=(a,b,k)=>a+(b-a)*k;
+const acts=[]; const on=f=>acts.push(f);
+const el=(html,parent,css={})=>{const d=document.createElement("div");d.innerHTML=html.trim();const e=d.firstElementChild;Object.assign(e.style,css);parent.append(e);return e};
+const set=(e,{x=0,y=0,s=1,r=0,o=1,sx,sy}={})=>{e.style.transform=`translate(${x}px,${y}px) rotate(${r}deg) scale(${sx??s},${sy??s})`;e.style.opacity=o;e.style.visibility=o<=.001?"hidden":"visible"};
+/** Fade and rise in at `a`, and optionally leave at `z`. */
+const rise=(e,a,{d=.6,y=46,r=0,z,s=1,ease=out,from=1}={})=>on(t=>{const k=ease(prog(t,a,d)),o=z?1-prog(t,z,.3):1;set(e,{y:y*(1-k),r:r*(1-k),s:mix(from,s,k),o:Math.min(1,prog(t,a,d*.55))*o})});
+/** Words of a headline slide up out of a line, one after another. */
+function headline(parent,lines,a,{x=120,y=300,gap=.16,size=128,color,z}={}){
+  const h=el(`<h1 class="abs" style="left:${x}px;top:${y}px;font-size:${size}px;${color?`color:${color}`:""}">${lines.map(l=>`<span class="l">${l.split(" ").map(w=>`<span>${w}</span>`).join(" ")}</span>`).join("")}</h1>`,parent);
+  const at=Array.isArray(a)?a:lines.map((_,i)=>a+i*gap);
+  h.querySelectorAll(".l").forEach((l,i)=>[...l.children].forEach((w,j)=>on(t=>{const k=out(prog(t,at[i]+j*.07,.6)),g=z?io(prog(t,z,.4)):0;w.style.transform=`translateY(${(1-k)*115-g*115}%)`})));
+  return h;
+}
+const typed=(e,text,a,cps,caret="var(--pink)")=>on(t=>{const n=Math.floor(clamp((t-a)*cps,0,text.length));const blink=n<text.length||(t*1.8%1)<.55;e.innerHTML=text.slice(0,n)+`<i class="caret" style="background:${t>=a-.2&&blink?caret:"transparent"}"></i>`});
+const LOGO=(c="currentColor")=>`<svg viewBox="0 0 64 64" width="100%" height="100%" style="overflow:visible"><defs><linearGradient id="pet" x1="16" y1="42" x2="50" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF8E6E"/><stop offset=".55" stop-color="#FF6E8F"/><stop offset="1" stop-color="#FF3EA5"/></linearGradient></defs><rect class="k1" x="8" y="8" width="15" height="48" rx="7.5" fill="${c}"/><path class="k2" pathLength="1" d="M25 31 49 11" stroke="${c}" stroke-width="15" stroke-linecap="round"/><path class="k3" pathLength="1" d="M25 33 49 53" stroke="${c}" stroke-width="15" stroke-linecap="round"/><g class="petal"><path d="M17 37C21 22 33 12 50 12C46 29 35 41 17 45Z" fill="url(#pet)"/><path d="M17 37 37 26 22 45Z" fill="#fff" opacity=".26"/></g></svg>`;
+/** The mark builds itself: stem, arms, then the petal opens. */
+const logoIn=(e,a)=>on(t=>{
+  const q=s=>e.querySelector(s),k1=out(prog(t,a,.45));
+  q(".k1").style.transform=`translateY(${(1-k1)*48}px) scaleY(${k1})`;q(".k1").style.transformOrigin="15px 32px";
+  for(const [c,d] of [[".k2",.18],[".k3",.28]]){const k=out(prog(t,a+d,.45));q(c).style.strokeDasharray="1 1";q(c).style.strokeDashoffset=1-k;q(c).style.opacity=k>0.01?1:0}
+  const p=back(prog(t,a+.5,.6));q(".petal").style.transform=`rotate(${(1-p)*-70}deg) scale(${Math.max(0,p)})`;q(".petal").style.transformOrigin="17px 42px";
+});
+/* Dash is the app's own 3D model, filmed by capture-dash.mjs: 30 frames a second with a clear background. */
+const loading=[];
+const dashClip=(name,from,parent,css)=>{
+  const e=el(`<canvas class="abs" width="1060" height="1192"></canvas>`,parent,css),g=e.getContext("2d");
+  const frames=Array.from({length:144},(_,i)=>{const m=new Image();m.src=`dash/${name}-${String(i).padStart(3,"0")}.webp`;loading.push(m.decode());return m});
+  let shown=-1;
+  on(t=>{const i=Math.min(143,Math.max(0,Math.floor((t-from)*30+1e-6)));if(i===shown)return;shown=i;g.clearRect(0,0,1060,1192);g.drawImage(frames[i],0,0,1060,1192)});
+  return e;
+};
+/** Dash hops up and lands with a squash, then breathes. */
+const dash=(e,a,{h=620,tilt=3}={})=>on(t=>{const k=prog(t,a,.75),up=k<1?back(k):1,land=Math.sin(clamp((t-a-.42)/.4)*Math.PI)*.07,idle=0;
+  e.style.transformOrigin="50% 100%";set(e,{y:(1-up)*h,sx:1+land-idle*.006,sy:1-land+idle*.012,r:idle*tilt*.5,o:k>0?1:0})});
+
+/* ── timeline (seconds). Cuts sit on the beat of the music, 100 bpm ── */
+const S={hook:0,meet:4.2,read:9,connect:16.8,cite:22.2,write:27,team:37.2,dash:42,end:46.8,done:54};
+const W=document.getElementById("world");
+/* Stations on one big canvas; the camera travels between them. */
+const POS={meet:[0,0],read:[2500,-300],connect:[4900,700],cite:[3000,2100],write:[600,1900],team:[-1900,1500],dash:[-2400,0],end:[0,-1700]};
+const ORDER=["meet","read","connect","cite","write","team","dash","end"];
+const st={};for(const k of ORDER)st[k]=el(`<div class="st" style="left:${POS[k][0]}px;top:${POS[k][1]}px"></div>`,W);
+on(t=>{
+  let i=0;while(i<ORDER.length-1&&t>=S[ORDER[i+1]]-.35)i++;
+  const cur=POS[ORDER[i]],prev=POS[ORDER[Math.max(0,i-1)]],k=i?io(prog(t,S[ORDER[i]]-.35,.8)):1;
+  const x=mix(prev[0],cur[0],k),y=mix(prev[1],cur[1],k),travel=Math.sin(k*Math.PI);
+  const drift=(t-S[ORDER[i]])*.0035, z=(1-travel*.26)*(1+Math.max(0,drift)), r=travel*(i%2?-2.4:2.4);
+  W.style.transform=`translate(960px,540px) rotate(${r}deg) scale(${z}) translate(${-x-960}px,${-y-540}px)`;
+  ORDER.forEach((n,j)=>{st[n].style.visibility=Math.abs(j-i)<=1&&!(j<i&&k>=1)&&!(j>i)?"visible":"hidden"});
+});
+
+/* 1 · hook: the pile */
+{
+  const H=document.getElementById("hook");
+  const rnd=(n=>()=>(n=(n*16807)%2147483647)/2147483647)(99);
+  for(let i=0;i<46;i++){
+    const x=rnd()*2000-160,y=rnd()*950-60,r=rnd()*50-25,a=1.55+i*.042,w=[...Array(9)].map(()=>50+rnd()*50);
+    const p=el(`<div class="pdf"><b style="font:600 17px Mono;color:#c21f1f">PDF</b><b style="display:block;margin-top:12px;height:14px;background:rgba(10,10,12,.72);width:${60+rnd()*40}%"></b><b style="display:block;margin-top:9px;height:14px;background:rgba(10,10,12,.72);width:${30+rnd()*40}%"></b>${w.map(v=>`<i style="width:${v}%"></i>`).join("")}</div>`,H);
+    on(t=>{const k=out(prog(t,a,.42)),g=io(prog(t,S.meet-.5,.5));set(p,{x:mix(x,835,g),y:mix(mix(y-900,y,k),375,g),r:mix(r+30,r,k)+g*90,s:mix(1.35,1,k)*(1-g*.96),o:prog(t,a,.12)})});
+  }
+  const one=headline(H,["One research","question."],.28,{x:130,y:380,size:176,z:1.45});
+  const box=el(`<div class="abs" style="left:0;right:0;top:372px;text-align:center"><div style="display:inline-block;background:var(--ink);padding:26px 60px 40px"><div class="n" style="font-size:270px;font-weight:600;letter-spacing:-.06em;line-height:.95;font-variant-numeric:tabular-nums"></div><div class="mono" style="font-size:30px;color:var(--pink);letter-spacing:.2em">unread PDFs</div></div></div>`,H);
+  on(t=>{const k=prog(t,1.7,1.5);box.querySelector(".n").textContent=Math.round(400*io(k));const g=prog(t,S.meet-.55,.3);set(box,{s:mix(.8,1,back(prog(t,1.62,.45)))*(1-g*.3),o:prog(t,1.62,.15)*(1-g)});
+    const c=io(prog(t,S.meet-.2,.75));H.style.clipPath=`circle(${mix(1200,0,c)}px at 960px 470px)`;H.style.visibility=c>=1?"hidden":"visible"});
+}
+
+/* 2 · meet Klarity */
+{
+  const P=st.meet,a=S.meet;
+  const mark=el(`<div class="abs" style="left:470px;top:300px;width:250px;height:250px">${LOGO()}</div>`,P);logoIn(mark,a+.15);
+  const word=el(`<div class="abs" style="left:730px;top:258px;font-size:290px;font-weight:700;letter-spacing:-.055em;line-height:1.1;overflow:hidden;padding-right:30px;white-space:nowrap">${[..."Klarity"].map(c=>`<span style="display:inline-block">${c}</span>`).join("")}<span style="display:inline-block;color:var(--pink)">.</span></div>`,P);
+  [...word.children].forEach((c,i)=>on(t=>{const k=out(prog(t,a+.45+i*.045,.6));c.style.transform=`translateY(${(1-k)*110}%)`}));
+  const line=el(`<div class="abs" style="left:0;right:0;top:640px;text-align:center;font-size:54px;letter-spacing:-.04em;font-weight:500">The research workspace that <b style="background:linear-gradient(transparent 62%,rgba(255,62,165,.34) 0)">reads with you.</b></div>`,P);rise(line,a+1.55);
+  const tags=[["Finds papers","mint"],["Checks sources","acid"],["Writes with your team","lilac"]].map(([n,c],i)=>{const e=el(`<div class="abs tag" style="left:${[546,802,1080][i]}px;top:770px;font-size:22px;background:var(--${c})">${n}</div>`,P);rise(e,a+2.1+i*.16,{ease:back,y:30});return e});
+}
+
+/* 3 · ask, find, read */
+{
+  const P=st.read,a=S.read;
+  headline(P,["Ask.","It finds.","It reads."],[a+.3,a+1.5,a+2.75],{x:120,y:290,size:150});
+  const q=el(`<div class="card" style="left:900px;top:150px;width:900px;height:104px;display:flex;align-items:center;padding:0 34px;font-size:33px;letter-spacing:-.03em"><span></span><span class="tag" style="background:var(--pink)">Your question</span></div>`,P);rise(q,a+.05);
+  typed(q.firstElementChild,"Does chain-of-thought prompting improve reasoning?",a+.35,46);
+  const papers=[["Chain-of-thought prompting elicits reasoning in large language models","Wei et al. · 2022","mint"],["Large language models are zero-shot reasoners","Kojima et al. · 2022","lilac"],["To CoT or not to CoT? Chain-of-thought helps mainly on math and symbolic reasoning","Sprague et al. · 2024","acid"]];
+  papers.forEach(([n,by,c],i)=>{
+    const e=el(`<div class="card" style="left:900px;top:${318+i*206}px;width:900px;height:178px;padding:32px 34px;overflow:visible"><div class="t">${n}</div><div class="s" style="margin-top:10px">${by}</div><span class="tag" style="background:var(--${c})">arXiv</span></div>`,P);
+    on(t=>{const k=out(prog(t,a+1.55+i*.17,.7)),g=io(prog(t,a+3.05,.6)); // the first opens up, the others step back
+      if(i===0){e.style.height=mix(178,598,g)+"px";set(e,{x:(1-k)*420,r:(1-k)*7,o:prog(t,a+1.55,.25)})}
+      else set(e,{x:(1-k)*420+g*0,y:g*(i===1?410:260),s:1-g*.05*i,r:(1-k)*7,o:prog(t,a+1.55+i*.17,.25)*(1-g)})});
+    if(i===0)[["Methods","Worked examples in the prompt, tested on arithmetic, commonsense and symbolic tasks.","mint"],["Findings","Showing the steps improves results on all three kinds of task.","pink"],["Limits","The ability only emerges in sufficiently large models.","ember"]].forEach(([h,b,col],j)=>{
+      const r=el(`<div class="abs" style="left:34px;right:34px;top:${184+j*132}px;display:grid;grid-template-columns:200px 1fr;gap:26px;border-top:1.5px solid rgba(10,10,12,.12);padding-top:22px"><span><span class="tag" style="position:static;background:var(--${col})">${h}</span></span><span style="font-size:27px;line-height:1.32;letter-spacing:-.02em">${b}</span></div>`,e);
+      rise(r,a+[3.55,4.45,5.35][j],{y:26});
+    });
+  });
+}
+
+/* 4 · agree, clash, missing */
+{
+  const P=st.connect,a=S.connect;
+  headline(P,["Agree.","Clash.","Missing."],[a+.3,a+1.55,a+2.75],{x:120,y:290,size:150});
+  const svg=el(`<svg class="abs" style="left:820px;top:60px;overflow:visible" width="1000" height="960"></svg>`,P);
+  const C=[500,440];
+  const nodes=[[180,190,"Wei 2022","mint","Supports",.55],[800,150,"Kojima 2022","mint","Supports",.75],[860,560,"Sprague 2024","ember","Mostly math and logic",1.55]];
+  nodes.forEach(([x,y,n,c,l,d])=>{
+    const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",`M${C} Q${(C[0]+x)/2+(y-C[1])*.18} ${(C[1]+y)/2-(x-C[0])*.18} ${x} ${y}`);p.setAttribute("pathLength","1");Object.assign(p.style,{fill:"none",stroke:`var(--${c})`,strokeWidth:7,strokeDasharray:"1 1"});svg.append(p);
+    on(t=>{p.style.strokeDashoffset=1-io(prog(t,a+d,.55))});
+    const e=el(`<div class="card" style="left:${820+x-150}px;top:${60+y-52}px;width:300px;height:104px;padding:20px 24px"><div class="t" style="font-size:27px">${n}</div><div class="s" style="font-size:19px;margin-top:4px">${l}</div><b style="position:absolute;left:0;top:0;bottom:0;width:9px;background:var(--${c})"></b></div>`,P);
+    rise(e,a+d+.35,{ease:back,from:.6,y:0});
+  });
+  const ring=el(`<div class="abs" style="left:1140px;top:320px;width:360px;height:360px"><svg viewBox="0 0 360 360" style="position:absolute;inset:0"><circle cx="180" cy="180" r="176" fill="#fff"/><circle cx="180" cy="180" r="150" fill="none" stroke="rgba(10,10,12,.08)" stroke-width="22"/><circle class="m" cx="180" cy="180" r="150" fill="none" stroke="var(--mint)" stroke-width="22" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 180 180)"/><circle class="e" cx="180" cy="180" r="150" fill="none" stroke="var(--ember)" stroke-width="22" pathLength="100" stroke-dasharray="0 100"/></svg><div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center"><div class="t" style="font-size:34px">Step-by-step<br>prompting helps</div><div class="mono" style="font-size:17px;margin-top:12px;color:rgba(10,10,12,.55)">2 support · 1 qualifies</div></div></div>`,P);
+  rise(ring,a+.1,{ease:back,from:.5,y:0});
+  on(t=>{const m=io(prog(t,a+.7,.7))*66,e=io(prog(t,a+1.7,.6))*33;ring.querySelector(".m").setAttribute("stroke-dasharray",`${m} 100`);const q=ring.querySelector(".e");q.setAttribute("stroke-dasharray",`${e} 100`);q.setAttribute("transform",`rotate(${-90+66.5*3.6} 180 180)`)});
+  const gap=el(`<div class="card" style="left:900px;top:798px;width:820px;height:150px;padding:32px 34px;border:3px dashed var(--pink)"><div class="t">What about tasks without clear steps?</div><div class="s" style="margin-top:8px">The papers disagree here. Klarity flags it for you.</div><span class="tag" style="background:var(--pink)">Research gap</span></div>`,P);
+  rise(gap,a+2.7,{ease:back,from:.85,y:60});
+}
+
+/* 5 · the citation opens its source */
+{
+  const P=st.cite,a=S.cite;
+  headline(P,["Every citation","opens its source."],a+.15,{x:120,y:110,size:118});
+  const doc=el(`<div class="card" style="left:120px;top:440px;width:900px;height:440px;padding:52px 56px"><div class="mono" style="color:rgba(10,10,12,.5)">Literature review</div><p style="margin-top:28px;font-size:35px;line-height:1.55;letter-spacing:-.022em">Step-by-step prompts improve multi-step reasoning <span class="c">[1]</span>, even without worked examples <span class="c">[2]</span>. The benefit is concentrated in mathematical and logical tasks <span class="c x">[3]</span>.</p><span class="tag" style="background:var(--mint)">Draft</span></div>`,P);
+  doc.querySelectorAll(".c").forEach(c=>c.style.cssText="font:600 27px Mono;color:#d1107a;border:2px solid rgba(255,62,165,.45);padding:1px 8px");
+  rise(doc,a+.35);
+  const x=doc.querySelector(".x");on(t=>{const k=prog(t,a+1.7,.12);x.style.background=k?"var(--pink)":"transparent";x.style.color=k?"#0a0a0c":"#d1107a"});
+  const src=el(`<div class="card" style="left:1080px;top:310px;width:730px;height:570px;background:var(--panel);color:#f5f5f7;border-color:var(--line);padding:50px 48px"><div class="mono" style="color:#a3a2ae">Source 3</div><div class="t" style="margin-top:20px;font-size:35px">To CoT or not to CoT? Chain-of-thought helps mainly on math and symbolic reasoning</div><div class="s" style="color:#a3a2ae;margin-top:14px">Sprague, Yin, Rodriguez et al. · 2024</div><p style="margin-top:36px;font-size:31px;line-height:1.55;letter-spacing:-.02em"><span class="h" style="background:linear-gradient(var(--pink),var(--pink)) no-repeat 0 0/0% 100%;color:#f5f5f7;box-decoration-break:clone">“CoT gives strong performance benefits primarily on tasks involving math or logic”</span></p><span class="tag" style="background:var(--pink)">Exact words</span></div>`,P);
+  on(t=>{const k=out(prog(t,a+1.8,.65));set(src,{x:(1-k)*900,o:prog(t,a+1.8,.1)});const h=src.querySelector(".h"),g=io(prog(t,a+2.45,.9));h.style.backgroundSize=`${g*100}% 100%`;h.style.color=g>.5?"#0a0a0c":"#f5f5f7"});
+}
+
+/* 6 · write: review, paper, figures, style, export (timed to the narration) */
+{
+  const P=st.write,a=S.write+.35;
+  const beats=[["Review.",0],["Paper.",1.15],["Figures.",2.55],["Citations.",3.95],["Export.",5.7]];
+  beats.forEach(([w,d],i)=>headline(P,[w],a+d,{x:120,y:380,size:176,z:beats[i+1]?a+beats[i+1][1]-.08:undefined}));
+  beats.forEach(([,d],i)=>{const b=el(`<div class="abs" style="left:${126+i*112}px;top:620px;width:96px;height:9px;background:rgba(10,10,12,.13)"><b style="display:block;height:100%;background:var(--pink);transform-origin:0 0"></b></div>`,P);const end=beats[i+1]?.[1]??8.8;on(t=>{b.firstElementChild.style.transform=`scaleX(${prog(t,a+d,end-d)})`})});
+  const page=el(`<div class="card" style="left:930px;top:80px;width:760px;height:920px;padding:58px 62px;overflow:hidden"></div>`,P);
+  rise(page,a-.3,{y:120});
+  const inner=el(`<div></div>`,page);
+  el(`<div class="t" style="font-size:43px">Does chain-of-thought prompting improve reasoning?</div>`,inner);
+  const para=(n,at,mt=26)=>{for(let i=0;i<n;i++){const b=el(`<div class="bar" style="margin-top:${i?15:mt}px;width:${i===n-1?58:100-((i*37)%9)}%;transform-origin:0 0"></div>`,inner);on(t=>{b.style.transform=`scaleX(${out(prog(t,at+i*.07,.4))})`})}};
+  const sec=(n,at)=>{const h=el(`<div style="font-size:27px;font-weight:600;letter-spacing:-.03em;margin-top:34px">${n}</div>`,inner);rise(h,at,{y:16,d:.4})};
+  para(4,a+.15);
+  sec("1. Introduction",a+1.2);para(4,a+1.3,18);sec("2. Methods",a+1.55);para(3,a+1.65,18);
+  const fig=el(`<div style="height:0;overflow:hidden"><div style="margin-top:28px;border:1.5px solid rgba(10,10,12,.14);padding:26px 30px 18px;height:300px;position:relative"><div style="display:flex;align-items:flex-end;gap:34px;height:190px;border-bottom:2px solid rgba(10,10,12,.5);padding:0 40px">${[["mint",.92],["mint",.74],["ember",.4],["acid",.26]].map(([c,h])=>`<b data-h="${h}" style="flex:1;background:var(--${c});transform-origin:0 100%;height:${h*100}%"></b>`).join("")}</div><div style="margin-top:20px;font-size:21px"><b>Figure 1.</b> Numbered for you</div></div></div>`,inner);
+  on(t=>{fig.style.height=io(prog(t,a+2.5,.5))*330+"px";fig.querySelectorAll("[data-h]").forEach((b,i)=>b.style.transform=`scaleY(${out(prog(t,a+2.85+i*.08,.55))})`)});
+  sec("3. Results",a+1.95);
+  const cite=el(`<div style="font-size:29px;line-height:1.5;letter-spacing:-.02em;margin-top:16px">The benefit is concentrated in mathematical and logical tasks <b class="k" style="padding:2px 8px;font-weight:600"></b>.</div>`,inner);rise(cite,a+2.05,{y:14,d:.4});
+  const styles=[["[3]","Numbered",0],["(Sprague et al., 2024)","APA",4.15],["(Sprague et al. 2024)","Chicago",4.75],["<sup>3</sup>","Nature",5.25]];
+  on(t=>{const s=styles.filter(([,,d])=>t>=a+d).pop()??styles[0];const k=cite.querySelector(".k");k.innerHTML=s[0];const hot=t>=a+4&&t<a+5.7;k.style.background=hot?"var(--acid)":"transparent";k.style.padding=hot?"2px 8px":"0"});
+  on(t=>{inner.style.transform=`translateY(${-io(prog(t,a+3.75,.6))*330}px)`});
+  const chip=el(`<div class="card" style="left:1430px;top:200px;padding:24px 30px;font-size:27px;font-weight:600;letter-spacing:-.02em;width:330px"><div class="s" style="font-size:19px;font-weight:400">Citation style</div><span class="v"></span></div>`,P);
+  on(t=>{const s=styles.filter(([,,d])=>t>=a+d).pop()??styles[0];chip.querySelector(".v").textContent=s[1];const k=back(prog(t,a+3.95,.45)),g=prog(t,a+5.75,.25);set(chip,{s:mix(.7,1,k),o:prog(t,a+3.95,.15)*(1-g)})});
+  [["Word","mint",6.15,250],["LaTeX","lilac",6.95,410],["PDF","pink",7.85,570]].forEach(([n,c,d,y])=>{const e=el(`<div class="abs" style="left:1500px;top:${y}px;width:300px;height:124px;background:var(--${c});display:flex;align-items:center;justify-content:space-between;padding:0 34px;font-size:46px;font-weight:600;letter-spacing:-.045em;box-shadow:0 34px 60px -30px rgba(10,10,12,.5)">${n}<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0a0a0c" stroke-width="2.6"><path d="M12 4v13M6 12l6 6 6-6M5 21h14"/></svg></div>`,P);on(t=>{const k=back(prog(t,a+d,.45));set(e,{x:(1-k)*-260,s:mix(.8,1,k),o:prog(t,a+d,.12)})})});
+}
+
+/* 7 · team, live */
+{
+  const P=st.team,a=S.team;
+  headline(P,["Write together.","Live."],[a+.25,a+1.35],{x:120,y:110,size:150});
+  const doc=el(`<div class="card" style="left:120px;top:490px;width:1680px;height:400px;padding:62px 64px"><span class="tag" style="background:var(--mint)">Maya and Leo are here</span></div>`,P);rise(doc,a+.2);
+  const lines=[["Showing the steps helps most when a problem has steps to show.","mint","Maya",.75,34],["On tasks without them, the gain is much smaller. Let’s test that next.","lilac","Leo",1.0,36]];
+  lines.forEach(([text,c,who,d,cps],i)=>{
+    const p=el(`<div style="position:relative;font-size:47px;letter-spacing:-.03em;line-height:1.3;margin-top:${i?74:34}px;white-space:nowrap"><span></span><b class="name" style="background:var(--${c})">${who}</b></div>`,doc);
+    const s=p.firstElementChild;typed(s,text,a+d,cps,`var(--${c})`);
+    on(t=>{const n=p.querySelector(".name");n.style.left=(s.offsetWidth-6)+"px";n.style.top="-30px";n.style.opacity=prog(t,a+d-.15,.2)});
+  });
+}
+
+/* 8 · Dash */
+{
+  const P=st.dash,a=S.dash;
+  headline(P,["Ask Dash."],a+.15,{x:120,y:130,size:176});
+  const d=dashClip("ask",a+.1,P,{left:"1008px",top:"17px",width:"950px"});dash(d,a+.1,{h:1000}); // waves, hops at the answer, then looks at you
+  const you=el(`<div class="abs" style="left:126px;top:430px;background:var(--ink);color:#f5f5f7;padding:28px 36px;font-size:37px;letter-spacing:-.03em">Who studied prompt wording, in any of my projects?</div>`,P);rise(you,a+.85,{ease:back,from:.9});
+  const ans=el(`<div class="card" style="left:126px;top:580px;width:950px;padding:38px 42px 36px"><div style="font-size:39px;line-height:1.35;letter-spacing:-.03em;font-weight:500">Three papers, in two of your projects.</div><div class="chips" style="display:flex;gap:16px;margin-top:28px"></div><span class="tag" style="background:var(--pink)">Dash</span></div>`,P);rise(ans,a+1.75,{ease:back,from:.9});
+  [["Wei 2022","mint"],["Kojima 2022","lilac"],["Sprague 2024","acid"]].forEach(([n,c],i)=>{const e=el(`<span class="btn" style="background:var(--${c});border:0">${n}</span>`,ans.querySelector(".chips"));rise(e,a+2.25+i*.14,{ease:back,y:24})});
+}
+
+/* 9 · close */
+{
+  const P=st.end,a=S.end;
+  const mark=el(`<div class="abs" style="left:130px;top:150px;width:150px;height:150px">${LOGO()}</div>`,P);logoIn(mark,a+.1);
+  const word=el(`<div class="abs" style="left:300px;top:122px;font-size:172px;font-weight:700;letter-spacing:-.055em;line-height:1.1;overflow:hidden;padding-right:20px"><span style="display:inline-block">Klarity<b style="color:var(--pink)">.</b></span></div>`,P);on(t=>{word.firstElementChild.style.transform=`translateY(${(1-out(prog(t,a+.35,.6)))*110}%)`});
+  headline(P,["Read less,","cite everything."],[a+1.05,a+1.95],{x:130,y:400,size:158});
+  const cta=el(`<div class="abs pink" style="left:134px;top:800px;padding:32px 46px;font-size:47px;font-weight:600;letter-spacing:-.04em">Your first project is free</div>`,P);
+  on(t=>{const k=back(prog(t,a+3.15,.55)),p=t>a+4?Math.max(0,Math.sin((t-a-4)*Math.PI/1.2))*.014:0;set(cta,{y:(1-k)*60,s:mix(.85,1,k)+p,o:prog(t,a+3.15,.15)})});
+  const d=dashClip("end",a+2.4,P,{left:"1126px",top:"80px",width:"850px"}); // celebrates, then waves goodbye
+  dash(d,a+2.4,{h:900});
+}
+
+/* the pointer: only where something gets clicked */
+{
+  const c=document.getElementById("cursor"),a=S.cite;
+  on(t=>{const k=io(prog(t,a+.75,.85)),press=Math.sin(prog(t,a+1.62,.22)*Math.PI);const x=mix(1500,690,k),y=mix(1000,752,k);
+    set(c,{x,y,s:1-press*.25,o:prog(t,a+.75,.2)*(1-prog(t,a+2.5,.3))})});
+}
+window.DURATION=S.done;
+window.seek=t=>{for(const f of acts)f(t);const e=prog(t,S.done-.5,.5);document.body.style.filter=e?`brightness(${1-e})`:""};
+window.ready=Promise.all([document.fonts.load("600 40px Geist"),document.fonts.load("600 20px Mono"),...loading]);
+if(location.hash==="#play"){const t0=performance.now();(function f(){seek(((performance.now()-t0)/1000)%DURATION);requestAnimationFrame(f)})()}
+</script>

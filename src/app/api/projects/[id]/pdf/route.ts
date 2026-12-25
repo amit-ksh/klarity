@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { extractText } from "unpdf";
+import { spendAi } from "@/lib/ai-allowance";
+import { extractText, getDocumentProxy } from "unpdf";
+import { MAX_PAGE_CHARS, MAX_PDF_PAGES } from "@/lib/content-limits";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { getEntitlement } from "@/lib/billing";
 import { reanalyzePaper } from "@/lib/runtime";
 import { guard } from "@/lib/security";
@@ -15,9 +17,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "pdf:upload", 10);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
-  const entitlement = await getEntitlement(access.userId);
+  const entitlement = await getEntitlement(access.billingId);
   if (entitlement.plan !== "pro") {
     return NextResponse.json(
       { error: "Full-text PDFs are a Pro feature", code: "upgrade_required" },
@@ -48,8 +50,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let pages: string[];
   try {
     const buffer = new Uint8Array(await file.arrayBuffer());
-    const extracted = await extractText(buffer, { mergePages: false });
-    pages = (extracted.text as string[]).map((page) => page.trim()).filter(Boolean);
+    const document = await getDocumentProxy(buffer);
+    if (document.numPages > MAX_PDF_PAGES) {
+      return NextResponse.json({ error: `The PDF has more than ${MAX_PDF_PAGES} pages` }, { status: 413 });
+    }
+    const extracted = await extractText(document, { mergePages: false });
+    pages = (extracted.text as string[]).map((page) => page.trim().slice(0, MAX_PAGE_CHARS)).filter(Boolean);
   } catch (e) {
     return NextResponse.json(
       { error: `Could not read the PDF: ${(e as Error).message}` },
@@ -62,6 +68,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { status: 422 },
     );
   }
+
+  const spent = await spendAi(access.billingId, "paper");
+  if (spent) return spent;
 
   await repo.saveFullText(id, paperId, pages);
   await repo.log(id, "full-text", `Uploaded ${pages.length} pages for “${paper.title}”`, {

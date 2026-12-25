@@ -1,13 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import type { ProjectBundle } from "@/lib/schemas";
+import { draftStamp, type ProjectBundle } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
-import { CITATION_STYLES, formatCitation, toBibtex, type CitationStyle } from "@/lib/citations";
+import { plainCitations, resolveReferences, styleDraft } from "@/lib/citation-style";
+import { formatCitation, toBibtex } from "@/lib/citations";
 import { Button, EmptyState, Markdown, MetaRow, Panel, Tag } from "@/components/ui";
 import { SourceSheet, type SourceTarget } from "./SourceSheet";
 import { RichDraftEditor } from "./RichDraftEditor";
 import { statusLabel } from "./status";
+import { Can } from "./role";
+import { DraftConflictNotice } from "./DraftConflictNotice";
+import { useEmbeddedFigures } from "./EmbeddedFigure";
+import { HistoryPanel } from "./HistoryPanel";
+import { useLivePeek } from "./useLivePeek";
+import { StyleSelect } from "./StyleSelect";
+import { useDraftSave } from "./useDraftSave";
+
+// Loaded on demand: solo projects never need the collaboration code.
+const LiveEditor = dynamic(() => import("./LiveEditor").then((m) => m.LiveEditor), { ssr: false });
 
 export function ReviewTab({
   bundle,
@@ -24,32 +36,18 @@ export function ReviewTab({
   const [copied, setCopied] = useState(false);
   const [bibtexCopied, setBibtexCopied] = useState(false);
   const [source, setSource] = useState<SourceTarget | null>(null);
-  const [style, setStyle] = useState<CitationStyle>("apa");
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  async function saveDraft() {
-    if (!review) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/projects/${project.id}/review`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markdown: draft }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not save the review");
-      setEditing(false);
-      onChanged();
-    } catch (e) {
-      setSaveError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const editor = useDraftSave(bundle.project.id, "review", onChanged);
+  const [showHistory, setShowHistory] = useState(false);
+  // With a team, everyone edits the same live text. Alone, saving stays in your hands.
+  const team = bundle.members.length > 1;
+  const [live, setLive] = useState(false);
+  const editors = useLivePeek(bundle.project.id, "review", team && !live && Boolean(review), onChanged);
+  const { renderFigure } = useEmbeddedFigures({
+    numberFrom: review?.markdown,
+    figures: bundle.figures,
+    projectId: bundle.project.id,
+    dataset: bundle.dataset,
+  });
 
   if (!review) {
     return (
@@ -65,10 +63,8 @@ export function ReviewTab({
   }
 
   const byId = new Map(papers.map((p) => [p.id, p]));
-  const refs =
-    review.references && review.references.length
-      ? review.references
-      : papers.map((p, i) => ({ n: i + 1, paperId: p.id }));
+  const refs = resolveReferences(review.markdown, review.references, papers);
+  const styled = styleDraft(review.markdown, refs, papers, project.citationStyle).markdown;
 
   function openCitation(n: number) {
     const ref = refs.find((r) => r.n === n);
@@ -79,7 +75,7 @@ export function ReviewTab({
   async function copy() {
     if (!review) return;
     try {
-      await navigator.clipboard.writeText(review.markdown);
+      await navigator.clipboard.writeText(plainCitations(styled));
       track("review_copied", { variant: review.variant });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
@@ -113,35 +109,44 @@ export function ReviewTab({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant={review.rating === "helpful" ? "primary" : "secondary"}
-            onClick={() => onRate("helpful")}
-            loading={rating}
-          >
-            Helpful
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onRate("not-helpful")}
-            loading={rating}
-          >
-            Not helpful
-          </Button>
+          <Can role="editor">
+            <Button
+              size="sm"
+              variant={review.rating === "helpful" ? "primary" : "secondary"}
+              onClick={() => onRate("helpful")}
+              loading={rating}
+            >
+              Helpful
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onRate("not-helpful")}
+              loading={rating}
+            >
+              Not helpful
+            </Button>
+          </Can>
           <Button size="sm" variant="ghost" onClick={copy}>
             {copied ? "Copied" : "Copy markdown"}
           </Button>
+          <Can role="editor">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => (team ? setLive(true) : editor.editing ? editor.close() : editor.open(review))}
+            disabled={live}
+            >
+              {editor.editing ? "Close editor" : "Edit draft"}
+            </Button>
+          </Can>
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              setDraft(review.markdown);
-              setEditing((v) => !v);
-              setSaveError(null);
-            }}
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory((v) => !v)}
           >
-            {editing ? "Close editor" : "Edit draft"}
+            {showHistory ? "Close history" : "History"}
           </Button>
           <Button size="sm" variant="ghost" onClick={copyBibtex}>
             {bibtexCopied ? "Copied BibTeX" : "Copy BibTeX"}
@@ -158,31 +163,74 @@ export function ReviewTab({
         ]}
       />
 
+      {showHistory && (
+        <HistoryPanel
+          projectId={bundle.project.id}
+          doc="review"
+          current={review.markdown}
+          stamp={draftStamp(review)}
+          onRestored={onChanged}
+        />
+      )}
+
       <Panel
         title="Draft review"
         subtitle={
           review.editedAt
-            ? `Edited by hand · ${new Date(review.editedAt).toLocaleString()} · click [n] to verify the source`
+            ? `Edited by ${review.editedBy ?? "hand"} · ${new Date(review.editedAt).toLocaleString()} · click [n] to verify the source`
             : "Citation-backed · click [n] to verify the source"
         }
         action={review.editedAt ? <Tag tone="lilac">Edited</Tag> : undefined}
       >
-        {editing ? (
+        {live ? (
+          <LiveEditor
+            projectId={bundle.project.id}
+            kind="review"
+            ariaLabel="Literature review draft"
+            figures={bundle.figures}
+            dataset={bundle.dataset}
+            onFigureAdded={onChanged}
+            onDone={() => {
+              setLive(false);
+              onChanged();
+            }}
+          />
+        ) : editor.editing ? (
           <div className="space-y-3">
-            <RichDraftEditor value={draft} onChange={setDraft} ariaLabel="Literature review draft" />
-            {saveError && <p className="text-xs text-ember" role="alert">{saveError}</p>}
+            <RichDraftEditor
+              value={editor.draft}
+              onChange={editor.setDraft}
+              ariaLabel="Literature review draft"
+              projectId={bundle.project.id}
+              figures={bundle.figures}
+              dataset={bundle.dataset}
+              onFigureAdded={onChanged}
+            />
+            {editor.theirs && (
+              <DraftConflictNotice
+                onKeepMine={editor.keepMine}
+                onLoadTheirs={editor.loadTheirs}
+                saving={editor.saving}
+              />
+            )}
+            {editor.error && <p className="text-xs text-ember" role="alert">{editor.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={saveDraft} loading={saving}>
+              <Button size="sm" onClick={editor.save} loading={editor.saving} disabled={Boolean(editor.theirs)}>
                 Save draft
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={editor.close}>
                 Cancel
               </Button>
             </div>
           </div>
         ) : (
           <article className="max-w-3xl">
-            <Markdown markdown={review.markdown} onCitation={openCitation} />
+            {editors.length > 0 && (
+              <p className="mb-4 border border-mint/40 bg-mint/10 px-3 py-2 text-xs text-fg" role="status">
+                {editors.join(", ")} {editors.length === 1 ? "is" : "are"} editing this draft now.
+              </p>
+            )}
+            <Markdown markdown={styled} onCitation={openCitation} renderFigure={renderFigure} />
           </article>
         )}
       </Panel>
@@ -190,23 +238,7 @@ export function ReviewTab({
       <Panel
         title="Sources"
         subtitle="Every citation links to the paper it came from"
-        action={
-          <label className="flex items-center gap-2 text-xs text-muted">
-            <span className="label">Style</span>
-            <select
-              aria-label="Citation style"
-              value={style}
-              onChange={(e) => setStyle(e.target.value as CitationStyle)}
-              className="h-8 border border-line bg-panel-2 px-2 text-xs text-fg focus:border-pink focus:outline-none"
-            >
-              {CITATION_STYLES.map((s) => (
-                <option key={s} value={s}>
-                  {s.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-        }
+        action={<StyleSelect project={project} onChanged={onChanged} />}
       >
         {refs.length === 0 ? (
           <p className="text-sm text-muted">No references recorded.</p>
@@ -221,7 +253,7 @@ export function ReviewTab({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium leading-6 text-fg">{paper.title}</p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {formatCitation(paper, style)}
+                      {formatCitation(paper, project.citationStyle ?? "apa")}
                     </p>
                   </div>
                   <Button

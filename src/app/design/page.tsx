@@ -4,21 +4,18 @@ import {
   Button,
   buttonStyles,
   ConsensusRing,
-  EdgePath,
   HeatField,
   Logo,
   MetaRow,
   Orb,
   Panel,
-  Reveal,
-  Stagger,
-  StaggerItem,
   StatusChip,
   Tag,
   stanceLabel,
   stanceTone,
   type EvidenceStance,
 } from "@/components/ui";
+import { EdgePath, Reveal, Stagger, StaggerItem } from "@/components/ui/motion";
 
 export const metadata: Metadata = {
   title: "Design system",

@@ -4,14 +4,25 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  ImageRun,
   Packer,
   PageNumber,
   Paragraph,
+  Table,
+  TableCell,
+  TableRow,
   TextRun,
+  WidthType,
 } from "docx";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { toApa } from "./citations";
+import { zipSync } from "fflate";
+import { MARK, readMark } from "./citation-style";
+import { parseEmbed } from "./embeds";
+import type { ExportFigure, ExportFigures } from "./export-figures";
 import type { Paper } from "./schemas";
+
+/** An entry of the reference list, under the number the draft uses for it. */
+export type ExportReference = { n: number; text: string };
 
 type Block =
   | { kind: "h1"; text: string }
@@ -19,7 +30,19 @@ type Block =
   | { kind: "h3"; text: string }
   | { kind: "p"; text: string }
   | { kind: "ul"; items: string[] }
-  | { kind: "ol"; items: string[] };
+  | { kind: "ol"; items: string[] }
+  | { kind: "figure"; id: string; title: string };
+
+const NO_FIGURES: ExportFigures = new Map();
+
+/** Caption text after the number. */
+const captionText = (f: ExportFigure) => [f.title.replace(/\.$/, ""), f.caption].filter(Boolean).join(". ");
+const cellText = (v: string | number | null | undefined) => (v == null || v === "" ? "—" : String(v));
+/** What to print for an embed that has no table or picture to show. */
+const placeholder = (block: { title: string }, figure?: ExportFigure) =>
+  figure
+    ? `[${figure.label}. ${captionText(figure)}: the picture could not be included. Download it from the Figures tab.]`
+    : `[Missing figure${block.title ? `: ${block.title}` : ""}]`;
 
 function parseBlocks(markdown: string): Block[] {
   const blocks: Block[] = [];
@@ -44,6 +67,13 @@ function parseBlocks(markdown: string): Block[] {
     if (!line.trim()) {
       flushParagraph();
       flushList();
+      continue;
+    }
+    const embed = parseEmbed(line);
+    if (embed) {
+      flushParagraph();
+      flushList();
+      blocks.push({ kind: "figure", ...embed });
       continue;
     }
     const heading = line.match(/^(#{1,3})\s+(.*)$/);
@@ -118,13 +148,16 @@ function pdfSafe(text: string) {
 
 function inlineRuns(text: string): TextRun[] {
   const runs: TextRun[] = [];
-  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const re = new RegExp(`(${MARK.source}|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\`[^\`]+\`)`, "g");
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) runs.push(new TextRun(text.slice(last, m.index)));
     const token = m[0];
-    if (token.startsWith("**")) runs.push(new TextRun({ text: token.slice(2, -2), bold: true }));
+    if (m[3] !== undefined) {
+      const { text: label, superscript } = readMark(token);
+      runs.push(new TextRun({ text: label, superScript: superscript }));
+    } else if (token.startsWith("**")) runs.push(new TextRun({ text: token.slice(2, -2), bold: true }));
     else if (token.startsWith("`"))
       runs.push(new TextRun({ text: token.slice(1, -1), font: "Courier New" }));
     else runs.push(new TextRun({ text: token.slice(1, -1), italics: true }));
@@ -134,10 +167,76 @@ function inlineRuns(text: string): TextRun[] {
   return runs.length ? runs : [new TextRun("")];
 }
 
+function docxFigure(block: { title: string }, figure?: ExportFigure): (Paragraph | Table)[] {
+  const single = { line: 240 };
+  if (!figure || (!figure.table && !figure.image)) {
+    return [new Paragraph({ children: [new TextRun({ text: placeholder(block, figure), italics: true })] })];
+  }
+  const caption = new Paragraph({
+    alignment: AlignmentType.CENTER,
+    keepNext: Boolean(figure.table), // a table's caption sits above it
+    spacing: { ...single, before: 120, after: figure.table ? 120 : 240 },
+    children: [
+      new TextRun({ text: `${figure.label}. `, bold: true, size: 20 }),
+      new TextRun({ text: captionText(figure), size: 20 }),
+    ],
+  });
+  if (figure.table) {
+    const row = (cells: (string | number | null)[], header = false) =>
+      new TableRow({
+        tableHeader: header,
+        cantSplit: true,
+        children: cells.map(
+          (cell) =>
+            new TableCell({
+              margins: { top: 60, bottom: 60, left: 100, right: 100 },
+              children: [
+                new Paragraph({
+                  spacing: { ...single, after: 0 },
+                  children: [new TextRun({ text: cellText(cell), bold: header, size: 20 })],
+                }),
+              ],
+            }),
+        ),
+      });
+    const { columns, rows } = figure.table;
+    return [
+      caption,
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [row(columns, true), ...rows.map((r) => row(columns.map((_, i) => r[i] ?? null)))],
+      }),
+      new Paragraph({ text: "", spacing: { after: 160 } }),
+    ];
+  }
+  const { data, type, width, height } = figure.image!;
+  const scale = Math.min(1, 600 / width, 640 / height); // the printable area in pixels
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      keepNext: true,
+      spacing: { ...single, before: 200, after: 80 },
+      children: [
+        new ImageRun({
+          type,
+          data,
+          transformation: { width: Math.round(width * scale), height: Math.round(height * scale) },
+          altText: { name: figure.label, title: figure.title, description: figure.caption || figure.title },
+        }),
+      ],
+    }),
+    caption,
+  ];
+}
+
 /** Build a Word document from the manuscript markdown. */
-export async function toDocx(markdown: string, title: string): Promise<Buffer> {
+export async function toDocx(
+  markdown: string,
+  title: string,
+  figures: ExportFigures = NO_FIGURES,
+): Promise<Buffer> {
   const blocks = parseBlocks(markdown);
-  const children: Paragraph[] = [
+  const children: (Paragraph | Table)[] = [
     new Paragraph({ text: title, heading: HeadingLevel.TITLE }),
   ];
   for (const block of blocks) {
@@ -151,6 +250,8 @@ export async function toDocx(markdown: string, title: string): Promise<Buffer> {
       children.push(new Paragraph({ children: inlineRuns(block.text), heading: level }));
     } else if (block.kind === "p") {
       children.push(new Paragraph({ children: inlineRuns(block.text), spacing: { after: 160 } }));
+    } else if (block.kind === "figure") {
+      children.push(...docxFigure(block, figures.get(block.id)));
     } else {
       block.items.forEach((item, i) => {
         children.push(
@@ -215,7 +316,11 @@ export async function toDocx(markdown: string, title: string): Promise<Buffer> {
 }
 
 /** Build a manuscript-formatted PDF (12 pt Times, double-spaced, 1-inch margins, page numbers). */
-export async function toPdf(markdown: string, title: string): Promise<Uint8Array> {
+export async function toPdf(
+  markdown: string,
+  title: string,
+  figures: ExportFigures = NO_FIGURES,
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.TimesRoman);
   const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);
@@ -236,13 +341,26 @@ export async function toPdf(markdown: string, title: string): Promise<Uint8Array
     if (y - needed < margin) newPage();
   };
 
+  // Superscripts travel between control characters, which never appear in real text.
+  const pieces = (text: string) =>
+    text.split(/(\u0001[^\u0002]*\u0002)/).filter(Boolean).map((t) =>
+      t[0] === "\u0001" ? { text: t.slice(1, -1), sup: true } : { text: t, sup: false },
+    );
+  const measure = (text: string, font: typeof regular, fontSize: number) =>
+    pieces(text).reduce((w, p) => w + font.widthOfTextAtSize(p.text, p.sup ? fontSize * 0.65 : fontSize), 0);
+  const marked = (text: string) =>
+    text.replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `\u0001${label}\u0002` : label;
+    });
+
   const wrap = (text: string, font: typeof regular, fontSize: number, width: number) => {
-    const words = pdfSafe(stripInline(text)).split(/\s+/).filter(Boolean);
+    const words = pdfSafe(stripInline(marked(text))).split(/\s+/).filter(Boolean);
     const lines: string[] = [];
     let line = "";
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, fontSize) > width && line) {
+      if (measure(candidate, font, fontSize) > width && line) {
         lines.push(line);
         line = word;
       } else {
@@ -263,16 +381,103 @@ export async function toPdf(markdown: string, title: string): Promise<Uint8Array
     const indent = opts.indent ?? 0;
     for (const line of wrap(text, font, fontSize, maxWidth - indent)) {
       ensure(lineHeight);
-      page.drawText(line, {
-        x: margin + indent,
-        y: y - fontSize,
-        size: fontSize,
-        font,
-        color: rgb(0.12, 0.12, 0.15),
-      });
+      let x = margin + indent;
+      for (const piece of pieces(line)) {
+        const pieceSize = piece.sup ? fontSize * 0.65 : fontSize;
+        page.drawText(piece.text, {
+          x,
+          y: y - fontSize + (piece.sup ? fontSize * 0.35 : 0),
+          size: pieceSize,
+          font,
+          color: rgb(0.12, 0.12, 0.15),
+        });
+        x += font.widthOfTextAtSize(piece.text, pieceSize);
+      }
       y -= lineHeight;
     }
     y -= opts.spaceAfter ?? 6;
+  };
+
+  const ink = rgb(0.12, 0.12, 0.15);
+  const drawCaption = (figure: ExportFigure) =>
+    drawLines(`${figure.label}. ${captionText(figure)}`, regular, 10, { spaceAfter: 12, lineSpacing: 1.35 });
+  const captionHeight = (figure: ExportFigure) =>
+    wrap(`${figure.label}. ${captionText(figure)}`, regular, 10, maxWidth).length * 13.5 + 12;
+
+  const drawTable = (columns: string[], rows: (string | number | null)[][]) => {
+    const fontSize = 9;
+    const lineHeight = 11.5;
+    const colWidth = maxWidth / columns.length;
+    /** Wrap a cell, splitting words that are wider than the column. */
+    const cellLines = (text: string, font: typeof regular) =>
+      wrap(text, font, fontSize, colWidth - 8).flatMap((line) => {
+        const out: string[] = [];
+        let rest = line;
+        while (font.widthOfTextAtSize(rest, fontSize) > colWidth - 8 && rest.length > 1) {
+          let n = rest.length - 1;
+          while (n > 1 && font.widthOfTextAtSize(rest.slice(0, n), fontSize) > colWidth - 8) n--;
+          out.push(rest.slice(0, n));
+          rest = rest.slice(n);
+        }
+        return [...out, rest];
+      });
+    const rule = (thickness: number) =>
+      page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness, color: ink });
+    const drawRow = (cells: string[], font: typeof regular) => {
+      const lines = cells.map((c) => cellLines(c, font));
+      const height = Math.max(...lines.map((l) => l.length)) * lineHeight + 6;
+      if (y - height < margin) {
+        newPage();
+        // Repeat the header on the next page.
+        if (font === regular) drawRow(columns, bold);
+      }
+      lines.forEach((cell, c) =>
+        cell.forEach((line, i) =>
+          page.drawText(line, {
+            x: margin + c * colWidth + 4,
+            y: y - 3 - fontSize - i * lineHeight,
+            size: fontSize,
+            font,
+            color: ink,
+          }),
+        ),
+      );
+      y -= height;
+      rule(font === bold ? 0.8 : 0.3);
+    };
+    ensure(60);
+    rule(0.8);
+    drawRow(columns, bold);
+    for (const r of rows) drawRow(columns.map((_, i) => cellText(r[i])), regular);
+    y -= 16;
+  };
+
+  const drawFigure = async (block: { title: string }, figure?: ExportFigure) => {
+    if (figure?.table) {
+      ensure(captionHeight(figure) + 60);
+      drawCaption(figure);
+      drawTable(figure.table.columns, figure.table.rows);
+      return;
+    }
+    if (!figure?.image) {
+      drawLines(placeholder(block, figure), regular, 10, { lineSpacing: 1.35, spaceAfter: 12 });
+      return;
+    }
+    const { data, type } = figure.image;
+    const picture = type === "png" ? await pdf.embedPng(data) : await pdf.embedJpg(data);
+    const below = captionHeight(figure);
+    const scale = Math.min(
+      0.75, // screen pixels to points
+      maxWidth / picture.width,
+      (pageH - margin * 2 - below - 20) / picture.height,
+    );
+    const width = picture.width * scale;
+    const height = picture.height * scale;
+    ensure(height + below + 16);
+    y -= 6;
+    page.drawImage(picture, { x: margin + (maxWidth - width) / 2, y: y - height, width, height });
+    y -= height + 10;
+    drawCaption(figure);
   };
 
   drawLines(title, bold, 16, { spaceAfter: 18, lineSpacing: 1.4 });
@@ -291,6 +496,8 @@ export async function toPdf(markdown: string, title: string): Promise<Uint8Array
       drawLines(block.text, bold, 12, { spaceAfter: 6, lineSpacing: 1.5 });
     } else if (block.kind === "p") {
       drawLines(block.text, regular, size);
+    } else if (block.kind === "figure") {
+      await drawFigure(block, figures.get(block.id));
     } else {
       block.items.forEach((item, i) => {
         const prefix = block.kind === "ol" ? `${i + 1}. ` : "• ";
@@ -332,11 +539,88 @@ function latexInline(text: string) {
     .replace(/\*\*([^*]+)\*\*/g, "\\textbf{$1}")
     .replace(/\*([^*]+)\*/g, "\\emph{$1}")
     .replace(/`([^`]+)`/g, "\\texttt{$1}")
-    .replace(/\[(\d+)\]/g, "~[$1]");
+    .replace(/\[(\d+)\]/g, "~[$1]")
+    .replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `\\textsuperscript{${label}}` : label.replace(/^~/, "");
+    });
+}
+
+function latexFigure(block: { title: string }, figure?: ExportFigure): string {
+  if (figure?.table) {
+    const { columns, rows } = figure.table;
+    const row = (cells: (string | number | null)[]) => `    ${cells.map((c) => escapeLatex(cellText(c))).join(" & ")} \\\\`;
+    return [
+      "\\begin{table}[htbp]",
+      "  \\centering",
+      `  \\caption{${escapeLatex(captionText(figure))}}`,
+      // Shrink only tables that are wider than the text.
+      "  \\resizebox{\\ifdim\\width>\\linewidth\\linewidth\\else\\width\\fi}{!}{%",
+      `  \\begin{tabular}{${"l".repeat(columns.length)}}`,
+      "    \\toprule",
+      row(columns),
+      "    \\midrule",
+      ...rows.map((r) => row(columns.map((_, i) => r[i] ?? null))),
+      "    \\bottomrule",
+      "  \\end{tabular}}",
+      "\\end{table}\n",
+    ].join("\n");
+  }
+  if (figure?.image) {
+    return [
+      "\\begin{figure}[htbp]",
+      "  \\centering",
+      `  \\includegraphics[width=0.9\\linewidth,height=0.8\\textheight,keepaspectratio]{${figure.image.file}}`,
+      `  \\caption{${escapeLatex(captionText(figure))}}`,
+      "\\end{figure}\n",
+    ].join("\n");
+  }
+  return `\\emph{${escapeLatex(placeholder(block, figure))}}\n`;
+}
+
+/** Portable Markdown: embeds become image links and Markdown tables. */
+export function toMarkdownFile(markdown: string, figures: ExportFigures = NO_FIGURES): string {
+  return markdown
+    .replace(MARK, (token) => {
+      const { text: label, superscript } = readMark(token);
+      return superscript ? `<sup>${label}</sup>` : label;
+    })
+    .split("\n")
+    .map((line) => {
+      const embed = parseEmbed(line);
+      if (!embed) return line;
+      const figure = figures.get(embed.id);
+      if (figure?.table) {
+        const row = (cells: (string | number | null)[]) =>
+          `| ${cells.map((c) => cellText(c).replace(/\|/g, "\\|").replace(/\n/g, " ")).join(" | ")} |`;
+        const { columns, rows } = figure.table;
+        return [
+          `**${figure.label}.** ${captionText(figure)}`,
+          "",
+          row(columns),
+          `|${" --- |".repeat(columns.length)}`,
+          ...rows.map((r) => row(columns.map((_, i) => r[i] ?? null))),
+        ].join("\n");
+      }
+      if (figure?.image) {
+        return `![${figure.title.replace(/[[\]]/g, "")}](${figure.image.file})\n\n**${figure.label}.** ${captionText(figure)}`;
+      }
+      return `*${placeholder(embed, figure)}*`;
+    })
+    .join("\n");
+}
+
+/** Bundle a text export with its pictures; null when there are none to bundle. */
+export function zipWithFigures(name: string, text: string, figures: ExportFigures): Uint8Array | null {
+  const images = [...figures.values()].flatMap((f) => (f.image ? [f.image] : []));
+  if (!images.length) return null;
+  const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = { [name]: new TextEncoder().encode(text) };
+  for (const image of images) files[image.file] = [image.data, { level: 0 }]; // already compressed
+  return zipSync(files);
 }
 
 /** Convert the manuscript markdown into a standalone LaTeX document. */
-export function toLatex(markdown: string, title: string): string {
+export function toLatex(markdown: string, title: string, figures: ExportFigures = NO_FIGURES): string {
   const blocks = parseBlocks(markdown);
   const lines: string[] = [
     "\\documentclass[12pt]{article}",
@@ -364,6 +648,7 @@ export function toLatex(markdown: string, title: string): string {
     else if (block.kind === "h2") lines.push(`\\subsection*{${latexInline(block.text)}}`);
     else if (block.kind === "h3") lines.push(`\\subsubsection*{${latexInline(block.text)}}`);
     else if (block.kind === "p") lines.push(`${latexInline(block.text)}\n`);
+    else if (block.kind === "figure") lines.push(latexFigure(block, figures.get(block.id)));
     else if (block.kind === "ul") {
       lines.push("\\begin{itemize}");
       for (const item of block.items) lines.push(`  \\item ${latexInline(item)}`);
@@ -402,8 +687,39 @@ const xmlEscape = (s: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 
+function jatsFigure(block: { title: string }, figure?: ExportFigure): string {
+  if (!figure || (!figure.table && !figure.image)) {
+    return `<p>${xmlEscape(placeholder(block, figure))}</p>\n`;
+  }
+  const id = figure.label.toLowerCase().replace(/\s+/g, "-");
+  const caption =
+    `<label>${xmlEscape(figure.label)}</label><caption><title>${xmlEscape(figure.title)}</title>` +
+    `${figure.caption ? `<p>${xmlEscape(figure.caption)}</p>` : ""}</caption>`;
+  if (figure.table) {
+    const { columns, rows } = figure.table;
+    const cells = (tag: "th" | "td", values: (string | number | null)[]) =>
+      `<tr>${values.map((v) => `<${tag}>${xmlEscape(cellText(v))}</${tag}>`).join("")}</tr>`;
+    return (
+      `<table-wrap id="${id}">${caption}<table><thead>${cells("th", columns)}</thead>` +
+      `<tbody>${rows.map((r) => cells("td", columns.map((_, i) => r[i] ?? null))).join("")}</tbody></table></table-wrap>\n`
+    );
+  }
+  return `<fig id="${id}">${caption}<graphic xlink:href="${figure.image!.file}"/></fig>\n`;
+}
+
 /** JATS 1.2 journal-submission XML built from the manuscript and library. */
-export function toJatsXml(markdown: string, title: string, papers: Paper[]): string {
+export function toJatsXml(
+  markdown: string,
+  title: string,
+  references: ExportReference[],
+  figures: ExportFigures = NO_FIGURES,
+): string {
+  const inline = (text: string) =>
+    xmlEscape(stripInline(text)).replace(MARK, (token) => {
+      const { n, text: label, superscript } = readMark(token);
+      const link = n ? `<xref ref-type="bibr" rid="ref-${n}">${label}</xref>` : label;
+      return superscript ? `<sup>${link}</sup>` : link;
+    });
   const blocks = parseBlocks(markdown);
   let body = "";
   let openSections = 0;
@@ -414,15 +730,17 @@ export function toJatsXml(markdown: string, title: string, papers: Paper[]): str
         body += "</sec>\n";
         openSections--;
       }
-      body += `<sec><title>${xmlEscape(stripInline(block.text))}</title>\n`;
+      body += `<sec><title>${inline(block.text)}</title>\n`;
       openSections++;
     } else if (block.kind === "p") {
-      body += `<p>${xmlEscape(stripInline(block.text))}</p>\n`;
+      body += `<p>${inline(block.text)}</p>\n`;
+    } else if (block.kind === "figure") {
+      body += jatsFigure(block, figures.get(block.id));
     } else {
       const listType = block.kind === "ol" ? "order" : "bullet";
       body += `<list list-type="${listType}">\n`;
       for (const item of block.items) {
-        body += `<list-item><p>${xmlEscape(stripInline(item))}</p></list-item>\n`;
+        body += `<list-item><p>${inline(item)}</p></list-item>\n`;
       }
       body += "</list>\n";
     }
@@ -432,11 +750,8 @@ export function toJatsXml(markdown: string, title: string, papers: Paper[]): str
     openSections--;
   }
 
-  const refs = papers
-    .map(
-      (p, i) =>
-        `      <ref id="ref-${i + 1}"><mixed-citation>${xmlEscape(toApa(p))}</mixed-citation></ref>`,
-    )
+  const refs = references
+    .map((r) => `      <ref id="ref-${r.n}"><mixed-citation>${xmlEscape(r.text)}</mixed-citation></ref>`)
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>

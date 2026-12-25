@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getOwnedProject } from "@/lib/access";
+import { spendAi } from "@/lib/ai-allowance";
+import { getProjectAccess } from "@/lib/access";
 import { approveProject } from "@/lib/runtime";
 import { guard } from "@/lib/security";
 
@@ -9,7 +10,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "projects:approve", 10);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
   const { project } = access;
   if (!["awaiting-approval", "ready"].includes(project.status)) {
@@ -17,6 +18,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { error: `Library is not ready to approve (status: ${project.status})` },
       { status: 409 },
     );
+  }
+  // The first approval is part of starting the project. Writing it all again is extra.
+  if (project.status === "ready") {
+    const spent = await spendAi(access.billingId, "review");
+    if (spent) return spent;
   }
   const runtime = await approveProject(id);
   return NextResponse.json({ ok: true, runtime });

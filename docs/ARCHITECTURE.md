@@ -66,6 +66,7 @@ Both run on AWS Amplify Gen 3 and read/write the same `KlarityTable` in DynamoDB
 | `OPENALEX_API_KEY`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | server | Discovery and durable workflows |
 | `PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_ENV`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRO_PRODUCT_ID`, `PADDLE_PRO_MONTHLY_PRICE_ID`, `PADDLE_PRO_ANNUAL_PRICE_ID`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | mixed | Billing; see [BILLING.md](./BILLING.md) |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | client | Analytics (optional) |
+| `KLARITY_CACHE` | server | `0` turns off reuse of analyses and searches |
 | `KLARITY_TABLE`, `MAX_PROJECTS_PER_DAY`, `MAX_ACTIVE_PROJECTS`, `MONITOR_INTERVAL` | server | Table name and cost protection |
 | `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | injected | Amplify Gen 3 auth backend |
 
@@ -74,7 +75,11 @@ Admin app variables: `ADMIN_PASSWORD` (required secret), `KLARITY_TABLE`, `AWS_R
 ## 3. Auth & access model
 
 - Users sign up / sign in with email + password through **Amplify Gen 3 auth**; the Next.js server reads the session from cookies (`src/lib/auth.ts` → `createServerAuth`).
-- Every project carries `ownerId`; API routes resolve the signed-in user and check ownership (`getOwnedProject` in `src/lib/access.ts`). Unowned legacy projects are hidden from signed-in users.
+- Every project carries `ownerId` and can have members. Each project API route names the lowest role it accepts, through `getProjectAccess(id, role)` in `src/lib/access.ts`. Non-members get 404; members without the role get 403.
+- Roles, weakest first: **viewer** (read, export, ask), **commenter** (plus comments and annotations), **editor** (plus screening, library, drafts, pipeline), **owner** (plus team, share links, deletion). Pro features follow the owner's plan.
+- Members join through a single-use invite link that expires after 14 days. Invites are not matched by email, because the app does not confirm that sign-up emails are verified.
+- `bundleFor` removes share tokens and member emails for everyone but the owner: a token grants access by itself.
+- Unowned legacy projects are hidden from signed-in users.
 - Share links (`/share/<token>`) are public and scoped to one project with `read` / `comment` / `edit` permission; they never expose notes, memory, logs, insights or account ids.
 - All mutating API routes enforce a same-origin guard plus per-IP burst rate limits (`src/lib/security.ts`); project creation is also capped by durable daily/active quotas (`src/lib/limits.ts`).
 - The admin app is completely separate: password gate with HMAC cookie, no user accounts, no link from the public app.
@@ -87,11 +92,11 @@ Records are small and independent, so parallel workflow steps never read-modify-
 
 | pk | sk | value |
 |---|---|---|
-| `PROJECTS` | `<createdAt>#<id>` | `{ id }` (index of projects) |
+| `PROJECTS` | `<createdAt>#<id>` | `{ id }` (index of all projects, for the admin console) |
+| `USER#<userId>` | `OWNED#<createdAt>#<id>` | `{ id }`: projects this person owns. `INDEXED` marks that older projects were added |
 | `P#<id>` | `META` | `Project` (title, question, status, error, ownerId, runtime) |
 | `P#<id>` | `PAPER#<paperId>` | `Paper` (metadata, pinned, full-text flags) |
 | `P#<id>` | `INSIGHT#<paperId>` | `PaperInsight` (objective, method, findings, limitations, claims, engine) |
-| `P#<id>` | `FULLTEXT#<paperId>#<page>` | Extracted page text (one item per page) |
 | `P#<id>` | `PROGRESS` | `{ analyzed, total, batches }`, written only by the batch ledger |
 | `P#<id>` | `GRAPH` | `EvidenceGraph` (themes × stance links, consensus, engine) |
 | `P#<id>` | `GAPS` | `Gap[]` (kind, rationale, question, paperIds, confidence) |
@@ -104,10 +109,69 @@ Records are small and independent, so parallel workflow steps never read-modify-
 | `P#<id>` | `MANUSCRIPT` | `Manuscript` (markdown, engine, editedAt) |
 | `P#<id>` | `FIGURE#<figureId>` | `Figure` (kind: mermaid/molecule/chart/table/image, title, caption, source) |
 | `P#<id>` | `SCREENING#<paperId>` | `ScreeningDecision` (include/exclude/maybe, reason, notes) |
+| `P#<id>` | `VOTE#<paperId>#<userId>` | `ScreeningVote`: one reviewer's own decision. `SCREENING#` holds the combined result |
+| `P#<id>` | `MEMBER#<userId>` | `ProjectMember` (name, email, role) |
+| `P#<id>` | `ASSIGN#<paperId>` | `PaperAssignment` (who is responsible for the paper) |
+| `P#<id>` | `INVITE#<token>` | `ProjectInvite` (project-side copy) |
+| `INVITE#<token>` | `META` | `ProjectInvite`, removed atomically when accepted |
+| `USER#<userId>` | `PROJECT#<id>` | `{ projectId }`: projects shared with this person |
 | `P#<id>` | `ANNOTATION#<ts>#<id>` | `Annotation` (paper page, quote, note) |
 | `P#<id>` | `SHARE#<token>` | `ShareLink` (project-side copy) |
-| `P#<id>` | `COMMENT#<ts>#<id>` | `Comment` (general/review/manuscript/figure target) |
+| `P#<id>` | `COMMENT#<ts>#<id>` | `Comment` (general/review/manuscript/figure target, reply parent, resolved state) |
 | `P#<id>` | `INTEGRITY#<paperId>` | `IntegrityResult` (retraction/parody check + local flags) |
+
+### Draft history
+
+| pk | sk | value |
+|---|---|---|
+| `HISTORY#<projectId>` | `META#<doc>#<ts>#<id>` | `DraftVersion` (author, source, name), without the text |
+| `HISTORY#<projectId>` | `BODY#<id>` | `{ markdown }`: the text of that version |
+
+Every change to the review or manuscript goes through `src/lib/history.ts`, which records the version before it replaces the draft. History has its own partition so that polling the project does not load it. Saves by one person within 5 minutes share a version. A save based on an outdated draft returns 409.
+
+### Live editing
+
+| pk | sk | value |
+|---|---|---|
+| `LIVE#<projectId>#<doc>` | `SEED`, `U#<id>` | Yjs updates; merged together they are the current text |
+| `LIVE#<projectId>#<doc>` | `SEQ`, `INFO`, `STATE#<stamp>`, `BEGIN`, `LOCK` | Update count, last save, and the state at that save |
+| `LIVE#<projectId>#<doc>` | `WHO#<userId>`, `PEER#<clientId>` | Who typed since the last save, and who is here now |
+| `HISTORY#<projectId>` | `STAMP#<doc>` | The draft's current stamp, so watching for changes does not load the text |
+
+Projects with more than one member edit drafts live. Browsers exchange [Yjs](https://yjs.dev) updates with `POST /api/projects/[id]/live/[doc]`: about once a second with company, every two seconds alone, less often in a background tab. Updates can be merged in any order and any number of times, which is what makes this work on servers that share only the table. The text is saved to the draft and its history every 5 seconds and when someone leaves. Changes made elsewhere (a guest, a restore, a regeneration) are merged in. The protocol is described at the top of `src/lib/live.ts`.
+
+### Reference managers
+
+| pk | sk | value |
+|---|---|---|
+| `USER#<userId>` | `REFERENCES#<provider>` | Account name and the encrypted Zotero key or Mendeley tokens |
+| `P#<id>` | `REFLINK` | `ReferenceLink`: the collection this project is kept in step with, and whose account it uses |
+| `P#<id>` | `REFLOCK` | Set while a sync runs |
+| `REFPAIRS#<projectId>` | `<provider>#<collectionId>#<itemKey>` | `{ paperId }`: items already exchanged |
+
+`src/lib/reference-sync.ts` only ever adds. Credentials are sealed with AES-256-GCM under `KLARITY_SECRET`, bound to their owner, and never sent to the browser.
+
+### Notifications
+
+| pk | sk | value |
+|---|---|---|
+| `INBOX#<userId>` | `<ts>#<id>` | `Notification`, the newest 100 per person |
+| `USER#<userId>` | `CONTACT` | `{ email }`, only when the address is confirmed |
+| `USER#<userId>` | `NOTIFY` | Email choices and the unsubscribe token |
+| `USER#<userId>` | `MAILED#<projectId>` | When comments in that project were last emailed |
+| `UNSUBSCRIBE#<token>` | `META` | `{ userId }` |
+| `DIGEST` | `<userId>` | People who want the weekly summary |
+
+`src/lib/notifications.ts` checks membership when it sends, never tells people about their own actions, and never fails the action that caused it. Comment and reply emails are limited to one per project in 10 minutes.
+
+### Cache (shared across projects)
+
+| pk | sk | value |
+|---|---|---|
+| `CACHE#INSIGHT#<hash>` | `ENTRY` | LLM paper analysis, kept 90 days. The hash covers the model and exact prompt, so new text, prompt or model is a miss |
+| `CACHE#SEARCH#<hash>` | `ENTRY` | Discovery results for a normalised question, kept 24 hours |
+
+Abstract-only analyses are shared by all projects. For uploaded PDFs the owner id is part of the hash, so results stay within one account. Heuristic results are never cached, and the research monitor never reads the search cache. Entries also outlive the project that created them, until they expire. See `src/lib/cache.ts`.
 
 ### Figure assets (uploaded images)
 
@@ -115,6 +179,9 @@ Records are small and independent, so parallel workflow steps never read-modify-
 |---|---|---|
 | `FIG#<projectId>#<figureId>` | `META` | `{ mime, size, chunks }` |
 | `FIG#<projectId>#<figureId>` | `CHUNK#<0000…>` | `{ data }` base64 chunk (≤200k chars per item) |
+| `TEXT#<projectId>#<paperId>` | `META`, `PAGE#<0001…>` | `{ pages }` and the text of each PDF page |
+
+With `KLARITY_BUCKET` set, images and PDF text go to S3 instead, under `projects/<id>/figures/` and `projects/<id>/text/`. Reads try S3 first and then the table, so older files keep working. The bucket stays private: `src/lib/files.ts` reads it on the server and the routes check access. PDF text that older versions kept in the project's own partition is moved the first time the project is opened.
 
 ### Shares, feedback, profiles
 

@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { z } from "zod";
 import { currentUserId } from "@/lib/auth";
 import { guard } from "@/lib/security";
-import { answerForBundle, findBestProjectForQuestion } from "@/lib/ask";
+import { askAllProjects } from "@/lib/ask-all";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ const AskInput = z.object({
   context: z.string().trim().max(4000).optional(),
 });
 
-/** Cross-project ask: picks the most relevant project and answers from its data. */
+/** Answers from every project the person can open, with a link to each source. */
 export async function POST(req: NextRequest) {
   const userId = await currentUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -30,22 +31,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Ask a question" }, { status: 400 });
   }
 
-  const match = await findBestProjectForQuestion(
-    userId,
-    parsed.data.question,
-    parsed.data.context,
-  );
-  if (!match) {
+  const spent = await spendAi(userId, "ask");
+  if (spent) return spent;
+
+  const result = await askAllProjects(userId, parsed.data.question, parsed.data.context);
+  if (!result) {
     return NextResponse.json(
       { error: "You have no projects yet — create one first." },
       { status: 404 },
     );
   }
-
-  const result = await answerForBundle(match.bundle, parsed.data.question, parsed.data.context);
-  return NextResponse.json({
-    ...result,
-    projectId: match.bundle.project.id,
-    projectTitle: match.bundle.project.title,
-  });
+  return NextResponse.json(result);
 }

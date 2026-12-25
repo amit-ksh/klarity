@@ -1,0 +1,4 @@
+name: Klarity
+# Test and maintenance scripts only run on a developer's machine or in CI, on their own data.
+paths-ignore:
+  - scripts

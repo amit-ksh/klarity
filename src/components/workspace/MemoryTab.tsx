@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, MetaRow, Panel, Tag, type TagTone } from "@/components/ui";
+import { Can } from "./role";
 
 const kindTone: Record<"note" | "hypothesis" | "decision", TagTone> = {
   note: "neutral",
@@ -103,61 +104,63 @@ export function MemoryTab({
         </Panel>
       </div>
 
-      <Panel title="Add entry" subtitle="Digested after a short debounce" className="h-fit! self-start">
-        <form onSubmit={submit} className="space-y-3">
-          <div>
-            <label htmlFor="note-kind" className="label mb-1.5 block">
-              Kind
-            </label>
-            <select
-              id="note-kind"
-              className={`${inputClass} h-9`}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as typeof kind)}
-            >
-              <option value="note">Note</option>
-              <option value="hypothesis">Hypothesis</option>
-              <option value="decision">Decision</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="note-text" className="label mb-1.5 block">
-              Entry
-            </label>
-            <textarea
-              id="note-text"
-              className={`${inputClass} resize-y py-2.5`}
-              rows={5}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Hypothesis: microglial activation precedes barrier disruption…"
-              maxLength={4000}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="note-paper" className="label mb-1.5 block">
-              Link a paper (optional)
-            </label>
-            <select
-              id="note-paper"
-              className={`${inputClass} h-9`}
-              value={paperId}
-              onChange={(e) => setPaperId(e.target.value)}
-            >
-              <option value="">No paper</option>
-              {papers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title.slice(0, 60)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit" loading={noting} className="w-full" disabled={!text.trim()}>
-            Save entry
-          </Button>
-        </form>
-      </Panel>
+      <Can role="editor">
+        <Panel title="Add entry" subtitle="Digested after a short debounce" className="h-fit! self-start">
+          <form onSubmit={submit} className="space-y-3">
+            <div>
+              <label htmlFor="note-kind" className="label mb-1.5 block">
+                Kind
+              </label>
+              <select
+                id="note-kind"
+                className={`${inputClass} h-9`}
+                value={kind}
+                onChange={(e) => setKind(e.target.value as typeof kind)}
+              >
+                <option value="note">Note</option>
+                <option value="hypothesis">Hypothesis</option>
+                <option value="decision">Decision</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="note-text" className="label mb-1.5 block">
+                Entry
+              </label>
+              <textarea
+                id="note-text"
+                className={`${inputClass} resize-y py-2.5`}
+                rows={5}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Hypothesis: microglial activation precedes barrier disruption…"
+                maxLength={4000}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="note-paper" className="label mb-1.5 block">
+                Link a paper (optional)
+              </label>
+              <select
+                id="note-paper"
+                className={`${inputClass} h-9`}
+                value={paperId}
+                onChange={(e) => setPaperId(e.target.value)}
+              >
+                <option value="">No paper</option>
+                {papers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title.slice(0, 60)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="submit" loading={noting} className="w-full" disabled={!text.trim()}>
+              Save entry
+            </Button>
+          </form>
+        </Panel>
+      </Can>
     </div>
   );
 }

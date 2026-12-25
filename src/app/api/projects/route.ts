@@ -1,39 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { CreateProjectInput, ProjectSchema } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
-import { assertProjectQuota, QuotaExceededError } from "@/lib/limits";
-import { getEntitlement } from "@/lib/billing";
+import { createWithinLimits, QuotaExceededError } from "@/lib/limits";
 import { runtimeMode, startProject } from "@/lib/runtime";
 import { guard } from "@/lib/security";
-import { currentUserId } from "@/lib/auth";
+import { currentUser, currentUserId } from "@/lib/auth";
+import { carryOverUse } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ projects: await repo.listProjects(userId) });
+  return NextResponse.json({ projects: await repo.listAccessibleProjects(userId) });
 }
 
 export async function POST(req: NextRequest) {
-  const userId = await currentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = user.id;
   const blocked = guard(req, "projects:create", 10);
   if (blocked) return blocked;
-
-  const entitlement = await getEntitlement(userId);
-  if (entitlement.plan === "free") {
-    const existing = await repo.listProjects(userId);
-    if (existing.length >= (entitlement.limits.maxProjects ?? 1)) {
-      return NextResponse.json(
-        {
-          error: "Free includes one research project. Upgrade to Pro for unlimited projects.",
-          code: "upgrade_required",
-        },
-        { status: 402 },
-      );
-    }
-  }
 
   let body: unknown;
   try {
@@ -68,17 +56,20 @@ export async function POST(req: NextRequest) {
     runtime: runtimeMode(),
   });
 
+  await carryOverUse(user);
   try {
-    await assertProjectQuota(userId);
+    await createWithinLimits({ ...project, ownerId: userId });
   } catch (e) {
     if (e instanceof QuotaExceededError) {
-      return NextResponse.json({ error: e.message }, { status: e.status });
+      return NextResponse.json(
+        { error: e.message, ...(e.code ? { code: e.code } : {}) },
+        { status: e.status, headers: e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined },
+      );
     }
     throw e;
   }
-
-  await repo.createProject(project);
   await repo.log(project.id, "api", "Project created");
+  await audit("project.created", { accountId: userId, actorId: userId, projectId: project.id });
   await startProject(project.id);
 
   const fresh = (await repo.getProject(project.id)) ?? project;

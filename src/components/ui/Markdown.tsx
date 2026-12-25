@@ -1,36 +1,32 @@
 import clsx from "clsx";
-import katex from "katex";
-import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
+import { MARK, readMark } from "@/lib/citation-style";
+import { parseEmbed } from "@/lib/embeds";
+import { Formula } from "./Formula";
 
 /**
  * Tiny, safe markdown renderer for the review draft.
  * Supports headings, bold/italic/code, bullet and ordered lists, blockquotes,
- * paragraphs and clickable numeric citations — no HTML injection.
+ * paragraphs, embedded figures and clickable numeric citations — no HTML injection.
  */
 export function Markdown({
   markdown,
   className,
   onCitation,
+  renderFigure,
 }: {
   markdown: string;
   className?: string;
   onCitation?: (n: number) => void;
+  /** Draws an embedded figure; without it the figure's title is shown instead. */
+  renderFigure?: (id: string, title: string) => ReactNode;
 }) {
-  return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown, onCitation)}</div>;
-}
-
-function renderMath(tex: string, displayMode: boolean) {
-  try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode, strict: false });
-  } catch {
-    return null;
-  }
+  return <div className={clsx("space-y-4", className)}>{renderBlocks(markdown, onCitation, renderFigure)}</div>;
 }
 
 function inline(text: string, key: string, onCitation?: (n: number) => void): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\d+\]|\$[^$\n]+\$)/g;
+  const re = new RegExp(`(${MARK.source}|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\`[^\`]+\`|\\[\\d+\\]|\\$[^$\\n]+\\$)`, "g");
   let last = 0;
   let match: RegExpExecArray | null;
   let i = 0;
@@ -38,15 +34,25 @@ function inline(text: string, key: string, onCitation?: (n: number) => void): Re
     if (match.index > last) out.push(text.slice(last, match.index));
     const token = match[0];
     const k = `${key}-i${i++}`;
-    if (token.startsWith("$") && token.endsWith("$") && token.length > 2) {
-      const html = renderMath(token.slice(1, -1), false);
-      out.push(
-        html ? (
-          <span key={k} dangerouslySetInnerHTML={{ __html: html }} />
+    if (match[3] !== undefined) {
+      // A citation in the project's style; it still opens the source it stands for.
+      const { n, text: label, superscript } = readMark(token);
+      const node =
+        n && onCitation ? (
+          <button
+            type="button"
+            onClick={() => onCitation(n)}
+            aria-label={`Open source ${label}`}
+            className="text-pink underline-offset-2 hover:underline"
+          >
+            {label}
+          </button>
         ) : (
-          token
-        ),
-      );
+          label
+        );
+      out.push(superscript ? <sup key={k}>{node}</sup> : <span key={k}>{node}</span>);
+    } else if (token.startsWith("$") && token.endsWith("$") && token.length > 2) {
+      out.push(<Formula key={k} tex={token.slice(1, -1)} />);
     } else if (/^\[\d+\]$/.test(token)) {
       const n = Number(token.slice(1, -1));
       out.push(
@@ -88,7 +94,11 @@ function inline(text: string, key: string, onCitation?: (n: number) => void): Re
   return out;
 }
 
-function renderBlocks(markdown: string, onCitation?: (n: number) => void): ReactNode[] {
+function renderBlocks(
+  markdown: string,
+  onCitation?: (n: number) => void,
+  renderFigure?: (id: string, title: string) => ReactNode,
+): ReactNode[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let bullets: string[] = [];
@@ -140,21 +150,27 @@ function renderBlocks(markdown: string, onCitation?: (n: number) => void): React
       continue;
     }
 
+    const embed = parseEmbed(line);
+    if (embed) {
+      flushAll();
+      blocks.push(
+        <div key={`fig-${key++}`}>
+          {renderFigure ? (
+            renderFigure(embed.id, embed.title)
+          ) : (
+            <p className="text-xs text-muted">[{embed.title || "Figure"}]</p>
+          )}
+        </div>,
+      );
+      continue;
+    }
+
     // Display math: $$ ... $$ (single line or multi-line block).
     const displayMath = line.match(/^\$\$\s*(.+?)\s*\$\$$/);
     if (displayMath) {
       flushAll();
-      const html = renderMath(displayMath[1], true);
-      if (html) {
-        blocks.push(
-          <div
-            key={`math-${key++}`}
-            className="overflow-x-auto py-1"
-            dangerouslySetInnerHTML={{ __html: html }}
-          />,
-        );
-        continue;
-      }
+      blocks.push(<Formula key={`math-${key++}`} tex={displayMath[1]} display />);
+      continue;
     }
 
     const heading = line.match(/^(#{1,3})\s+(.*)$/);

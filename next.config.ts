@@ -35,11 +35,18 @@ const csp = [
   ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
+/**
+ * API responses are data and are never meant to be opened as a page. Uploaded SVGs are
+ * among them and may contain scripts, so nothing in here may run or reach Klarity's origin.
+ * The headers below replace those a route sets itself, which is why this lives here.
+ */
+const apiCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox";
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "Content-Security-Policy", value: csp },
@@ -60,7 +67,16 @@ const nextConfig: NextConfig = {
     AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? "",
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      // The last match wins for a header that is set twice.
+      // Files that keep their name when they change: a day in the browser, then a check.
+      ...["/mascot/(.*)", "/demo/(.*)"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
+      { source: "/api/(.*)", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
+    ];
   },
 };
 

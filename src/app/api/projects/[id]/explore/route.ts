@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getOwnedProject } from "@/lib/access";
+import { spendAi } from "@/lib/ai-allowance";
+import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 import { searchLiterature, SourceRateLimited } from "@/lib/sources";
 import { titleKey, urlKey } from "@/lib/pipeline";
+import { LIBRARY_FULL, paperRoom, QuotaExceededError } from "@/lib/limits";
 import { ingestPapers } from "@/lib/runtime";
 import * as repo from "@/lib/repo";
 import { ExploreIngestInput, type Paper } from "@/lib/schemas";
@@ -15,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const blocked = guard(req, "papers:explore", 30);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "viewer");
   if (access.response) return access.response;
 
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "papers:explore:ingest", 20);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;
@@ -75,11 +77,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  const result = await ingestPapers(id, parsed.data.papers as Paper[]);
+  const room = await paperRoom(access.project);
+  if (!room) return NextResponse.json({ error: LIBRARY_FULL, code: "upgrade_required" }, { status: 402 });
+  const spent = await spendAi(access.billingId, "paper", Math.min(room, parsed.data.papers.length));
+  if (spent) return spent;
+
+  let result;
+  try {
+    result = await ingestPapers(id, parsed.data.papers as Paper[]);
+  } catch (e) {
+    if (e instanceof QuotaExceededError) return NextResponse.json({ error: e.message }, { status: e.status });
+    throw e;
+  }
   return NextResponse.json(
     {
       added: result.added.length,
       skipped: result.skipped,
+      overLimit: result.overLimit,
       papers: result.added,
       runtime: result.runtime,
     },

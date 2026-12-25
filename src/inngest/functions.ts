@@ -1,7 +1,9 @@
 import { experiment, group, NonRetriableError, RetryAfterError } from "inngest";
 import { inngest } from "./client";
 import { EV } from "./events";
+import { refundEmptyStart } from "@/lib/limits";
 import * as repo from "@/lib/repo";
+import { digestRecipients, sendDigest } from "@/lib/notifications";
 import * as pipe from "@/lib/pipeline";
 import type { ReviewVariant } from "@/lib/pipeline";
 
@@ -24,6 +26,7 @@ export const researchPipeline = inngest.createFunction(
         level: "error",
       });
       await repo.updateProject(projectId, { status: "failed", error: error.message });
+      await refundEmptyStart(projectId);
     },
   },
   async ({ event, step, runId }) => {
@@ -222,8 +225,8 @@ export const analyzePaperFn = inngest.createFunction(
     const { projectId, paperId } = event.data as { projectId: string; paperId: string };
     const result = await step.run("summarise", async () => {
       const project = await pipe.validateProject(projectId);
-      const insight = await pipe.analyzeOne(projectId, paperId, project.question);
-      await repo.log(projectId, "analyze-paper", `Analysed ${paperId} (${insight.engine})`, {
+      const insight = await pipe.analyzeOne(project, paperId);
+      await repo.log(projectId, "analyze-paper", `Analysed ${paperId} (${pipe.analysisLabel(insight)})`, {
         primitive: "step.run",
       });
       return { engine: insight.engine };
@@ -236,7 +239,7 @@ export const analyzePaperFn = inngest.createFunction(
   },
 );
 
-/* 3b · full-text re-analysis ──────────────────────────────────────── */
+/* 3b · re-analysis: new full text, or a fresh run on request ─────── */
 
 export const reanalyzePaperFn = inngest.createFunction(
   {
@@ -245,8 +248,12 @@ export const reanalyzePaperFn = inngest.createFunction(
     concurrency: { limit: 2, key: "event.data.projectId" },
   },
   async ({ event, step }) => {
-    const { projectId, paperId } = event.data as { projectId: string; paperId: string };
-    return step.run("reanalyze", () => pipe.reanalyzeOne(projectId, paperId));
+    const { projectId, paperId, fresh } = event.data as {
+      projectId: string;
+      paperId: string;
+      fresh?: boolean;
+    };
+    return step.run("reanalyze", () => pipe.reanalyzeOne(projectId, paperId, fresh));
   },
 );
 
@@ -296,13 +303,13 @@ export const evidenceLedger = inngest.createFunction(
         { primitive: "batchEvents" },
       );
       if (progress.analyzed >= progress.total) {
-        await repo.updateProject(projectId, { status: "awaiting-approval" });
         await repo.log(
           projectId,
           "await-library-approval",
           "Library ready — approve to synthesise",
           { primitive: "step.waitForEvent" },
         );
+        await repo.updateProject(projectId, { status: "awaiting-approval" });
       }
       return progress;
     });
@@ -395,6 +402,28 @@ export const reviewRatedFn = inngest.createFunction(
   },
 );
 
+/* 9 · weekly digest: an event per person, because one run can't hold thousands of steps ─ */
+
+export const weeklyDigest = inngest.createFunction(
+  { id: "weekly-digest", triggers: { cron: "0 8 * * 1" } },
+  async ({ step }) => {
+    const people = await step.run("recipients", digestRecipients);
+    for (let i = 0; i < people.length; i += 500) {
+      await step.sendEvent(
+        `fan-out-${i / 500}`,
+        people.slice(i, i + 500).map((userId) => ({ name: EV.digestPerson, data: { userId } })),
+      );
+    }
+    return { people: people.length };
+  },
+);
+
+/** One durable step, so a retry never emails anyone twice. */
+export const personDigest = inngest.createFunction(
+  { id: "person-digest", triggers: { event: EV.digestPerson }, concurrency: { limit: 5 } },
+  async ({ event, step }) => step.run("send", () => sendDigest(event.data.userId as string)),
+);
+
 export const functions = [
   researchPipeline,
   synthesizeEvidence,
@@ -406,4 +435,6 @@ export const functions = [
   monitorCheckFn,
   memoryReindex,
   reviewRatedFn,
+  weeklyDigest,
+  personDigest,
 ];

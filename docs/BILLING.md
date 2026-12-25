@@ -12,7 +12,8 @@ Done:
 - `POST /api/billing/webhook` verifies `Paddle-Signature`, syncs subscriptions/customers into DynamoDB, and is idempotent/order-safe.
 - `GET /api/billing` returns plan, subscription and limits.
 - `POST /api/billing/portal` returns a Paddle customer portal URL, with subscription management-URL fallback.
-- Free/Pro gates: one project on Free; full-text PDFs, CSV analysis, full manuscript and monitor on Pro.
+- Free libraries stop at 25 papers (import, Explore and sync); the monitor checks the plan before every run; only Klarity Pro prices count as Pro.
+- Free/Pro gates: one project at a time on Free, up to 3 started a month (deleted ones count, `FREE_PROJECTS_PER_MONTH`); full-text PDFs, CSV analysis, full manuscript and monitor on Pro.
 - Billing panel in Settings; monthly/annual upgrade buttons on the landing page.
 - Billing E2E: `npm run test:e2e:billing` (13 checks).
 - Deployed smoke: `BASE_URL=https://klarity-oam9t2.amplify.app npm run test:e2e:deployed:smoke` (18 checks).
@@ -27,6 +28,7 @@ Decisions:
 - **Catalog:** Klarity Pro, USD, tax category `saas`.
   - $15.00 / month
   - $144.00 / year (20% discount)
+  - India: ₹999 / month, ₹9,599 / year, GST included
 - **Environment:** sandbox first; production after seller/domain approval.
 
 ## Sandbox catalog (created)
@@ -38,6 +40,22 @@ Decisions:
 | Price — annual $144 USD | `pri_01m9wrn4d9bs2atnqxtp8vy1dm` |
 
 Sandbox and production catalogs are separate. Production IDs must be created after the seller account is approved.
+
+## Local currency
+
+The landing page and Settings ask Paddle for the price at the visitor's location, tax included, and checkout charges the same. Paddle decides the currency:
+
+1. a **price override** for the country, if the price has one (India: ₹999 a month, ₹9,599 a year, 18% GST included)
+2. otherwise an **automatic conversion** of the dollar price, if that currency is switched on under *Business account → Currencies*
+3. otherwise US dollars
+
+The sandbox prices carry the India override since 24 December 2026, and INR conversion is on there. **Production needs the same override on both prices before anyone there sees rupees.** In the dashboard: *Catalog → Klarity Pro → price → Country specific prices*, or send this to both prices through the API, with `959900` for the yearly one:
+
+```json
+{ "unit_price_overrides": [{ "country_codes": ["IN"], "unit_price": { "amount": "99900", "currency_code": "INR" } }] }
+```
+
+The code needs no change for this. The dollar amounts in `src/lib/pricing.ts` (`BASE_PRICES`) are only shown when Paddle can't be reached: keep them equal to the prices in Paddle.
 
 ## Environment variables
 

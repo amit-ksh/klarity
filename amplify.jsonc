@@ -5,7 +5,9 @@
       "backend": {
         "auth": {
           "appName": "Klarity",
-          "emailAndPassword": { "enabled": true }
+          // Accounts carry a free allowance, so each needs a real inbox. The shared sender
+          // stops at 100 emails a day: add platform.customEmail.smtp before a launch.
+          "emailAndPassword": { "enabled": true, "requireEmailVerification": true, "minPasswordLength": 12 }
         }
       }
     },
@@ -19,7 +21,7 @@
   "backend": {
     "auth": {
       "appName": "Klarity",
-      "emailAndPassword": { "enabled": true },
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 12 },
       // The dev server started outside `aws amplifygen3 local run` (npm run dev, port 4317).
       "trustedOrigins": ["http://localhost:4317"]
     }

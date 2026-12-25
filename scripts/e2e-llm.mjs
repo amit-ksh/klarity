@@ -46,7 +46,7 @@ async function waitFor(fn, timeout = 180000) {
 async function main() {
   console.log("\nKlarity E2E — live LLM path\n");
 
-  const health = await req("/api/health");
+  const health = await req("/api/health", { headers: { "x-health-key": process.env.HEALTH_KEY ?? "" } });
   check("LLM is configured", health.body.llm === true, JSON.stringify(health.body));
   if (health.body.llm !== true) {
     console.error("\nSet LLM_API_KEY in .env.local first.");

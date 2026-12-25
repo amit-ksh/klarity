@@ -3,6 +3,7 @@
 import type { ProjectBundle } from "@/lib/schemas";
 import { Button, EmptyState, MetaRow, Panel, Tag } from "@/components/ui";
 import { formatDateTime } from "./status";
+import { Can } from "./role";
 
 export function MonitorTab({
   bundle,
@@ -23,9 +24,11 @@ export function MonitorTab({
         title="Monitor not started"
         description="The monitor starts automatically after the review is written. It wakes on a schedule and searches for newer papers."
         action={
-          <Button onClick={onCheck} loading={checking} variant="secondary" size="sm">
-            Run a check now
-          </Button>
+          <Can role="editor">
+            <Button onClick={onCheck} loading={checking} variant="secondary" size="sm">
+              Run a check now
+            </Button>
+          </Can>
         }
       />
     );
@@ -58,9 +61,11 @@ export function MonitorTab({
             <dd className="font-mono text-fg">{newPapers.length}</dd>
           </div>
         </dl>
-        <Button onClick={onCheck} loading={checking} className="mt-4 w-full">
-          Check now
-        </Button>
+        <Can role="editor">
+          <Button onClick={onCheck} loading={checking} className="mt-4 w-full">
+            Check now
+          </Button>
+        </Can>
       </Panel>
 
       <Panel

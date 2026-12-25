@@ -5,7 +5,7 @@ import type { ChartSpec, DatasetAnalysis, Figure, TableSpec } from "@/lib/schema
 
 /* ── Mermaid diagrams ─────────────────────────────────────────────── */
 
-function MermaidDiagram({ source }: { source: string }) {
+function MermaidDiagram({ source, print }: { source: string; print?: boolean }) {
   const reactId = useId();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -15,8 +15,21 @@ function MermaidDiagram({ source }: { source: string }) {
     (async () => {
       try {
         const mermaid = (await import("mermaid")).default;
-        mermaid.initialize({
+        mermaid.initialize(
+          print
+            ? {
+                startOnLoad: false,
+                theme: "neutral",
+                securityLevel: "strict",
+                fontFamily: "Arial, sans-serif",
+                // HTML labels can't be drawn onto a canvas.
+                htmlLabels: false,
+                flowchart: { htmlLabels: false },
+              }
+            : {
           startOnLoad: false,
+          htmlLabels: true,
+          flowchart: { htmlLabels: true },
           theme: "dark",
           securityLevel: "strict",
           fontFamily: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
@@ -47,7 +60,7 @@ function MermaidDiagram({ source }: { source: string }) {
     return () => {
       cancelled = true;
     };
-  }, [source, reactId]);
+  }, [source, reactId, print]);
 
   if (error) {
     return (
@@ -68,7 +81,7 @@ function MermaidDiagram({ source }: { source: string }) {
 
 /* ── Molecular structures (SMILES) ────────────────────────────────── */
 
-function MoleculeSvg({ smiles, label }: { smiles: string; label: string }) {
+function MoleculeSvg({ smiles, label, print }: { smiles: string; label: string; print?: boolean }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,7 +107,7 @@ function MoleculeSvg({ smiles, label }: { smiles: string; label: string }) {
           (tree) => {
             if (cancelled || !svgRef.current) return;
             try {
-              drawer.draw(tree, svgRef.current, "dark");
+              drawer.draw(tree, svgRef.current, print ? "light" : "dark");
             } catch (e) {
               setError((e as Error).message || "Could not draw the molecule.");
             }
@@ -110,7 +123,7 @@ function MoleculeSvg({ smiles, label }: { smiles: string; label: string }) {
     return () => {
       cancelled = true;
     };
-  }, [smiles]);
+  }, [smiles, print]);
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -131,7 +144,7 @@ function MoleculeSvg({ smiles, label }: { smiles: string; label: string }) {
   );
 }
 
-function MoleculeDiagram({ smiles }: { smiles: string }) {
+function MoleculeDiagram({ smiles, print }: { smiles: string; print?: boolean }) {
   // Reaction SMILES: reactants>>products (optional agents in the middle).
   if (smiles.includes(">>")) {
     const [left, right] = smiles.split(">>");
@@ -142,7 +155,7 @@ function MoleculeDiagram({ smiles }: { smiles: string }) {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <div className="flex flex-wrap items-center justify-center gap-2">
           {reactantParts.map((s, i) => (
-            <MoleculeSvg key={`r-${i}`} smiles={s} label={s} />
+            <MoleculeSvg key={`r-${i}`} smiles={s} label={s} print={print} />
           ))}
         </div>
         <div className="flex flex-col items-center text-muted">
@@ -153,7 +166,7 @@ function MoleculeDiagram({ smiles }: { smiles: string }) {
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {productParts.map((s, i) => (
-            <MoleculeSvg key={`p-${i}`} smiles={s} label={s} />
+            <MoleculeSvg key={`p-${i}`} smiles={s} label={s} print={print} />
           ))}
         </div>
       </div>
@@ -161,7 +174,7 @@ function MoleculeDiagram({ smiles }: { smiles: string }) {
   }
   return (
     <div className="flex justify-center">
-      <MoleculeSvg smiles={smiles} label={smiles} />
+      <MoleculeSvg smiles={smiles} label={smiles} print={print} />
     </div>
   );
 }
@@ -210,19 +223,22 @@ function TableDiagram({ source }: { source: string }) {
 const W = 560;
 const H = 300;
 const M = { top: 18, right: 18, bottom: 46, left: 54 };
-const PINK = "#ff3ea5";
-const MUTED = "#8b8a96";
-const LINE = "#2c2b34";
+const SCREEN_INK = { mark: "#ff3ea5", text: "#8b8a96", grid: "#2c2b34" };
+/** Dark marks and text that stay readable on white paper and in greyscale. */
+const PRINT_INK = { mark: "#1f4e79", text: "#222222", grid: "#d9d9d9" };
 
 type Row = Record<string, string | number | null>;
 
 export function ChartSvg({
   spec,
   rows,
+  print,
 }: {
   spec: ChartSpec;
   rows: Row[];
+  print?: boolean;
 }) {
+  const ink = print ? PRINT_INK : SCREEN_INK;
   const points = rows
     .map((row, index) => {
       const yRaw = row[spec.y];
@@ -268,6 +284,25 @@ export function ChartSvg({
 
   const barSlot = plotW / points.length;
 
+  // Name the categories, or mark the scale of a numeric axis. Skip names that would collide.
+  const step = Math.ceil(points.length / 12);
+  const short = (v: unknown, room: number) => {
+    const text = String(v ?? "");
+    const max = Math.max(4, Math.floor(room / 5.5));
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  };
+  const xTicks = numericX
+    ? Array.from({ length: 5 }, (_, i) => xMin + (xSpan * i) / 4).map((v) => ({
+        at: xPos(v),
+        text: Number.isInteger(v) ? String(v) : v.toFixed(1),
+      }))
+    : points
+        .map((p, i) => ({
+          at: spec.type === "bar" ? M.left + (i + 0.5) * barSlot : xPos(i),
+          text: short(p.xRaw, barSlot * step),
+        }))
+        .filter((_, i) => i % step === 0);
+
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -277,14 +312,14 @@ export function ChartSvg({
     >
       {ticks.map((t, i) => (
         <g key={`yt-${i}`}>
-          <line x1={M.left} x2={W - M.right} y1={yPos(t)} y2={yPos(t)} stroke={LINE} strokeWidth="1" />
-          <text x={M.left - 8} y={yPos(t) + 4} textAnchor="end" fontSize="10" fill={MUTED}>
+          <line x1={M.left} x2={W - M.right} y1={yPos(t)} y2={yPos(t)} stroke={ink.grid} strokeWidth="1" />
+          <text x={M.left - 8} y={yPos(t) + 4} textAnchor="end" fontSize="10" fill={ink.text}>
             {Number.isInteger(t) ? t : t.toFixed(1)}
           </text>
         </g>
       ))}
-      <line x1={M.left} x2={M.left} y1={M.top} y2={H - M.bottom} stroke={MUTED} strokeWidth="1" />
-      <line x1={M.left} x2={W - M.right} y1={H - M.bottom} y2={H - M.bottom} stroke={MUTED} strokeWidth="1" />
+      <line x1={M.left} x2={M.left} y1={M.top} y2={H - M.bottom} stroke={ink.text} strokeWidth="1" />
+      <line x1={M.left} x2={W - M.right} y1={H - M.bottom} y2={H - M.bottom} stroke={ink.text} strokeWidth="1" />
 
       {spec.type === "bar" &&
         points.map((p, i) => {
@@ -300,7 +335,7 @@ export function ChartSvg({
               y={Math.min(y0, y1)}
               width={barW}
               height={barH}
-              fill={PINK}
+              fill={ink.mark}
               opacity={0.85}
             />
           );
@@ -309,7 +344,7 @@ export function ChartSvg({
       {spec.type === "line" && (
         <polyline
           fill="none"
-          stroke={PINK}
+          stroke={ink.mark}
           strokeWidth="2"
           points={points
             .map((p, i) => `${xPos(numericX ? (p.xNum as number) : i)},${yPos(p.y)}`)
@@ -323,7 +358,7 @@ export function ChartSvg({
             cx={xPos(numericX ? (p.xNum as number) : i)}
             cy={yPos(p.y)}
             r="3"
-            fill={PINK}
+            fill={ink.mark}
           />
         ))}
 
@@ -334,12 +369,18 @@ export function ChartSvg({
             cx={xPos(numericX ? (p.xNum as number) : i)}
             cy={yPos(p.y)}
             r="4"
-            fill={PINK}
+            fill={ink.mark}
             opacity={0.85}
           />
         ))}
 
-      <text x={M.left + plotW / 2} y={H - 10} textAnchor="middle" fontSize="11" fill={MUTED}>
+      {xTicks.map((t, i) => (
+        <text key={`xt-${i}`} x={t.at} y={H - M.bottom + 15} textAnchor="middle" fontSize="10" fill={ink.text}>
+          {t.text}
+        </text>
+      ))}
+
+      <text x={M.left + plotW / 2} y={H - 10} textAnchor="middle" fontSize="11" fill={ink.text}>
         {spec.x}
       </text>
       <text
@@ -347,7 +388,7 @@ export function ChartSvg({
         y={M.top + plotH / 2}
         textAnchor="middle"
         fontSize="11"
-        fill={MUTED}
+        fill={ink.text}
         transform={`rotate(-90 14 ${M.top + plotH / 2})`}
       >
         {spec.y}
@@ -356,7 +397,15 @@ export function ChartSvg({
   );
 }
 
-function ChartDiagram({ source, dataset }: { source: string; dataset: DatasetAnalysis | null }) {
+function ChartDiagram({
+  source,
+  dataset,
+  print,
+}: {
+  source: string;
+  dataset: DatasetAnalysis | null;
+  print?: boolean;
+}) {
   let spec: ChartSpec | null = null;
   try {
     const parsed = JSON.parse(source) as ChartSpec;
@@ -377,7 +426,7 @@ function ChartDiagram({ source, dataset }: { source: string; dataset: DatasetAna
       </p>
     );
   }
-  return <ChartSvg spec={spec} rows={rows} />;
+  return <ChartSvg spec={spec} rows={rows} print={print} />;
 }
 
 /* ── Public figure renderer ───────────────────────────────────────── */
@@ -387,17 +436,20 @@ export function FigureView({
   projectId,
   dataset,
   imageBase,
+  print,
 }: {
   figure: Figure;
   projectId: string;
   dataset?: DatasetAnalysis | null;
   /** Override the base path for image figures (used by the public share view). */
   imageBase?: string;
+  /** Draw for white paper instead of the dark workspace. */
+  print?: boolean;
 }) {
-  if (figure.kind === "mermaid") return <MermaidDiagram source={figure.source} />;
-  if (figure.kind === "molecule") return <MoleculeDiagram smiles={figure.source} />;
+  if (figure.kind === "mermaid") return <MermaidDiagram source={figure.source} print={print} />;
+  if (figure.kind === "molecule") return <MoleculeDiagram smiles={figure.source} print={print} />;
   if (figure.kind === "chart") {
-    return <ChartDiagram source={figure.source} dataset={dataset ?? null} />;
+    return <ChartDiagram source={figure.source} dataset={dataset ?? null} print={print} />;
   }
   if (figure.kind === "table") return <TableDiagram source={figure.source} />;
   return (

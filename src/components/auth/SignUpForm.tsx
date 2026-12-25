@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { backend } from "@/lib/backend";
+import { safeRedirect, withRedirect } from "@/lib/redirect";
 import { useAuthUser } from "./AuthProvider";
 import { AuthError, authInput } from "./AuthShell";
 import { PasswordInput } from "./PasswordInput";
 
 export function SignUpForm() {
   const router = useRouter();
+  const redirect = useSearchParams().get("redirect_url");
   const { refresh } = useAuthUser();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,7 +36,7 @@ export function SignUpForm() {
         email,
         password,
         name: name.trim() || undefined,
-        callbackURL: `${window.location.origin}/projects`,
+        callbackURL: `${window.location.origin}${safeRedirect(redirect)}`,
       });
       if (signUpError) {
         setError(
@@ -46,11 +48,11 @@ export function SignUpForm() {
       }
       if (data.session) {
         await refresh();
-        router.replace("/projects");
+        router.replace(safeRedirect(redirect));
         router.refresh();
         return;
       }
-      setNotice("Check your email to verify your address, then sign in.");
+      setNotice("Check your email and open the link to confirm your address, then sign in. If you already have an account, just sign in.");
     } catch {
       setError("Could not reach the authentication service. Try again.");
     } finally {
@@ -96,11 +98,12 @@ export function SignUpForm() {
           id="sign-up-password"
           name="password"
           autoComplete="new-password"
+          minLength={12}
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <p className="mt-1.5 text-xs text-muted">At least 8 characters.</p>
+        <p className="mt-1.5 text-xs text-muted">At least 12 characters. A few words together work well.</p>
       </div>
       <AuthError message={error} />
       {notice ? (
@@ -113,7 +116,7 @@ export function SignUpForm() {
       </Button>
       <p className="text-center text-xs text-muted">
         Already have an account?{" "}
-        <Link href="/sign-in" className="text-fg hover:underline">
+        <Link href={withRedirect("/sign-in", redirect)} className="text-fg hover:underline">
           Sign in
         </Link>
       </p>

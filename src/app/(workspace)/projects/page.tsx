@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Project, ProjectStatus } from "@/lib/schemas";
+import type { Project, ProjectRole, ProjectStatus } from "@/lib/schemas";
 import { track } from "@/lib/analytics";
+import { listRefresh } from "@/components/workspace/status";
 import {
   Button,
   EmptyState,
@@ -17,7 +18,7 @@ import {
   type TagTone,
 } from "@/components/ui";
 
-type ProjectListItem = Project & { paperCount: number; analyzed: number };
+type ProjectListItem = Project & { paperCount: number; analyzed: number; role: ProjectRole };
 
 const statusTone: Record<ProjectStatus, TagTone> = {
   queued: "lilac",
@@ -64,7 +65,7 @@ export default function ProjectsPage() {
   const projects = useQuery({
     queryKey: ["projects"],
     queryFn: () => json<{ projects: ProjectListItem[] }>("/api/projects"),
-    refetchInterval: 3_000,
+    refetchInterval: (q) => listRefresh(q.state.data?.projects),
   });
 
   const create = useMutation({
@@ -101,7 +102,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-ink">
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 focus:outline-none">
         <div className="relative mb-8 overflow-hidden">
           <p className="label">Workspace</p>
           <h1 className="mt-2 text-4xl font-medium tracking-tight md:text-5xl">Research projects</h1>
@@ -195,6 +196,7 @@ export default function ProjectsPage() {
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    {project.role !== "owner" && <Tag tone="acid">Shared · {project.role}</Tag>}
                     <Tag tone={statusTone[project.status]}>{statusLabel[project.status]}</Tag>
                     <Tag tone="outline">{project.runtime}</Tag>
                   </div>
@@ -222,17 +224,19 @@ export default function ProjectsPage() {
                   >
                     Open workspace
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={remove.isPending && remove.variables === project.id}
-                    onClick={() => {
-                      if (window.confirm(`Delete “${project.title}”? This cannot be undone.`))
-                        remove.mutate(project.id);
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  {project.role === "owner" && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={remove.isPending && remove.variables === project.id}
+                      onClick={() => {
+                        if (window.confirm(`Delete “${project.title}”? This cannot be undone.`))
+                          remove.mutate(project.id);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </article>
             ))}

@@ -1,10 +1,8 @@
 import { getSessionCookie } from "@aws-amplifygen3/auth-js/server";
 import { NextResponse, type NextRequest } from "next/server";
+import { authBypass } from "./lib/auth-bypass";
 
-const authBypass = () =>
-  process.env.KLARITY_AUTH_DISABLED === "1" && process.env.KLARITY_FIXTURES === "1";
-
-const PUBLIC = new Set(["/api/billing/webhook"]);
+const PUBLIC = new Set(["/api/billing/webhook", "/api/notifications/unsubscribe"]);
 
 const PROTECTED = [
   /^\/projects(?:\/|$)/,
@@ -12,6 +10,11 @@ const PROTECTED = [
   /^\/settings(?:\/|$)/,
   /^\/api\/projects(?:\/|$)/,
   /^\/api\/billing(?:\/|$)/,
+  /^\/invite(?:\/|$)/,
+  /^\/api\/invites(?:\/|$)/,
+  /^\/api\/notifications(?:\/|$)/,
+  /^\/api\/connections(?:\/|$)/,
+  /^\/api\/account(?:\/|$)/,
 ];
 
 const isProtected = (pathname: string) =>
@@ -53,5 +56,13 @@ export const config = {
     "/api/projects/:path*",
     "/api/billing",
     "/api/billing/:path*",
+    "/invite/:path*",
+    "/api/invites/:path*",
+    "/api/account",
+    "/api/account/:path*",
+    "/api/connections",
+    "/api/connections/:path*",
+    "/api/notifications",
+    "/api/notifications/:path*",
   ],
 };

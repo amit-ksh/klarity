@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { spendAi } from "@/lib/ai-allowance";
 import { z } from "zod";
 import { FigureInputError, generateFigure } from "@/lib/figures-ai";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const blocked = guard(req, "figures:generate", 20);
   if (blocked) return blocked;
   const { id } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
 
   let body: unknown;
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid figure request" }, { status: 400 });
   }
+
+  const spent = await spendAi(access.billingId, "figure");
+  if (spent) return spent;
 
   try {
     const dataset = parsed.data.kind === "chart" ? await repo.getDataset(id) : null;

@@ -17,7 +17,9 @@
 - **Evidence & Gaps**: themes, contradictions, research gaps and an evidence graph.
 - **Review**: a structured literature review with clickable, source-linked citations.
 - **Figures & Data**: AI-built diagrams, molecules, charts and tables; statistics on pasted or uploaded data.
-- **Paper**: a full manuscript, exportable as DOCX, PDF, LaTeX, JATS XML, BibTeX or RIS.
+- **Paper**: a full manuscript with figures and tables in the text and 8 citation styles, exportable as DOCX, PDF, LaTeX, JATS XML, BibTeX or RIS.
+- **Teams**: roles, separate screening decisions, live co-editing, version history and @mentions.
+- **Zotero & Mendeley**: keep a project's library in step with a collection.
 - **Integrity & sharing**: retraction checks, pre-submission checks, read-only share links and comments.
 - **Memory, Monitor & Dash**: project notes, a scheduled literature monitor, and Dash, a 3D research bunny.
 - **Accounts & billing**: email/password auth and Free/Pro plans through Paddle.
@@ -71,7 +73,8 @@ First-time setup, secrets, Inngest and Paddle webhooks: [docs/AMPLIFY.md](docs/A
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): apps, data model, Inngest workflow, API surface
 - [AMPLIFY.md](docs/AMPLIFY.md): deployment
 - [BILLING.md](docs/BILLING.md): Paddle catalog, webhooks and plan gates
-- [SECURITY.md](docs/SECURITY.md): analytics, security headers, rate limits
+- [SECURITY.md](docs/SECURITY.md): how Klarity is protected
+- [COMPLIANCE.md](docs/COMPLIANCE.md): SOC 2, HIPAA and privacy readiness
 - [FEATURES.md](docs/FEATURES.md): feature notes
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): design tokens and components
 - [QA-REPORT.md](docs/QA-REPORT.md): Dash mascot audit

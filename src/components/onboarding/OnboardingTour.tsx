@@ -32,7 +32,7 @@ const STEPS: Step[] = [
     bullets: [
       "Library — every paper with its summary, claims and citations; pin the ones that matter.",
       "Explore — search OpenAlex, arXiv and Semantic Scholar yourself and add papers straight to the library.",
-      "Screen — include, exclude or mark uncertain; decisions stay private to you.",
+      "Screen — include, exclude or mark uncertain. In a team, everyone decides for themselves and disagreements are flagged.",
       "Approve the library when it looks right so synthesis can begin.",
     ],
     tab: "library",
@@ -53,7 +53,7 @@ const STEPS: Step[] = [
     title: "Paper, Figures & Data",
     body: "Draft a complete manuscript, add scientific figures and tables, paste or upload data for descriptive statistics, then export in publication formats.",
     bullets: [
-      "Paper — draft, edit and export DOCX, PDF, LaTeX, Markdown, JATS XML, BibTeX and RIS.",
+      "Paper — draft, edit (together, if you have a team), insert figures and tables, and export DOCX, PDF, LaTeX, Markdown, JATS XML, BibTeX and RIS.",
       "Figures — describe a diagram or paste data and AI builds diagrams, molecules, charts and tables; upload images too.",
       "Data — paste data or upload a CSV for descriptive stats, correlations and group tests.",
     ],
@@ -72,12 +72,12 @@ const STEPS: Step[] = [
   },
   {
     kicker: "5 · Ongoing",
-    title: "Memory, Monitor & Share",
+    title: "Memory, Monitor & Team",
     body: "The Ongoing group in the navigation keeps the project alive after the first review — capture your own thinking, watch the literature for new papers, and work with collaborators.",
     bullets: [
       "Memory — add notes, hypotheses and decisions; Klarity digests them into a living summary with open questions.",
       "Monitor — the night-watchman checks for newly published papers on your question every day; use “Check now” any time.",
-      "Share — create public links with read-only, comment or edit-draft access, and read comments from collaborators and reviewers.",
+      "Team — invite people as viewers, commenters or editors, and mention them in comments with @.",
     ],
     tab: "memory",
   },

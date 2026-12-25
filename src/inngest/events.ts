@@ -9,6 +9,7 @@ export const EV = {
   evidenceSynthesize: "research/evidence.synthesize",
   manuscriptWrite: "research/manuscript.write",
   monitorStart: "research/monitor.start",
+  digestPerson: "account/digest.send",
   monitorCheck: "research/monitor.check",
   notesUpdated: "research/notes.updated",
   reviewRated: "research/review.rated",

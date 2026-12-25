@@ -79,10 +79,12 @@ export function ResetPasswordForm() {
             id="reset-password"
             name="password"
             autoComplete="new-password"
+            minLength={12}
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          <p className="mt-1.5 text-xs text-muted">At least 12 characters.</p>
         </div>
       ) : (
         <div>

@@ -10,7 +10,9 @@ import type {
   TableSpec,
 } from "@/lib/schemas";
 import { Button, EmptyState, Panel, Tag } from "@/components/ui";
+import { embeddedIds, figureHeading, numberEmbeds } from "@/lib/embeds";
 import { FigureView, ChartSvg } from "./FigureView";
+import { Can, useCan } from "./role";
 
 const slugify = (value: string) =>
   value
@@ -112,7 +114,9 @@ export function FiguresTab({
   bundle: ProjectBundle;
   onChanged: () => void;
 }) {
+  const canEdit = useCan("editor");
   const { project, figures, dataset } = bundle;
+  const labels = numberEmbeds(bundle.manuscript?.markdown, figures);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [kind, setKind] = useState<CreateKind>("diagram");
@@ -463,7 +467,13 @@ export function FiguresTab({
   }
 
   async function remove(figureId: string) {
-    if (!window.confirm("Delete this figure?")) return;
+    const used = [bundle.review && "review", bundle.manuscript && "paper"].filter(
+      (doc) => doc && embeddedIds(doc === "review" ? bundle.review?.markdown : bundle.manuscript?.markdown).includes(figureId),
+    );
+    const question = used.length
+      ? `This figure is used in the ${used.join(" and the ")}. Delete it anyway? A placeholder will show where it was.`
+      : "Delete this figure?";
+    if (!window.confirm(question)) return;
     setBusy(true);
     try {
       await fetch(`/api/projects/${project.id}/figures/${figureId}`, { method: "DELETE" });
@@ -499,7 +509,7 @@ export function FiguresTab({
         title="Figures & diagrams"
         subtitle="Diagrams, molecular structures, data charts and uploaded images — numbered in your manuscript"
         action={
-          !editorOpen ? (
+          canEdit && !editorOpen ? (
             <div className="flex items-center gap-2">
               {bundle.graph && (
                 <Button size="sm" variant="secondary" onClick={generateEvidenceMap}>
@@ -513,18 +523,20 @@ export function FiguresTab({
           ) : undefined
         }
       >
-        <div className="flex flex-wrap gap-2">
-          {KINDS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => openCreate(value)}
-              className="border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-fg transition-colors hover:border-pink"
-            >
-              + {label}
-            </button>
-          ))}
-        </div>
+        <Can role="editor">
+          <div className="flex flex-wrap gap-2">
+            {KINDS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => openCreate(value)}
+                className="border border-line bg-panel-2 px-2.5 py-1.5 text-xs text-fg transition-colors hover:border-pink"
+              >
+                + {label}
+              </button>
+            ))}
+          </div>
+        </Can>
         <p className="mt-3 text-xs leading-5 text-muted">
           Describe what you want or paste your data, and the AI builds the figure for you — flowcharts,
           process and sequence diagrams, molecular structures and reactions, charts and tables from
@@ -922,17 +934,18 @@ export function FiguresTab({
       {figures.length === 0 ? (
         <EmptyState
           title="No figures yet"
-          description="Describe a diagram or paste data and let AI create the figure, or upload an image. Figures are numbered in order and added to the Figures section of the manuscript."
+          description="Describe a diagram or paste data and let AI create the figure, or upload an image. Place them in the review or paper with the editor's Insert menu; they are numbered automatically."
         />
       ) : (
         <div className="space-y-4">
-          {figures.map((figure, index) => (
+          {figures.map((figure) => (
             <Panel
               key={figure.id}
-              title={`Figure ${index + 1}. ${figure.title}`}
+              title={figureHeading(labels.get(figure.id), figure.title)}
               subtitle={figure.caption || `${kindLabel(figure.kind)} · no caption`}
               action={
                 <div className="flex items-center gap-2">
+                  {bundle.manuscript && !labels.has(figure.id) && <Tag tone="outline">Not in the paper</Tag>}
                   <Tag tone="lilac">{kindLabel(figure.kind)}</Tag>
                   {figure.kind === "image" ? (
                     <a
@@ -960,21 +973,23 @@ export function FiguresTab({
                       </button>
                     </>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => openEdit(figure)}
-                    className="text-xs text-muted hover:text-fg"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => remove(figure.id)}
-                    className="text-xs text-muted hover:text-ember"
-                  >
-                    Delete
-                  </button>
+                  <Can role="editor">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(figure)}
+                      className="text-xs text-muted hover:text-fg"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => remove(figure.id)}
+                      className="text-xs text-muted hover:text-ember"
+                    >
+                      Delete
+                    </button>
+                  </Can>
                 </div>
               }
             >

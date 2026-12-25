@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ChartSpecSchema, TableSpecSchema, UpdateFigureInput } from "@/lib/schemas";
 import * as repo from "@/lib/repo";
-import { getOwnedProject } from "@/lib/access";
+import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function PATCH(
   const blocked = guard(req, "figures:update", 60);
   if (blocked) return blocked;
   const { id, figureId } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
   const figure = await repo.getFigure(id, figureId);
   if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });
@@ -77,7 +77,7 @@ export async function DELETE(
   const blocked = guard(req, "figures:delete", 60);
   if (blocked) return blocked;
   const { id, figureId } = await params;
-  const access = await getOwnedProject(id);
+  const access = await getProjectAccess(id, "editor");
   if (access.response) return access.response;
   const figure = await repo.getFigure(id, figureId);
   if (!figure) return NextResponse.json({ error: "Figure not found" }, { status: 404 });

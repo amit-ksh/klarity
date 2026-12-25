@@ -7,8 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { Mascot3D } from "./Mascot3D";
 import { DASH_ACTIVITY_PRIORITY, emitDashActivity, moodForStatus, type DashActivity } from "./dash";
 import type { ProjectBundle } from "@/lib/schemas";
+import type { AskSource } from "@/lib/ask-all";
+import Link from "next/link";
 
-type Msg = { id: string; role: "user" | "assistant"; text: string };
+type Msg = { id: string; role: "user" | "assistant"; text: string; sources?: AskSource[] };
 type AskContext = { kind: "text" | "image"; label: string; text: string };
 type SelectionPopup = { x: number; y: number; text: string };
 type ImagePopup = { x: number; y: number; text: string; label: string };
@@ -386,18 +388,27 @@ export function MascotAssistant() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages, busy]);
 
+  /** Sources of the answer that is about to be shown. */
+  const pendingSources = useRef<AskSource[]>([]);
+
   function say(text: string) {
-    setMessages((prev) => [...prev, { id: uid(), role: "assistant", text }]);
+    const sources = pendingSources.current;
+    pendingSources.current = [];
+    setMessages((prev) => [
+      ...prev,
+      { id: uid(), role: "assistant", text, ...(sources.length ? { sources } : {}) },
+    ]);
   }
 
   async function askProject(pid: string | null, question: string, context?: string) {
-    const data = await callApi<{ answer: string }>(
+    const data = await callApi<{ answer: string; sources?: AskSource[] }>(
       pid ? `/api/projects/${pid}/ask` : "/api/ask",
       {
         method: "POST",
         body: JSON.stringify({ question, context }),
       },
     );
+    pendingSources.current = data.sources ?? [];
     return data.answer;
   }
 
@@ -553,9 +564,6 @@ export function MascotAssistant() {
       if (ctx?.text && /^(?:add|save|put)\b.*\bnote\b|^comment/i.test(lower)) {
         return "Open a project first, then I can save the selection as a note or comment.";
       }
-      if (/share link|approve|draft|manuscript|integrity|monitor|note/.test(lower)) {
-        return "Open a project first, then I can act on it.";
-      }
       // No project open: answer questions/selection prompts across all projects.
       const questionLike =
         Boolean(ctx?.text) ||
@@ -570,7 +578,18 @@ export function MascotAssistant() {
           return (e as Error).message || "I couldn't answer that right now.";
         }
       }
+      if (/share link|approve|draft|manuscript|integrity|monitor|note/.test(lower)) {
+        return "Open a project first, then I can act on it.";
+      }
       return "I couldn't match that. " + HELP;
+    }
+
+    if (/\b(all|across|other|every)\b.{0,12}\bprojects?\b/.test(lower)) {
+      try {
+        return await askProject(null, trimmed, ctx?.text);
+      } catch (e) {
+        return (e as Error).message || "I couldn't answer that right now.";
+      }
     }
 
     // Project actions
@@ -981,6 +1000,20 @@ export function MascotAssistant() {
                 )}
               >
                 {m.text}
+                {m.sources && (
+                  <ul className="mt-2 space-y-1 border-t border-line pt-2" aria-label="Sources">
+                    {m.sources.map((s) => (
+                      <li key={s.n}>
+                        <Link
+                          href={`/projects/${encodeURIComponent(s.projectId)}?tab=${s.tab}`}
+                          className="block text-[11px] leading-4 text-muted hover:text-pink"
+                        >
+                          [{s.n}] {s.title} · {s.projectTitle}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             ))}
             {busy && (

@@ -8,9 +8,10 @@ import { Mascot3D } from "@/components/mascot/Mascot3D";
 import { emitDashActivity } from "@/components/mascot/dash";
 
 const NAV = [
-  { href: "#demo", label: "Demo" },
-  { href: "#dash", label: "Dash" },
+  { href: "#workspace", label: "Workspace" },
+  { href: "#features", label: "Features" },
   { href: "#journey", label: "How it works" },
+  { href: "#dash", label: "Dash" },
   { href: "#pricing", label: "Pricing" },
 ];
 
@@ -64,19 +65,12 @@ function StackCard({
  * stack and waves. Reduced motion shows the finished state at once.
  */
 export function LandingHero() {
-  const [started, setStarted] = useState(false);
   const [dashReady, setDashReady] = useState(false);
   const [dashUp, setDashUp] = useState(false);
 
-  // Start the reveal once hydrated, so server HTML and the first paint agree.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setStarted(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
   // Dash hops up after the cards land (or as soon as the model is ready, if later).
   useEffect(() => {
-    if (!started || !dashReady) return;
+    if (!dashReady) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const up = window.setTimeout(() => setDashUp(true), reduce ? 0 : 1100);
     const wave = reduce ? 0 : window.setTimeout(() => emitDashActivity("wave"), 1700);
@@ -84,12 +78,12 @@ export function LandingHero() {
       window.clearTimeout(up);
       if (wave) window.clearTimeout(wave);
     };
-  }, [started, dashReady]);
+  }, [dashReady]);
 
   return (
     <div
-      data-phase={started ? "hero" : "intro"}
-      className="relative isolate overflow-hidden border border-ink/15 bg-gradient-to-br from-white via-[#faf9fb] to-[#fdf0f7] lg:h-[min(860px,calc(100svh-2rem))] lg:min-h-[700px]"
+      data-phase="hero"
+      className="relative isolate overflow-hidden border border-ink/15 bg-gradient-to-br from-white via-[#faf9fb] to-[#fdf0f7] lg:flex lg:min-h-[min(860px,calc(100svh-2rem))] lg:flex-col"
     >
       {/* dotted lab grid, fading out towards the bottom */}
       <div
@@ -125,15 +119,15 @@ export function LandingHero() {
         </div>
       </header>
 
-      <div className="relative z-20 grid gap-12 px-4 pb-10 pt-8 sm:px-8 lg:h-[calc(100%-4.5rem)] lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-6 lg:pb-0 lg:pt-0 xl:px-14">
+      <div className="relative z-20 grid gap-12 px-4 pb-10 pt-8 sm:px-8 lg:flex-1 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-6 lg:pb-10 lg:pt-2 xl:px-14">
         {/* copy */}
         <div className="relative">
-          <p className="hero-rise label flex items-center gap-2 text-ink/50" style={d(120)}>
-            <span className="h-1.5 w-1.5 bg-pink" /> Research workspace for PhD students
+          <p className="hero-rise label flex items-center gap-2 text-ink/65" style={d(120)}>
+            <span className="h-1.5 w-1.5 bg-pink" /> Research workspace for PhD students and their teams
           </p>
           <h1
             aria-label="Read less, cite everything."
-            className="mt-6 text-[clamp(3.1rem,7.4vw,6.6rem)] font-semibold leading-[0.9] tracking-[-0.055em] text-ink"
+            className="mt-5 text-[clamp(3.1rem,min(7.4vw,12.5svh),6.6rem)] font-semibold leading-[0.9] tracking-[-0.055em] text-ink"
           >
             <span className="block">
               <Letters text="Read less," start={150} />
@@ -161,29 +155,30 @@ export function LandingHero() {
               </span>
             </span>
           </h1>
-          <p className="hero-rise mt-8 max-w-md text-base leading-7 text-ink/65" style={d(1000)}>
-            Ask one research question. Klarity finds the papers, reads each one, waits for your
-            approval, then drafts a review where{" "}
-            <strong className="font-semibold text-ink">every citation opens the exact sentence</strong> it came from.
+          <p className="hero-rise mt-7 max-w-md text-base leading-7 text-ink/65" style={d(1000)}>
+            Ask one research question. Klarity finds and reads the papers, waits for your approval,
+            then drafts a review where{" "}
+            <strong className="font-semibold text-ink">every citation leads back to its source</strong>. You and your
+            co-authors finish it in the same document.
           </p>
-          <div className="hero-rise mt-8 flex flex-wrap items-center gap-3" style={d(1120)}>
+          <div className="hero-rise mt-7 flex flex-wrap items-center gap-3" style={d(1120)}>
             <Link href="/projects" className={buttonStyles({ variant: "primary" })}>
               Start a review
             </Link>
             <a href="#demo" className={buttonStyles({ variant: "secondary", className: "border border-ink/15 bg-white" })}>
-              <span aria-hidden className="text-pink">▶</span> Watch the demo
+              <span aria-hidden className="text-pink">▶</span> Watch the video
             </a>
           </div>
-          <dl className="hero-rise mt-10 flex max-w-md divide-x divide-ink/10 border-y border-ink/10" style={d(1240)}>
+          <dl className="hero-rise mt-8 grid max-w-md grid-cols-3 divide-x divide-ink/10 border border-ink/10 bg-white/60" style={d(1240)}>
             {[
-              ["24", "papers read"],
-              ["5", "gaps found"],
-              ["1 click", "to the source"],
+              ["3", "paper indexes"],
+              ["8", "citation styles"],
+              ["7", "export formats"],
             ].map(([n, label]) => (
-              <div key={label} className="flex-1 px-4 py-3 first:pl-0">
+              <div key={label} className="px-3 py-3 sm:px-4">
                 <dt className="sr-only">{label}</dt>
                 <dd className="text-xl font-semibold tracking-[-0.03em] text-ink">{n}</dd>
-                <dd className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink/45">{label}</dd>
+                <dd className="mt-0.5 text-xs text-ink/60">{label}</dd>
               </div>
             ))}
           </dl>
@@ -197,22 +192,8 @@ export function LandingHero() {
               [12]
             </span>
           </span>
-          <span className="hero-pop absolute -right-6 bottom-2 z-0 hidden sm:block" style={d(1400, { "--r": "18deg" })}>
-            <svg viewBox="15 10 37 37" className="hero-float-slow h-20 w-20 drop-shadow-[0_18px_24px_rgba(255,62,165,0.35)]" style={{ "--r": "18deg" } as CSSProperties}>
-              <defs>
-                <linearGradient id="hero-petal" x1="16" y1="42" x2="50" y2="12" gradientUnits="userSpaceOnUse">
-                  <stop offset="0" stopColor="#FF8E6E" />
-                  <stop offset=".55" stopColor="#FF6E8F" />
-                  <stop offset="1" stopColor="#FF3EA5" />
-                </linearGradient>
-              </defs>
-              <path d="M17 37C21 22 33 12 50 12C46 29 35 41 17 45Z" fill="url(#hero-petal)" />
-              <path d="M17 37 37 26 22 45Z" fill="#fff" opacity=".3" />
-            </svg>
-          </span>
-
           <StackCard tag="REVIEW READY" tagClass="bg-mint" rotate="2.5deg" delay={450} className="right-0 top-6 z-10 w-[88%]">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/45">PROJECT P-024</p>
+            <p className="font-mono text-[10px] tracking-[0.16em] text-ink/65">SAMPLE PROJECT</p>
             <p className="mt-2 text-lg font-medium tracking-[-0.02em] text-ink">Chain-of-thought reasoning in LLMs</p>
             <div className="mt-4 grid grid-cols-4 border-t border-ink/10 pt-3">
               {[
@@ -223,28 +204,28 @@ export function LandingHero() {
               ].map(([n, l]) => (
                 <div key={l}>
                   <p className={`text-xl tracking-[-0.03em] ${l === "Coverage" ? "text-pink" : "text-ink"}`}>{n}</p>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink/45">{l}</p>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink/65">{l}</p>
                 </div>
               ))}
             </div>
           </StackCard>
 
-          <StackCard tag="CONTRADICTS" tagClass="bg-ember" rotate="-3deg" delay={650} className="left-0 top-[190px] z-20 w-[84%]">
+          <StackCard tag="CONTRADICTS" tagClass="bg-ember" rotate="-3deg" delay={650} className="left-0 top-[222px] sm:top-[190px] z-20 w-[84%]">
             <p className="text-base font-medium tracking-[-0.02em] text-ink">Gap: benefit is task-dependent</p>
-            <p className="mt-1 text-xs text-ink/55">3 studies disagree · methodological gap</p>
+            <p className="mt-1 text-xs text-ink/65">3 studies disagree · methodological gap</p>
             <div className="mt-3 border-l-2 border-pink bg-[#fff4f9] px-3 py-2 text-[13px] leading-snug text-ink/80">
               &ldquo;Gains from chain-of-thought{" "}
               <span className="hero-squiggle" style={d(1700)}>shrink</span> on tasks without multi-step structure.&rdquo;
             </div>
-            <p className="mt-2 font-mono text-[10px] text-ink/45">[7] · excerpt · page 7 · OpenAlex</p>
+            <p className="mt-2 font-mono text-[10px] text-ink/65">[7] · excerpt · page 7 · OpenAlex</p>
           </StackCard>
 
-          <StackCard tag="DRAFTED" tagClass="bg-lilac" rotate="1.5deg" delay={850} className="right-0 top-[372px] z-10 hidden w-[70%] sm:block">
-            <p className="text-base font-medium tracking-[-0.02em] text-ink">Manuscript · Abstract → References</p>
-            <p className="mt-1 text-xs text-ink/55">28,224 characters · 24 references linked</p>
+          <StackCard tag="WRITING" tagClass="bg-lilac" rotate="1.5deg" delay={850} className="right-0 top-[372px] z-10 hidden w-[70%] sm:block">
+            <p className="text-base font-medium tracking-[-0.02em] text-ink">Maya and Leo are editing</p>
+            <p className="mt-1 text-xs text-ink/65">2 figures, 1 table and 24 references in place</p>
             <div className="mt-3 flex items-center gap-3">
               <span className="bg-pink px-3 py-1.5 text-xs font-medium text-ink">Export DOCX</span>
-              <span className="font-mono text-[10px] text-ink/45">PDF · LaTeX · BibTeX</span>
+              <span className="font-mono text-[10px] text-ink/65">PDF · LaTeX · BibTeX</span>
             </div>
           </StackCard>
 

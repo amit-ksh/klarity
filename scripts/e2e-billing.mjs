@@ -96,10 +96,10 @@ function subscriptionEvent(type, status, id) {
           status: "active",
           quantity: 1,
           price: {
-            id: process.env.PADDLE_PRO_MONTHLY_PRICE_ID ?? "pri_test",
+            id: envValue("PADDLE_PRO_MONTHLY_PRICE_ID") || "pri_test",
             billing_cycle: { interval: "month", frequency: 1 },
           },
-          product: { id: process.env.PADDLE_PRO_PRODUCT_ID ?? "pro_test" },
+          product: { id: envValue("PADDLE_PRO_PRODUCT_ID") || "pro_test" },
         },
       ],
     },
@@ -164,6 +164,9 @@ async function main() {
   check("plan upgraded to pro", pro.body.plan === "pro", JSON.stringify(pro.body));
   check("subscription stored", pro.body.subscription?.id === subId, JSON.stringify(pro.body.subscription));
   check("pro limits applied", pro.body.limits?.fullText === true && pro.body.limits?.data === true);
+
+  const twice = await post("/api/billing/checkout", { interval: "year" });
+  check("no second checkout while on Pro", twice.res.status === 409, String(twice.res.status));
 
   const portal = await post("/api/billing/portal", {});
   check(

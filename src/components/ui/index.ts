@@ -19,14 +19,4 @@ export {
   type TagProps,
   type TagTone,
 } from "./Tag";
-export {
-  EdgePath,
-  Reveal,
-  Stagger,
-  StaggerItem,
-  TraceRow,
-  type EdgePathProps,
-  type EdgeTone,
-  type RevealProps,
-  type TraceRowProps,
-} from "./motion";
+export { SkipLink } from "./SkipLink";

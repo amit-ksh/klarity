@@ -35,13 +35,18 @@ async function req(path, init) {
 async function main() {
   console.log(`\nDeployed smoke — ${BASE}\n`);
 
-  const health = await req("/api/health");
+  const health = await req("/api/health", { headers: { "x-health-key": process.env.HEALTH_KEY ?? "" } });
   check("health 200", health.res.status === 200 && health.body.ok === true);
-  check("storage dynamodb", health.body.storage === "dynamodb", health.body.storage);
-  check("runtime inngest", health.body.runtime === "inngest", health.body.runtime);
-  check("fixtures off", health.body.fixtures === false, String(health.body.fixtures));
-  check("auth configured", health.body.auth === true, String(health.body.auth));
-  check("billing configured", health.body.billing === true, String(health.body.billing));
+  check("server details need the key", (await req("/api/health")).body.storage === undefined);
+  check("API responses are sandboxed", /(^|; )sandbox(;|$)/.test(health.res.headers.get("content-security-policy") ?? ""));
+  // Set HEALTH_KEY to the deployment's value to check how it is configured.
+  if (process.env.HEALTH_KEY) {
+    check("storage dynamodb", health.body.storage === "dynamodb", health.body.storage);
+    check("runtime inngest", health.body.runtime === "inngest", health.body.runtime);
+    check("fixtures off", health.body.fixtures === false, String(health.body.fixtures));
+    check("auth configured", health.body.auth === true, String(health.body.auth));
+    check("billing configured", health.body.billing === true, String(health.body.billing));
+  }
 
   const home = await fetch(BASE + "/");
   const csp = home.headers.get("content-security-policy") ?? "";

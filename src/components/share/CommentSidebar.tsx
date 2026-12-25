@@ -1,28 +1,26 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { figureHeading } from "@/lib/embeds";
 import type { CommentTarget, Figure, SharedComment } from "@/lib/schemas";
+import { useLocalDates } from "@/lib/use-local-dates";
 import { Button, Tag } from "@/components/ui";
 
-export type Composer = { target: CommentTarget; targetId: string | null; quote: string | null };
+export type Composer = { target: CommentTarget; targetId: string | null; quote: string | null; parent?: SharedComment };
 
 export type CommentSidebarHandle = { focusComposer: () => void };
 
-const NAME_KEY = "klarity.share.name";
+/** Remembered on this device and shared with the draft editor. */
+export const NAME_KEY = "klarity.share.name";
 
-const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-
-export function targetName(target: CommentTarget, targetId: string | null, figures: Figure[]) {
+export function targetName(
+  target: CommentTarget,
+  targetId: string | null,
+  figures: Figure[],
+  labels: Map<string, string>,
+) {
   if (target === "figure") {
-    const i = figures.findIndex((f) => f.id === targetId);
-    return i >= 0 ? `Figure ${i + 1}` : "Figure";
+    return labels.get(targetId ?? "") ?? figures.find((f) => f.id === targetId)?.title ?? "Figure";
   }
   if (target === "review") return "Review";
   if (target === "manuscript") return "Draft";
@@ -33,6 +31,7 @@ type Props = {
   token: string;
   comments: SharedComment[];
   figures: Figure[];
+  figureLabels: Map<string, string>;
   canComment: boolean;
   hasReview: boolean;
   hasManuscript: boolean;
@@ -41,6 +40,8 @@ type Props = {
   onPosted: (c: SharedComment) => void;
   activeId: string | null;
   onActivate: (c: SharedComment) => void;
+  /** true when the passage a comment quotes is no longer in the draft */
+  textChanged: (c: SharedComment) => boolean;
   onClose?: () => void;
 };
 
@@ -50,6 +51,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     token,
     comments,
     figures,
+    figureLabels,
     canComment,
     hasReview,
     hasManuscript,
@@ -58,10 +60,12 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     onPosted,
     activeId,
     onActivate,
+    textChanged,
     onClose,
   },
   ref,
 ) {
+  const dates = useLocalDates();
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
@@ -92,7 +96,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     { value: "general", label: "General" },
     ...(hasReview ? [{ value: "review", label: "Review" }] : []),
     ...(hasManuscript ? [{ value: "manuscript", label: "Draft" }] : []),
-    ...figures.map((f, i) => ({ value: `figure:${f.id}`, label: `Figure ${i + 1} · ${f.title}` })),
+    ...figures.map((f) => ({ value: `figure:${f.id}`, label: figureHeading(figureLabels.get(f.id), f.title) })),
   ];
   const selected = composer.target === "figure" ? `figure:${composer.targetId}` : composer.target;
 
@@ -114,6 +118,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
           target: composer.target,
           targetId: composer.targetId,
           quote: composer.quote,
+          parentId: composer.parent?.id ?? null,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { comment?: SharedComment; error?: string };
@@ -133,7 +138,9 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
     }
   }
 
-  const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const ordered = comments
+    .filter((c) => !c.parentId)
+    .sort((a, b) => Number(Boolean(a.resolvedAt)) - Number(Boolean(b.resolvedAt)) || b.createdAt.localeCompare(a.createdAt));
 
   return (
     <div className="flex h-full min-h-0 flex-col border border-line bg-panel">
@@ -174,6 +181,18 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
               </button>
             </div>
           )}
+          {composer.parent ? (
+            <div className="flex items-center justify-between gap-2 border-l-2 border-pink bg-panel-2 px-2 py-1.5 text-xs text-muted">
+              <span className="min-w-0 truncate">Replying to {composer.parent.authorName}</span>
+              <button
+                type="button"
+                onClick={() => onComposerChange({ target: "general", targetId: null, quote: null })}
+                className="hover:text-fg"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
           <div className="flex items-center gap-2">
             <label htmlFor="comment-on" className="text-[11px] text-muted">
               On
@@ -196,6 +215,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
               ))}
             </select>
           </div>
+          )}
           <input
             aria-label="Your name"
             name="authorName"
@@ -225,7 +245,7 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
             </p>
           )}
           <Button size="sm" type="submit" loading={posting} className="w-full">
-            Post comment
+            {composer.parent ? "Post reply" : "Post comment"}
           </Button>
         </form>
       )}
@@ -243,16 +263,43 @@ export const CommentSidebar = forwardRef<CommentSidebarHandle, Props>(function C
               >
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="font-medium text-fg">{c.authorName}</span>
-                  <Tag tone="outline">{targetName(c.target, c.targetId, figures)}</Tag>
-                  <span className="font-mono text-[10px] text-muted">{fmtDateTime(c.createdAt)}</span>
+                  <Tag tone="outline">{targetName(c.target, c.targetId, figures, figureLabels)}</Tag>
+                  <span className="font-mono text-[10px] text-muted">{dates.dateTime(c.createdAt)}</span>
+                  {c.resolvedAt && <Tag tone="mint">Resolved</Tag>}
                 </span>
                 {c.quote && (
                   <span className="mt-2 line-clamp-2 block border-l-2 border-pink/60 pl-2 text-xs italic leading-5 text-muted">
                     “{c.quote}”
                   </span>
                 )}
+                {textChanged(c) && <span className="mt-1 block text-[11px] text-acid">This text has since changed</span>}
                 <span className="mt-1.5 block whitespace-pre-wrap text-sm leading-6 text-fg">{c.body}</span>
               </button>
+              <div className="space-y-2 px-4 pb-3 empty:hidden">
+                {comments
+                  .filter((r) => r.parentId === c.id)
+                  .map((r) => (
+                    <div key={r.id} data-comment-id={r.id} className="border-l border-line pl-3">
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="font-medium text-fg">{r.authorName}</span>
+                        <span className="font-mono text-[10px] text-muted">{dates.dateTime(r.createdAt)}</span>
+                      </span>
+                      <span className="mt-1 block whitespace-pre-wrap text-sm leading-6 text-fg">{r.body}</span>
+                    </div>
+                  ))}
+                {canComment && !c.resolvedAt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onComposerChange({ target: c.target, targetId: c.targetId, quote: null, parent: c });
+                      bodyRef.current?.focus();
+                    }}
+                    className="text-[11px] text-muted hover:text-fg"
+                  >
+                    Reply
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}

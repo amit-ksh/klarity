@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/ui";
 import type { Project, ProjectStatus } from "@/lib/schemas";
 import { RailFooter } from "./RailFooter";
+import { listRefresh } from "./status";
 import { useWorkspaceTheme } from "./ThemeProvider";
 
 type ProjectListItem = Project & { paperCount: number; analyzed: number };
@@ -42,9 +43,9 @@ export function ProjectRail() {
   const { theme, toggle: toggleTheme } = useWorkspaceTheme();
   const [collapsed, setCollapsed] = useState(false);
   const { data, isLoading } = useQuery({
-    queryKey: ["rail-projects"],
+    queryKey: ["projects"] /* shared with the projects page */,
     queryFn: getProjects,
-    refetchInterval: 5_000,
+    refetchInterval: (q) => listRefresh(q.state.data?.projects),
   });
   const projects = data?.projects ?? [];
 
@@ -104,7 +105,7 @@ export function ProjectRail() {
           onClick={toggleTheme}
           aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          className="flex h-6 w-6 shrink-0 items-center justify-center text-ink/45 transition-colors hover:bg-ink/5 hover:text-ink"
+          className="flex h-6 w-6 shrink-0 items-center justify-center text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink"
         >
           {theme === "dark" ? (
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -123,7 +124,7 @@ export function ProjectRail() {
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden h-6 w-6 shrink-0 items-center justify-center text-ink/40 transition-colors hover:bg-ink/5 hover:text-ink lg:flex"
+          className="hidden h-6 w-6 shrink-0 items-center justify-center text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink lg:flex"
         >
           <svg
             width="14"
@@ -158,16 +159,16 @@ export function ProjectRail() {
             New project
           </span>
         </Link>
-        <p className={clsx("label px-2 pb-1 text-ink/40", collapsed ? "hidden" : "hidden lg:block")}>
+        <p className={clsx("label px-2 pb-1 text-ink/65", collapsed ? "hidden" : "hidden lg:block")}>
           Projects
         </p>
         {isLoading && (
-          <p className={clsx("text-[11px] text-ink/40", collapsed ? "text-center" : "px-2")}>…</p>
+          <p className={clsx("text-[11px] text-ink/65", collapsed ? "text-center" : "px-2")}>…</p>
         )}
         {!isLoading && projects.length === 0 && (
           <p
             className={clsx(
-              "text-[11px] leading-4 text-ink/40",
+              "text-[11px] leading-4 text-ink/65",
               collapsed ? "hidden" : "hidden px-2 lg:block",
             )}
           >
