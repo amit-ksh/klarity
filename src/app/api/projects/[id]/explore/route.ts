@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { spendAi } from "@/lib/ai-allowance";
 import { getProjectAccess } from "@/lib/access";
 import { guard } from "@/lib/security";
-import { searchLiterature, SourceRateLimited } from "@/lib/sources";
+import { SourceRateLimited } from "@/lib/sources";
+import { searchCached } from "@/lib/sources/cached";
 import { titleKey, urlKey } from "@/lib/pipeline";
 import { LIBRARY_FULL, paperRoom, QuotaExceededError } from "@/lib/limits";
 import { ingestPapers } from "@/lib/runtime";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const limit = Math.min(20, Math.max(1, Number.isFinite(rawLimit) ? Math.floor(rawLimit) : 12));
 
   try {
-    const { papers, source } = await searchLiterature(q, { limit });
+    const { papers, source } = await searchCached(q, limit);
     const existing = await repo.listPapers(id);
     const titles = new Set(existing.map((p) => titleKey(p.title)));
     const urls = new Set(existing.map((p) => urlKey(p.url)).filter((u): u is string => Boolean(u)));

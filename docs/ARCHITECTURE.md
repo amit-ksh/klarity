@@ -169,7 +169,7 @@ Projects with more than one member edit drafts live. Browsers exchange [Yjs](htt
 | pk | sk | value |
 |---|---|---|
 | `CACHE#INSIGHT#<hash>` | `ENTRY` | LLM paper analysis, kept 90 days. The hash covers the model and exact prompt, so new text, prompt or model is a miss |
-| `CACHE#SEARCH#<hash>` | `ENTRY` | Discovery results for a normalised question, kept 24 hours |
+| `CACHE#SEARCH#<hash>` | `ENTRY` | Search results for a normalised question or Explore query, kept 24 hours (1 hour when they came from the backup source) |
 
 Abstract-only analyses are shared by all projects. For uploaded PDFs the owner id is part of the hash, so results stay within one account. Heuristic results are never cached, and the research monitor never reads the search cache. Entries also outlive the project that created them, until they expire. See `src/lib/cache.ts`.
 
