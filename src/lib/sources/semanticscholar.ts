@@ -1,5 +1,5 @@
 import type { Paper } from "@/lib/schemas";
-import { SourceRateLimited } from "./errors";
+import { askSource } from "./ask";
 
 type S2Paper = {
   paperId?: string;
@@ -27,12 +27,10 @@ export async function searchSemanticScholar(
     fields: "paperId,title,abstract,year,authors,venue,url,citationCount,fieldsOfStudy,publicationDate,externalIds",
   });
   if (fromDate) params.set("year", `${fromDate.slice(0, 4)}-`);
-  const res = await fetch(`https://api.semanticscholar.org/graph/v1/paper/search?${params}`, {
-    cache: "no-store",
+  const body = await askSource("Semantic Scholar", `https://api.semanticscholar.org/graph/v1/paper/search?${params}`, {
+    busy: [429, 503],
   });
-  if (res.status === 429 || res.status === 503) throw new SourceRateLimited(20);
-  if (!res.ok) throw new Error(`Semantic Scholar ${res.status}`);
-  const json = (await res.json()) as { data?: S2Paper[] };
+  const json = JSON.parse(body) as { data?: S2Paper[] };
   const at = new Date().toISOString();
   return (json.data ?? [])
     .filter((p) => p.title)

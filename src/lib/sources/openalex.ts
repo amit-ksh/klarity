@@ -1,5 +1,5 @@
 import type { Paper } from "@/lib/schemas";
-import { SourceRateLimited } from "./errors";
+import { askSource } from "./ask";
 
 type OAWork = {
   id: string;
@@ -36,13 +36,8 @@ export async function searchOpenAlex(query: string, limit: number, fromDate?: st
   );
   if (process.env.OPENALEX_API_KEY) url.searchParams.set("api_key", process.env.OPENALEX_API_KEY);
 
-  const res = await fetch(url, { headers: { "User-Agent": "Klarity/0.1" }, cache: "no-store" });
-  if (res.status === 429) {
-    const body = (await res.json().catch(() => ({}))) as { retryAfter?: number };
-    throw new SourceRateLimited(body.retryAfter ?? 30);
-  }
-  if (!res.ok) throw new Error(`OpenAlex ${res.status}`);
-  const json = (await res.json()) as { results: OAWork[] };
+  const body = await askSource("OpenAlex", url, { headers: { "User-Agent": "Klarity/0.1" }, retryAfterSec: 30 });
+  const json = JSON.parse(body) as { results: OAWork[] };
   const at = new Date().toISOString();
   return json.results
     .map((w) => ({
