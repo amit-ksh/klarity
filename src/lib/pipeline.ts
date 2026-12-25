@@ -1,11 +1,11 @@
 import "server-only";
 import * as repo from "./repo";
 import { getEntitlement } from "./billing";
-import { cacheKey, readCache, SEARCH_TTL_MS, writeCache } from "./cache";
 import { embedLine } from "./embeds";
 import { saveGenerated } from "./history";
 import { notifyNewPapers } from "./notifications";
 import { searchLiterature, SourceRateLimited } from "./sources";
+import { searchCached } from "./sources/cached";
 import {
   analyzePaper,
   buildEvidenceGraph,
@@ -64,20 +64,12 @@ const DISCOVERY_LIMIT = 12;
  * The research monitor searches directly instead: it exists to notice new papers.
  */
 export async function discover(project: Project): Promise<Paper[]> {
-  const normalized = project.question.trim().toLowerCase().replace(/\s+/g, " ");
-  const key = cacheKey(normalized, DISCOVERY_LIMIT);
-  // Fixtures are already instant, and a stale copy would hide edits to them.
-  const cacheable = process.env.KLARITY_FIXTURES !== "1";
-  const hit = cacheable ? await readCache<Paper[]>("SEARCH", key) : null;
-  if (hit) {
+  const { papers, reused } = await searchCached(project.question, DISCOVERY_LIMIT);
+  if (reused) {
     await repo.log(project.id, "discover-literature", "Reused a recent search for this question", {
       primitive: "cache",
     });
-    const addedAt = new Date().toISOString();
-    return hit.data.map((paper) => ({ ...paper, addedAt }));
   }
-  const { papers } = await searchLiterature(project.question, { limit: DISCOVERY_LIMIT });
-  if (cacheable && papers.length) await writeCache("SEARCH", key, papers, SEARCH_TTL_MS);
   return papers;
 }
 
