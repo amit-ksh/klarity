@@ -6,7 +6,7 @@ import type { z } from "zod";
  * Nebius Token Factory (or any compatible endpoint) to swap providers.
  */
 export const llmEnabled = () => Boolean(process.env.LLM_API_KEY);
-export const llmModel = () => process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash";
+export const llmModel = () => process.env.LLM_MODEL ?? "accounts/fireworks/models/deepseek-v4p1-flash-1214";
 const llmTimeoutMs = () => Number(process.env.LLM_TIMEOUT_MS ?? 45_000);
 
 /** Rate limits / outages: worth retrying (Inngest retries the step). */

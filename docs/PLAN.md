@@ -140,7 +140,7 @@ Two bugs found and fixed by the tests: parallel analysis workers raced on the pr
 ## 8. Open decisions (2026-12-15)
 
 - **AWS deployment:** resolved — the app is deployed on Amplify Gen 3 with DynamoDB storage; Inngest Cloud sync remains.
-- **LLM model:** resolved — `accounts/fireworks/models/deepseek-v4p1-flash` is accessible with the current key. `npm run test:e2e:llm` passes 10/10 (12/12 insights, graph and review from the LLM, 100% citation coverage).
+- **LLM model:** resolved — `accounts/fireworks/models/deepseek-v4p1-flash-1214` is accessible with the current key. `npm run test:e2e:llm` passes 10/10 (12/12 insights, graph and review from the LLM, 100% citation coverage).
 - **Pricing:** `src/lib/pricing.ts` holds provisional tiers, accepted for the first release; revisit with the product brief after launch.
 
 ## 9. Deployment (2026-12-15)
